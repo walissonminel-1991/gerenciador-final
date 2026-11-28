@@ -2479,7 +2479,7 @@ internal static class V269IntegrationTests
                 var detailsViewport=detailPane.Controls.Find("V269AppDetailsViewport",false).OfType<Panel>().Single();
                 const int expectedBar=12; // contrato vigente de ApplyAppScrollTheme
                 Require(detailsViewport.Width>1&&historyTable.Width==detailsViewport.Width&&
-                    captureScroll.Width==expectedBar,"detalhes: largura e trilha coerentes antes da regressão");
+                    captureScroll.Width==expectedBar,$"detalhes: largura e trilha coerentes antes da regressão; dpi={captureScroll.DeviceDpi}; min={captureScroll.MinimumSize}; bar={captureScroll.Bounds}; viewport={detailsViewport.Bounds}; table={historyTable.Bounds}");
                 int originalViewportWidth=detailsViewport.Width;
                 int originalMaximum=captureScroll.MaximumValue;
                 Require(originalViewportWidth==detailPane.ClientSize.Width-(originalMaximum>0?expectedBar+3:0)&&
@@ -2575,6 +2575,15 @@ internal static class V269IntegrationTests
                             bar.Width=pane.ClientSize.Width+12;
                             Require(bar.Width>pane.ClientSize.Width,"N04: injeção residual efetiva");
                             pane.ApplyInterfaceScale(scales.Ui);RequireGeometry(position);
+                            // Reproduzir diretamente a restrição física observada em DPI 120,
+                            // independentemente do DPI da máquina que executa a fixture.
+                            int minimumHeight=bar.MinimumSize.Height;
+                            bar.MinimumSize=new Size(15,minimumHeight);
+                            bar.Width=12;
+                            Require(bar.Width==15,"N04: controle negativo de largura mínima efetivo");
+                            pane.ApplyInterfaceScale(scales.Ui);RequireGeometry(position);
+                            Require(bar.MinimumSize.Width<=12&&bar.MinimumSize.Height==minimumHeight,
+                                "N04: normalizar apenas a largura mínima, sem alterar a altura");
                             shell.ApplyAppearance(testTheme,scales.Ui,scales.Text);
                             surface.PerformLayout();Application.DoEvents();
                             RequireGeometry(position);
@@ -2584,6 +2593,40 @@ internal static class V269IntegrationTests
                     {
                         bar.Width=originalWidth;pane.ApplyInterfaceScale(scales.Ui);bar.Value=originalPosition;
                     }
+                    // O segundo host usa o mesmo controle, mas recompõe suas próprias linhas.
+                    // Fixture isolada, sem abrir janelas nem acionar comandos de manutenção.
+                    var historyResults=Enumerable.Range(0,12).Select(i=>new V269AppPreviousResult(
+                        Guid.NewGuid(),"Resultado sintético "+i,"Fixture de largura mínima.")).ToArray();
+                    using(var history=new V269AppOperationHistory(historyResults,
+                        _=>throw new InvalidOperationException("Fixture não pode dispensar"))
+                        {Dock=DockStyle.None,Size=new Size(360,100)})
+                    {
+                        history.ApplyAppearance(testTheme,scales.Ui,pane.Font);
+                        history.PerformLayout();
+                        var historyBar=history.Controls.Find("V269AppOperationHistoryScroll",false)
+                            .OfType<DarkVScrollBar>().Single();
+                        var historyContent=history.Controls.OfType<Panel>()
+                            .SelectMany(view=>view.Controls.OfType<TableLayoutPanel>()).Single();
+                        var historyViewport=historyContent.Parent!;
+                        int historyMax=historyBar.MaximumValue;
+                        Require(historyMax>0,"N04: overflow real no histórico operacional");
+                        foreach(int position in new[]{0,historyMax})
+                        {
+                            historyBar.Value=position;
+                            int minimumHeight=historyBar.MinimumSize.Height;
+                            historyBar.MinimumSize=new Size(15,minimumHeight);
+                            historyBar.Width=12;
+                            Require(historyBar.Width==15,"N04: restrição mínima operacional efetiva");
+                            history.ApplyAppearance(testTheme,scales.Ui,pane.Font);
+                            Require(historyBar.Width==12&&historyBar.Right==history.ClientSize.Width&&
+                                historyBar.MinimumSize.Width<=12&&historyBar.MinimumSize.Height==minimumHeight&&
+                                historyViewport.Width==history.ClientSize.Width-15&&
+                                historyContent.Width==historyViewport.Width&&historyBar.MaximumValue==historyMax&&
+                                historyBar.Value==position&&historyContent.Top==-position,
+                                "N04: histórico operacional restaura trilha e preserva posição/conteúdo");
+                        }
+                    }
+                    Console.WriteLine($"PASS N04-MINIMUM-WIDTH theme={testTheme} ui={scales.Ui} text={scales.Text} dpi={bar.DeviceDpi} min={bar.MinimumSize}");
                     VerifyHistoryPartialWheel(pane,bar,table,"detalhes");
                     VerifyHistoryWheelReset(pane,bar,table,()=>{
                         shell.PresentPanel(overflowPresentation with {Application=overflowModel with {Name=overflowModel.Name+" (fixture de troca)"}});

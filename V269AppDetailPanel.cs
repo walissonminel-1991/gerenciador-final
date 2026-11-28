@@ -468,6 +468,9 @@ internal sealed class V269AppOperationHistory : Panel
             int content=Measure(width);
             if(content>height){width=Math.Max(1,width-barWidth-3);content=Measure(width);}
             _viewport.Bounds=new Rectangle(0,0,width,height);
+            // A escala nativa pode ampliar MinimumSize; Bounds sozinho não reduz essa restrição.
+            if(_scroll.MinimumSize.Width>barWidth)
+                _scroll.MinimumSize=new Size(barWidth,_scroll.MinimumSize.Height);
             _scroll.Bounds=new Rectangle(Math.Max(0,ClientSize.Width-barWidth),0,barWidth,height);
             _rows.Size=new Size(width,content);_rows.PerformLayout();
             _scroll.SetMetrics(content,height);
@@ -756,6 +759,9 @@ internal sealed class V269AppDetailPanel : Panel
             int content=Measure(width);
             if(content>height){width=Math.Max(1,width-barWidth-3);content=Measure(width);}
             _viewport.Bounds=new Rectangle(0,0,width,height);
+            // A escala nativa pode ampliar MinimumSize; Bounds sozinho não reduz essa restrição.
+            if(_scroll.MinimumSize.Width>barWidth)
+                _scroll.MinimumSize=new Size(barWidth,_scroll.MinimumSize.Height);
             _scroll.Bounds=new Rectangle(Math.Max(0,ClientSize.Width-barWidth),0,barWidth,height);
             _table.Size=new Size(width,content);
             _table.PerformLayout();
