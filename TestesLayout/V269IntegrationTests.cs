@@ -2188,6 +2188,127 @@ internal static class V269IntegrationTests
         }
     }
 
+    // DIAGNOSTIC_ONLY: C01-SUC-01 N04; never part of the normal gate.
+    internal static void RunGfLocalDiagnostic()
+    {
+        const BindingFlags flags=BindingFlags.NonPublic|BindingFlags.Instance;
+        using var form=new MainForm(startServices:false);
+        form.Show();Application.DoEvents();
+        var shell=form.Controls.Find("V269Shell",true).OfType<V269Shell>().Single();
+        var surface=form.Controls.OfType<TableLayoutPanel>().Single();
+        var apps=form.Controls.Find("V269AppsPage",true).OfType<TableLayoutPanel>().Single();
+        var list=(DarkProgramList)typeof(MainForm).GetField("_programList",flags)!.GetValue(form)!;
+        var inventory=(List<ProgramEntry>)typeof(MainForm).GetField("_installed",flags)!.GetValue(form)!;
+        var present=typeof(MainForm).GetMethod("PresentV269AppDetails",flags)!;
+        var record=typeof(MainForm).GetMethod("RecordV269AppResult",flags)!;
+        var entries=new[]{
+            new ProgramEntry{Name="7-Zip 24.09 (x64)",Version="24.09",Publisher="Igor Pavlov",InventoryId="GF-APP-FIXTURE-1",
+                InventorySource="Registro: Computador (64 bits)",InstallDate=new DateOnly(2026,11,18),CanUninstall=true,
+                DeclaredDescription="Descrição sintética declarada para testar apresentação."},
+            new ProgramEntry{Name="Discord",Version="1.0.9172",Publisher="Discord Inc.",InventoryId="GF-APP-FIXTURE-2",
+                InventorySource="Registro: Usuário atual (64 bits)",InstallDate=new DateOnly(2026,11,18)}
+        };
+        shell.PresentPanel(null);shell.SelectPage(V269Page.Aplicativos);
+        inventory.Clear();inventory.AddRange(entries);
+        typeof(MainForm).GetMethod("RenderPrograms",flags)!.Invoke(form,[]);
+        int dpi=form.DeviceDpi;
+        surface.Size=new Size(1200*dpi/96,659*dpi/96);
+        surface.PerformLayout();
+        shell.Bounds=new Rectangle(shell.Left,shell.Top,
+            Math.Max(1,surface.ClientSize.Width-shell.Left),Math.Max(1,surface.ClientSize.Height-shell.Top));
+        shell.PerformLayout();apps.PerformLayout();
+        if(list.Parent is { } listHost)
+        {
+            listHost.Bounds=new Rectangle(listHost.Left,listHost.Top,
+                Math.Max(1,apps.ClientSize.Width-listHost.Left),Math.Max(1,apps.ClientSize.Height-listHost.Top));
+            listHost.PerformLayout();
+            list.Bounds=new Rectangle(listHost.Padding.Left,listHost.Padding.Top,
+                Math.Max(1,listHost.ClientSize.Width-listHost.Padding.Horizontal),
+                Math.Max(1,listHost.ClientSize.Height-listHost.Padding.Vertical));
+        }
+        shell.EnsureV269AppPane();
+        list.SelectedIndex=0;present.Invoke(form,[entries[0]]);
+        var oldResult=new V269PanelPresentation(V269PanelKind.Result,"Resultado de fixture","Resultado real da fixture, sem execução.");
+        shell.PresentPanel(oldResult);record.Invoke(form,[oldResult.Title,oldResult.Description,oldResult]);
+        list.SelectedIndex=1;Application.DoEvents();
+        var saved=shell.RightPane.Current;
+        Require(saved?.Application is {PreviousResults:{Count:1}},"N04 diagnostic: synthetic history setup");
+        var overflow=saved! with {Application=saved!.Application! with
+        {
+            Description=string.Join(Environment.NewLine,Enumerable.Repeat("Linha sintética para testar rolagem de detalhes.",80))
+        }};
+        shell.PresentPanel(overflow);
+        // Distinguish stale committed height from changes in individual row metrics.
+        // No residual-width injection in the primary experiment.
+        shell.ApplyAppearance(V269Theme.AzulGf,90,115);
+        surface.PerformLayout();Application.DoEvents();
+        var pane=shell.RightPane.Controls.Find("V269StructuredAppDetails",true).OfType<V269AppDetailPanel>().Single();
+        var bar=pane.Controls.Find("V269AppDetailsScroll",false).OfType<DarkVScrollBar>().Single();
+        var viewport=pane.Controls.Find("V269AppDetailsViewport",false).OfType<Panel>().Single();
+        var table=viewport.Controls.Find("V269AppDetailsFields",false).OfType<TableLayoutPanel>().Single();
+        bar.Value=0;
+        var evidence=new List<string>();
+        (int row,int kind,int h,int w,int font,int mv,int mh,int pv,int ph,int mw,int rh)[] Snapshot()
+        {
+            var heights=table.GetRowHeights();
+            return table.Controls.Cast<Control>().Select(c=>{
+                int row=table.GetRow(c);
+                return (row:row,kind:c is V269AppHistoryRow?2:c is Label?1:3,
+                    h:c.Height,w:c.Width,font:(int)Math.Round(c.Font.SizeInPoints*100),
+                    mv:c.Margin.Vertical,mh:c.Margin.Horizontal,pv:c.Padding.Vertical,
+                    ph:c.Padding.Horizontal,mw:c.MaximumSize.Width,
+                    rh:row>=0&&row<heights.Length?heights[row]:0);
+            }).ToArray();
+        }
+        void State(int stage,int pref)
+        {
+            int end=table.Controls.Cast<Control>().Select(c=>c.Bottom+c.Margin.Bottom).DefaultIfEmpty(0).Max();
+            evidence.Add($"GFLOCAL-EVIDENCE id=N04-HEIGHT stage={stage} th={table.Height} max={bar.MaximumValue} pref={pref} rows={table.GetRowHeights().Sum()} end={end} pw={pane.ClientSize.Width} vw={viewport.Width} vh={viewport.ClientSize.Height} tw={table.Width} bw={bar.Width} dpi={bar.DeviceDpi}");
+        }
+        void End(int code,int changed)
+        {
+            Console.Write($"GFLOCAL-EVIDENCE id=N04-SUMMARY code={code} changed={changed}\n");
+            foreach(var line in evidence)Console.Write(line+"\n");
+            Console.Write("GFLOCAL-DIAGNOSTIC END\n");
+        }
+        if(!pane.Visible||!bar.Visible||bar.MaximumValue<=0||bar.Width!=12||table.Width!=viewport.Width)
+        {State(0,-1);End(1,0);return;}
+        int initial=bar.MaximumValue;
+        var before=Snapshot();State(0,-1);
+        // Read-only preferred-size query before any explicit reflow.
+        int preferred=table.GetPreferredSize(new Size(table.Width,0)).Height;
+        State(1,preferred);
+        table.PerformLayout();
+        State(2,table.GetPreferredSize(new Size(table.Width,0)).Height);
+        pane.ApplyInterfaceScale(90);
+        var after=Snapshot();
+        State(3,table.GetPreferredSize(new Size(table.Width,0)).Height);
+        int code=bar.MaximumValue!=initial?2:0;
+        if(code==0)
+        {
+            // Only if the independent no-injection experiment did not reproduce.
+            bar.Width=pane.ClientSize.Width+12;
+            if(bar.Width<=pane.ClientSize.Width){End(4,0);return;}
+            pane.ApplyInterfaceScale(90);
+            after=Snapshot();
+            State(4,table.GetPreferredSize(new Size(table.Width,0)).Height);
+            code=bar.MaximumValue!=initial?3:0;
+        }
+        if(before.Length!=after.Length){End(5,0);return;}
+        var changed=Enumerable.Range(0,before.Length).Where(i=>before[i]!=after[i])
+            .OrderByDescending(i=>Math.Abs(before[i].rh-after[i].rh))
+            .ThenByDescending(i=>Math.Abs(before[i].h-after[i].h)).ToArray();
+        foreach(int i in changed.Take(8))
+        {
+            void Row(int stage,(int row,int kind,int h,int w,int font,int mv,int mh,int pv,int ph,int mw,int rh) a)
+            {
+                evidence.Add($"GFLOCAL-EVIDENCE id=N04-ROW stage={stage} idx={i} row={a.row} kind={a.kind} h={a.h} w={a.w} font={a.font} mv={a.mv} mh={a.mh} pv={a.pv} mw={a.mw} rh={a.rh}");
+            }
+            Row(0,before[i]);Row(code==3?4:3,after[i]);
+        }
+        End(code,changed.Length);
+    }
+
     private static void VerifyApps(MainForm form,V269Shell shell,WindowsFormsSynchronizationContext confirmationContext)
     {
         const BindingFlags flags=BindingFlags.NonPublic|BindingFlags.Instance;
