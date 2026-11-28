@@ -2188,6 +2188,104 @@ internal static class V269IntegrationTests
         }
     }
 
+    // DIAGNOSTIC_ONLY: C01-SUC-01 N04; never part of the normal gate.
+    internal static void RunGfLocalDiagnostic()
+    {
+        const BindingFlags flags=BindingFlags.NonPublic|BindingFlags.Instance;
+        using var form=new MainForm(startServices:false);
+        form.Show();Application.DoEvents();
+        var shell=form.Controls.Find("V269Shell",true).OfType<V269Shell>().Single();
+        var surface=form.Controls.OfType<TableLayoutPanel>().Single();
+        var apps=form.Controls.Find("V269AppsPage",true).OfType<TableLayoutPanel>().Single();
+        var list=(DarkProgramList)typeof(MainForm).GetField("_programList",flags)!.GetValue(form)!;
+        var inventory=(List<ProgramEntry>)typeof(MainForm).GetField("_installed",flags)!.GetValue(form)!;
+        var present=typeof(MainForm).GetMethod("PresentV269AppDetails",flags)!;
+        var record=typeof(MainForm).GetMethod("RecordV269AppResult",flags)!;
+        var entries=new[]{
+            new ProgramEntry{Name="7-Zip 24.09 (x64)",Version="24.09",Publisher="Igor Pavlov",InventoryId="GF-APP-FIXTURE-1",
+                InventorySource="Registro: Computador (64 bits)",InstallDate=new DateOnly(2026,11,18),CanUninstall=true,
+                DeclaredDescription="Descrição sintética declarada para testar apresentação."},
+            new ProgramEntry{Name="Discord",Version="1.0.9172",Publisher="Discord Inc.",InventoryId="GF-APP-FIXTURE-2",
+                InventorySource="Registro: Usuário atual (64 bits)",InstallDate=new DateOnly(2026,11,18)}
+        };
+        shell.PresentPanel(null);shell.SelectPage(V269Page.Aplicativos);
+        inventory.Clear();inventory.AddRange(entries);
+        typeof(MainForm).GetMethod("RenderPrograms",flags)!.Invoke(form,[]);
+        int dpi=form.DeviceDpi;
+        surface.Size=new Size(1200*dpi/96,659*dpi/96);
+        surface.PerformLayout();
+        shell.Bounds=new Rectangle(shell.Left,shell.Top,
+            Math.Max(1,surface.ClientSize.Width-shell.Left),Math.Max(1,surface.ClientSize.Height-shell.Top));
+        shell.PerformLayout();apps.PerformLayout();
+        if(list.Parent is { } listHost)
+        {
+            listHost.Bounds=new Rectangle(listHost.Left,listHost.Top,
+                Math.Max(1,apps.ClientSize.Width-listHost.Left),Math.Max(1,apps.ClientSize.Height-listHost.Top));
+            listHost.PerformLayout();
+            list.Bounds=new Rectangle(listHost.Padding.Left,listHost.Padding.Top,
+                Math.Max(1,listHost.ClientSize.Width-listHost.Padding.Horizontal),
+                Math.Max(1,listHost.ClientSize.Height-listHost.Padding.Vertical));
+        }
+        shell.EnsureV269AppPane();
+        list.SelectedIndex=0;present.Invoke(form,[entries[0]]);
+        var oldResult=new V269PanelPresentation(V269PanelKind.Result,"Resultado de fixture","Resultado real da fixture, sem execução.");
+        shell.PresentPanel(oldResult);record.Invoke(form,[oldResult.Title,oldResult.Description,oldResult]);
+        list.SelectedIndex=1;Application.DoEvents();
+        var saved=shell.RightPane.Current;
+        Require(saved?.Application is {PreviousResults:{Count:1}},"N04 diagnostic: synthetic history setup");
+        var overflow=saved! with {Application=saved!.Application! with
+        {
+            Description=string.Join(Environment.NewLine,Enumerable.Repeat("Linha sintética para testar rolagem de detalhes.",80))
+        }};
+        shell.PresentPanel(overflow);
+        // Isolate ancestor padding: observe replay, then change only the right-pane padding.
+        shell.ApplyAppearance(V269Theme.AzulGf,90,115);
+        surface.PerformLayout();Application.DoEvents();
+        var parent=shell.RightPane;
+        var pane=parent.Controls.Find("V269StructuredAppDetails",true).OfType<V269AppDetailPanel>().Single();
+        var bar=pane.Controls.Find("V269AppDetailsScroll",false).OfType<DarkVScrollBar>().Single();
+        var viewport=pane.Controls.Find("V269AppDetailsViewport",false).OfType<Panel>().Single();
+        var table=viewport.Controls.Find("V269AppDetailsFields",false).OfType<TableLayoutPanel>().Single();
+        var host=pane.Parent!;
+        var layout=parent.Controls.Find("V269RightContent",true).OfType<TableLayoutPanel>().Single();
+        int S(int n)=>V269AppTable.Scale(n,90,parent.DeviceDpi);
+        var canonical=new Padding(S(13),S(12),S(13),S(12));
+        var original=parent.Padding;
+        var evidence=new List<string>();
+        void State(int stage)
+        {
+            var pad=parent.Padding;
+            evidence.Add($"GFLOCAL-EVIDENCE id=N04-PARENT stage={stage} dpi={parent.DeviceDpi} pw={parent.Width} ph={parent.Height} pl={pad.Left} pt={pad.Top} pr={pad.Right} pb={pad.Bottom} lw={layout.Width} lh={layout.Height} hw={host.Width} hh={host.Height}");
+            evidence.Add($"GFLOCAL-EVIDENCE id=N04-VIEW stage={stage} pw={pane.Width} ph={pane.Height} vw={viewport.Width} vh={viewport.Height} tw={table.Width} th={table.Height} max={bar.MaximumValue} val={bar.Value} bw={bar.Width} title={(int)layout.RowStyles[0].Height}");
+        }
+        void End(int code)
+        {
+            Console.Write($"GFLOCAL-EVIDENCE id=N04-SUMMARY code={code} dpi={parent.DeviceDpi} expectedh={canonical.Left} expectedv={canonical.Top}\n");
+            foreach(string line in evidence)Console.Write(line+"\n");
+            Console.Write("GFLOCAL-DIAGNOSTIC END\n");
+        }
+        State(0);
+        if(!pane.Visible||!bar.Visible||bar.MaximumValue<=0){End(1);return;}
+        var initialSize=parent.Size;
+        var initialViewport=viewport.Size;
+        int initialMax=bar.MaximumValue,initialHeight=table.Height;
+        shell.ApplyAppearance(V269Theme.AzulGf,90,115);
+        surface.PerformLayout();Application.DoEvents();State(1);
+        var replayPadding=parent.Padding;
+        var replaySize=parent.Size;
+        var replayViewport=viewport.Size;
+        int replayMax=bar.MaximumValue,replayHeight=table.Height;
+        if(original==replayPadding){End(2);return;}
+        // Reversibility on the synthetic fixture only; no change to production or oracle.
+        parent.Padding=original;
+        parent.PerformLayout();layout.PerformLayout();host.PerformLayout();Application.DoEvents();State(2);
+        bool reversed=parent.Size==initialSize&&viewport.Size==initialViewport&&bar.MaximumValue==initialMax&&table.Height==initialHeight;
+        parent.Padding=replayPadding;
+        parent.PerformLayout();layout.PerformLayout();host.PerformLayout();Application.DoEvents();State(3);
+        bool restored=parent.Size==replaySize&&viewport.Size==replayViewport&&bar.MaximumValue==replayMax&&table.Height==replayHeight;
+        End(reversed&&restored&&replayPadding==canonical?0:3);
+    }
+
     private static void VerifyApps(MainForm form,V269Shell shell,WindowsFormsSynchronizationContext confirmationContext)
     {
         const BindingFlags flags=BindingFlags.NonPublic|BindingFlags.Instance;
