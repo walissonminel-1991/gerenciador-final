@@ -2559,6 +2559,24 @@ internal static class V269IntegrationTests
                         pane.Visible&&bar.Visible&&bar.MaximumValue>0&&viewport.Height>0&&pane.ClientSize.Width>15,
                         "N04: overflow real obrigatório na escala e tema efetivamente aplicados");
                     int maximum=bar.MaximumValue,originalWidth=bar.Width,originalPosition=bar.Value;
+                    var fieldLabels=table.Controls.OfType<Label>()
+                        .Where(label=>table.GetColumnSpan(label)==1).ToArray();
+                    Require(fieldLabels.Length>0,"N04: campos reais na fixture de métricas");
+                    var identity=table.Controls.Cast<Control>().Single(control=>table.GetRow(control)==0);
+                    var detailNote=table.Controls.Find("V269AppDetailNote",false).OfType<Label>().Single();
+                    int S(int n)=>V269AppTable.Scale(n,scales.Ui,pane.DeviceDpi);
+                    int D(int n)=>V269AppTable.Scale(n,100,pane.DeviceDpi);
+                    Padding ExpectedFieldMargin(Label label)=>label.Tag is true
+                        ?new Padding(D(6),S(11),0,S(11)):new Padding(0,S(11),D(6),S(11));
+                    void RequireCanonicalMetrics()
+                    {
+                        Require(fieldLabels.All(label=>label.Margin==ExpectedFieldMargin(label))&&
+                            identity.Margin==new Padding(0,D(4),0,D(13)+D(5))&&
+                            detailNote.Margin==new Padding(0,S(17),0,0)&&
+                            detailNote.Padding==new Padding(S(13),S(7),0,S(7)),
+                            "N04: métricas canônicas na primeira apresentação e após replay, sem dupla escala DPI");
+                    }
+                    RequireCanonicalMetrics();
                     void RequireGeometry(int position)
                     {
                         Require(bar.Width==12&&bar.Right==pane.ClientSize.Width&&
@@ -2572,6 +2590,19 @@ internal static class V269IntegrationTests
                         foreach(int position in new[]{0,maximum})
                         {
                             bar.Value=position;RequireGeometry(position);
+                            pane.ApplyInterfaceScale(scales.Ui);
+                            RequireCanonicalMetrics();RequireGeometry(position);
+                            var field=fieldLabels[0];
+                            var expected=ExpectedFieldMargin(field);
+                            table.SuspendLayout();
+                            try
+                            {
+                                field.Margin=new Padding(expected.Left,expected.Top+3,expected.Right,expected.Bottom+3);
+                                Require(field.Margin!=expected,"N04: desvio de margem efetivamente injetado");
+                            }
+                            finally{table.ResumeLayout(true);}
+                            Application.DoEvents();
+                            RequireCanonicalMetrics();RequireGeometry(position);
                             bar.Width=pane.ClientSize.Width+12;
                             Require(bar.Width>pane.ClientSize.Width,"N04: injeção residual efetiva");
                             pane.ApplyInterfaceScale(scales.Ui);RequireGeometry(position);
@@ -2586,7 +2617,7 @@ internal static class V269IntegrationTests
                                 "N04: normalizar apenas a largura mínima, sem alterar a altura");
                             shell.ApplyAppearance(testTheme,scales.Ui,scales.Text);
                             surface.PerformLayout();Application.DoEvents();
-                            RequireGeometry(position);
+                            RequireCanonicalMetrics();RequireGeometry(position);
                         }
                     }
                     finally

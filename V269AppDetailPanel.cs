@@ -520,6 +520,7 @@ internal sealed class V269AppDetailPanel : Panel
     private V269AppDetailModel? _model;
     private int _visibleFieldCount;
     private bool _arranging;
+    private bool _metricRepairQueued;
     private int _interfacePercent=100;
     private V269Theme _theme=V269Theme.AzulGf;
     private readonly TableLayoutPanel _identity=new(){Dock=DockStyle.Top,AutoSize=true,AutoSizeMode=AutoSizeMode.GrowAndShrink,
@@ -560,6 +561,12 @@ internal sealed class V269AppDetailPanel : Panel
         _scroll.MouseWheel+=ScrollContent;
         FontChanged+=(_,_)=>RefreshIdentityFont();
         DpiChangedAfterParent+=(_,_)=>ApplyInterfaceScale(_interfacePercent);
+        // O autoscale nativo pode alterar os filhos depois da aplicação explícita.
+        Layout+=(_,_)=>QueueMetricRepair();
+        _table.Layout+=(_,_)=>QueueMetricRepair();
+        _identity.Layout+=(_,_)=>QueueMetricRepair();
+        HandleCreated+=(_,_)=>QueueMetricRepair();
+        HandleDestroyed+=(_,_)=>_metricRepairQueued=false;
         RefreshIdentityFont();ApplyInterfaceScale(100);ApplyPalette(V269AppDetailStyle.Palette(_theme),_theme);
     }
     private static bool SamePresentation(V269AppDetailModel? current,V269AppDetailModel? next)
@@ -702,12 +709,15 @@ internal sealed class V269AppDetailPanel : Panel
         ? row == 0 || row is >= 3 && row < 3 + _visibleFieldCount
         : _model is { DriverGlyph: null } && row >= 0 && row <= _visibleFieldCount;
 
-    private void ApplyFieldMetrics(Label label)
+    private bool ApplyFieldMetrics(Label label,bool apply=true)
     {
         int vertical=V269AppTable.Scale(11,_interfacePercent,DeviceDpi);
         int gap=_model is {DriverGlyph:null}?V269AppTable.Scale(6,100,DeviceDpi):0;
         bool value=label.Tag is true;
-        label.Margin=new Padding(value?gap:0,vertical,value?0:gap,vertical);
+        var margin=new Padding(value?gap:0,vertical,value?0:gap,vertical);
+        if(label.Margin==margin)return false;
+        if(apply)label.Margin=margin;
+        return true;
     }
 
     private void FitLabels()
@@ -718,6 +728,7 @@ internal sealed class V269AppDetailPanel : Panel
             // Mesma espessura de DarkVScrollBar.ApplyAppScrollTheme (12 px).
             // Não ler largura residual de um layout ou DPI anterior.
             const int barWidth=12;
+            NormalizeDetailMetrics(true);
             int height=Math.Max(1,ClientSize.Height);
             bool app = _model is { DriverGlyph: null };
             var labels = _table.Controls.OfType<Label>().ToArray();
@@ -814,33 +825,72 @@ internal sealed class V269AppDetailPanel : Panel
         }
         old?.Dispose();oldDescription?.Dispose();oldHistory?.Dispose();FitLabels();
     }
-    private void ApplyFullMetrics(Label label)
+    private bool ApplyFullMetrics(Label label,bool apply=true)
     {
         int S(int n)=>V269AppTable.Scale(n,_interfacePercent,DeviceDpi);
-        label.Padding=Padding.Empty;
-        label.Margin=label.Name switch
+        var margin=label.Name switch
         {
             "V269AppDescriptionHeading"=>new Padding(0,S(22),0,S(8)),
             "V269AppDetailNote"=>new Padding(0,S(17),0,0),
             "V269AppHistoryHeading"=>new Padding(0,S(19),0,S(9)),
             _=>new Padding(0,S(label.Tag is true?16:4),0,S(label.Tag is true?8:7))
         };
-        if(label.Name=="V269AppDetailNote")label.Padding=new Padding(S(13),S(7),0,S(7));
-        if(label.Name=="V269AppHistoryHeading")label.Padding=new Padding(0,S(12),0,0);
+        var padding=label.Name switch
+        {
+            "V269AppDetailNote"=>new Padding(S(13),S(7),0,S(7)),
+            "V269AppHistoryHeading"=>new Padding(0,S(12),0,0),
+            _=>Padding.Empty
+        };
+        bool changed=label.Margin!=margin||label.Padding!=padding;
+        if(apply)
+        {
+            if(label.Margin!=margin)label.Margin=margin;
+            if(label.Padding!=padding)label.Padding=padding;
+        }
+        return changed;
+    }
+    // Derivar as métricas dos valores lógicos, nunca de margens já escaladas.
+    private bool NormalizeDetailMetrics(bool apply)
+    {
+        int D(int n)=>V269AppTable.Scale(n,100,DeviceDpi);
+        int size=D(48),gap=D(10);
+        bool changed=false;
+        void SetMargin(Control control,Padding margin)
+        {
+            if(control.Margin==margin)return;
+            changed=true;if(apply)control.Margin=margin;
+        }
+        SetMargin(_identity,new Padding(0,D(4),0,D(13)+D(5)));
+        SetMargin(_name,Padding.Empty);
+        SetMargin(_publisher,new Padding(0,D(5),0,0));
+        foreach(Label label in _table.Controls.OfType<Label>())
+            changed|=_table.GetColumnSpan(label)==2?ApplyFullMetrics(label,apply):ApplyFieldMetrics(label,apply);
+        var iconSize=new Size(size,size);
+        if(_icon.Size!=iconSize){changed=true;if(apply)_icon.Size=iconSize;}
+        if(_identity.ColumnStyles[0].Width!=size+gap)
+        {changed=true;if(apply)_identity.ColumnStyles[0].Width=size+gap;}
+        return changed;
+    }
+    private void QueueMetricRepair()
+    {
+        if(_arranging||_metricRepairQueued||_model is null||IsDisposed||Disposing||
+            !IsHandleCreated||!NormalizeDetailMetrics(false))return;
+        _metricRepairQueued=true;
+        try
+        {
+            // Coalescer a correção após o layout nativo, na mesma thread de UI.
+            BeginInvoke((MethodInvoker)(()=>{
+                _metricRepairQueued=false;
+                if(!IsDisposed&&!Disposing&&IsHandleCreated&&_model is not null&&
+                    NormalizeDetailMetrics(false))FitLabels();
+            }));
+        }
+        catch(InvalidOperationException) when(IsDisposed||Disposing||!IsHandleCreated)
+        {_metricRepairQueued=false;}
     }
     internal void ApplyInterfaceScale(int percent)
     {
         _interfacePercent=percent;
-        int D(int n)=>V269AppTable.Scale(n,100,DeviceDpi);
-        int size=D(48),gap=D(10);
-        _identity.Margin=new Padding(0,D(4),0,D(13)+D(5));
-        _name.Margin=Padding.Empty;
-        _publisher.Margin=new Padding(0,D(5),0,0);
-        foreach(Label label in _table.Controls.OfType<Label>())
-            if(_table.GetColumnSpan(label)==2)ApplyFullMetrics(label);
-            else ApplyFieldMetrics(label);
-        _icon.Size=new Size(size,size);
-        _identity.ColumnStyles[0].Width=size+gap;
         FitLabels();
     }
     internal void ApplyPalette(V269Palette palette,V269Theme theme)
