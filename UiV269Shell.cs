@@ -120,6 +120,7 @@ internal sealed class V269RightPane : UserControl
     private V269Palette _basePanePalette=V269VisualTokens.ForTheme(V269Theme.AzulGf);
     private V269Theme _appPaneTheme=V269Theme.AzulGf;
     private int _appInterfacePercent=100;
+    private bool _normalizingPanePadding;
     private Font? _normalTitleFont,_appTitleFont;
     private readonly FlowLayoutPanel _choices;
     private TaskCompletionSource<bool>? _confirmation;
@@ -858,15 +859,42 @@ internal sealed class V269RightPane : UserControl
             ColorReview(review);
         }
         _operationHistory?.ApplyAppearance(_appPaneTheme,_appInterfacePercent,_applicationDetails.Font);
-        Padding=styled?new Padding(V269AppTable.Scale(13,_appInterfacePercent,DeviceDpi),
-            V269AppTable.Scale(12,_appInterfacePercent,DeviceDpi),
-            V269AppTable.Scale(13,_appInterfacePercent,DeviceDpi),
-            V269AppTable.Scale(12,_appInterfacePercent,DeviceDpi)):new Padding(13);
+        if(styled)NormalizeStyledPanePadding();
+        else Padding=new Padding(13);
         _title.Font=(styled?_appTitleFont:_normalTitleFont)??_title.Font;
         ApplyAppTitleMetrics();
         UpdateLegacyMeter();
         ApplyReadOnlyAppearance();
         _title.Invalidate();Invalidate();
+    }
+    // O padding estilizado já está em pixels físicos. O autoscale nativo
+    // também pode escalá-lo; recompor a partir dos tokens, não do valor anterior.
+    private void NormalizeStyledPanePadding()
+    {
+        if(_normalizingPanePadding||IsDisposed||Disposing||
+            (!_structuredApp&&!_appFlow&&Current?.Kind!=V269PanelKind.DriverReview))return;
+        int h=V269AppTable.Scale(13,_appInterfacePercent,DeviceDpi);
+        int v=V269AppTable.Scale(12,_appInterfacePercent,DeviceDpi);
+        var canonical=new Padding(h,v,h,v);
+        if(Padding==canonical)return;
+        _normalizingPanePadding=true;
+        try{Padding=canonical;}
+        finally{_normalizingPanePadding=false;}
+    }
+    protected override void ScaleControl(SizeF factor,BoundsSpecified specified)
+    {
+        base.ScaleControl(factor,specified);
+        NormalizeStyledPanePadding();
+    }
+    protected override void OnDpiChangedAfterParent(EventArgs e)
+    {
+        base.OnDpiChangedAfterParent(e);
+        NormalizeStyledPanePadding();
+    }
+    protected override void OnLayout(LayoutEventArgs e)
+    {
+        NormalizeStyledPanePadding();
+        base.OnLayout(e);
     }
     private void ApplyAppTitleMetrics()
     {

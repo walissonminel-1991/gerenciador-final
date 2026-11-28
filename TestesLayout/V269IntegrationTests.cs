@@ -2568,8 +2568,17 @@ internal static class V269IntegrationTests
                     int D(int n)=>V269AppTable.Scale(n,100,pane.DeviceDpi);
                     Padding ExpectedFieldMargin(Label label)=>label.Tag is true
                         ?new Padding(D(6),S(11),0,S(11)):new Padding(0,S(11),D(6),S(11));
+                    var rightPane=shell.RightPane;
+                    Padding ExpectedPanePadding()
+                    {
+                        int h=V269AppTable.Scale(13,scales.Ui,rightPane.DeviceDpi);
+                        int v=V269AppTable.Scale(12,scales.Ui,rightPane.DeviceDpi);
+                        return new Padding(h,v,h,v);
+                    }
                     void RequireCanonicalMetrics()
                     {
+                        Require(rightPane.Padding==ExpectedPanePadding(),
+                            "N04-PARENT: padding físico canônico do painel na apresentação e replay");
                         Require(fieldLabels.All(label=>label.Margin==ExpectedFieldMargin(label))&&
                             identity.Margin==new Padding(0,D(4),0,D(13)+D(5))&&
                             detailNote.Margin==new Padding(0,S(17),0,0)&&
@@ -2602,6 +2611,18 @@ internal static class V269IntegrationTests
                             }
                             finally{table.ResumeLayout(true);}
                             Application.DoEvents();
+                            RequireCanonicalMetrics();RequireGeometry(position);
+                            // Desvio ancestral comprovado por N04-PARENT, independente do DPI da fixture.
+                            var expectedPane=ExpectedPanePadding();
+                            rightPane.SuspendLayout();
+                            try
+                            {
+                                rightPane.Padding=new Padding(expectedPane.Left+4,expectedPane.Top+4,
+                                    expectedPane.Right+4,expectedPane.Bottom+4);
+                                Require(rightPane.Padding!=expectedPane,"N04-PARENT: desvio ancestral efetivamente injetado");
+                            }
+                            finally{rightPane.ResumeLayout(true);}
+                            surface.PerformLayout();Application.DoEvents();
                             RequireCanonicalMetrics();RequireGeometry(position);
                             bar.Width=pane.ClientSize.Width+12;
                             Require(bar.Width>pane.ClientSize.Width,"N04: injeção residual efetiva");
