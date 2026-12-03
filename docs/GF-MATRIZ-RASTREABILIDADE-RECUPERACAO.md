@@ -383,3 +383,54 @@ Base `59a6a0de74d1a9e1eba03bbe413daf2e894f135d`, [Windows 47221708122](https://g
 No formulário principal, aplicar o preset de janela somente ao soltar o canto, dentro dos multiplicadores 90/100/110 já aceitos para a área útil do monitor. Preservar o canto oposto quando couber, limitar aos quatro lados e manter DPI, fonte e escala interna no arraste. O preset por arraste é da sessão; alteração explícita de escala da interface volta a comandar o tamanho como antes. No Monitor separado, manter região do HWND, opacidade e estilos de clique, e desenhar o destaque suavizado para dentro do recorte. O recorte do HWND continua binário e a aparência precisa de captura no Windows.
 
 Aceite pendente: comparar base/candidata no mesmo Windows, DPI, viewport, temas e fixture. Recolher `V269-UX-TRANSITION`, `V269-UX-PAGE`, `V269-UX-HEAVY`, `V269-NAV-TIMING` e FRAMES; preservar controles, capturas e estados. Validar os quatro cantos por ponteiro, clamps, duas telas/DPI, arraste cancelado, barras de Configurações, e Monitor compacto/expandido com fundos claro e escuro, escalas, opacidade e clique atravessável. Nenhum workflow iniciado; compilação e execução Windows bloqueadas até ambiente autorizado. FPS, CPU, RAM e inicialização continuam sem nova medida.
+
+
+#### REC-FIS-03 — preparação local e amostras de navegação (03/12/2026)
+Pai isolado `45a01d9e81be9b5f732e9cc747bbb6032a6eb20b`, árvore `193be8ae7242e8ffaaf3982d82375676f69980a7`; PR #113 conferida em `59a6a0de74d1a9e1eba03bbe413daf2e894f135d`. Incremento restrito ao teste de navegação e a esta matriz. Problema de evidência: os resumos por aba/tema tinham seis amostras sem os valores individuais, impedindo reanálise dos extremos. `V269-NAV-SAMPLE` guarda ticks monotônicos, frequência, origem/destino, volta, DPI, viewport, número e duração acumulada de WM_PAINT da view; publica fora do circuito. Reforça a identidade da instância de cada view a cada clique. Não altera a candidata de produto, guardas, controles negativos, timeout ou sampler.
+
+Métricas: dispatch_tick − start_tick = despacho síncrono de PerformClick; doevents_return_tick − start_tick = tempo até retorno de DoEvents, NÃO idle comprovado. view_last_paint_tick − start_tick só existe quando view_paint_count > 0 e cobre somente o HWND observado, não a árvore inteira/compositor. FRAMES captura pixels e não mede FPS de apresentação; ausência de intermediários é INCONCLUSIVE para fluidez. Não calcular FPS pelo inverso de dispatch, duração de CopyFromScreen ou intervalo entre amostras. Seis amostras por aba/tema não sustentam conclusão robusta de P95/P99; preservar n e máximos, analisar pares de sessões equivalentes e não misturar temas/rotas. Não atribuir ganho ao incremento de instrumentação.
+
+Reuso avaliado: LocalPerformanceMetrics.cs já mede CPU/alocações do processo e working set nas etapas existentes. Manter essa semântica (trabalho concorrente incluído, pico da sessão); não colocá-lo em cada clique nem apresentar seu custo como latência da UI. RecFis02FrameSampler.cs e TestesLayout/Program.cs mantidos byte a byte. Rota focal --ui-v269-frames existente; nenhum novo runner. A ativação auxiliar condicionada ao runner hospedado permanece histórica: localmente usar desktop interativo normal, sem falsificar GITHUB_ACTIONS/RUNNER_ENVIRONMENT. Falha de foco/identidade/geometria invalida a captura; conservar a falha e resolver a precondição no ambiente autorizado, sem relaxar o teste.
+
+Preparação futura, não executada: Windows interativo autorizado especificamente para GF, SDK x64 10.0.402 (global.json permite latestPatch, mas a comparação exige exatamente 10.0.402), Windows Desktop targeting/runtime para net10.0-windows10.0.26100.0, Git e dependências declaradas no projeto (YamlDotNet 18.1.0 e Microsoft.WindowsPackageManager.ComInterop 1.29.380, além das transitivas). Nenhuma instalação automática. Checkout descartável no SHA exato, limpo, com NuGet/packs previamente preparados. SDK ausente, restore indisponível ou sessão não interativa = BLOCKED. Não usar Inbox, Worker nem VM do GF Studio.
+
+Comandos a executar futuramente, apenas após liberação do Windows para GF. Definir `$expectedSha` como SHA completo da candidata a testar e `$evidence` como diretório absoluto novo fora do checkout. Executar da raiz do checkout descartável. Não substituir compilação por resultado histórico de outro SHA. Compilar uma vez por candidata alterada; não compilar novamente entre percursos.
+
+```powershell
+$ErrorActionPreference = 'Stop'
+# Preencher estes dois valores com o checkpoint autorizado e um diretório novo.
+$expectedSha = '<SHA COMPLETO AUTORIZADO>'
+$evidence = 'D:\GF-Validacao\REC-FIS-03-nova-sessao'
+if ($env:OS -ne 'Windows_NT' -or -not [Environment]::UserInteractive) { throw 'BLOCKED: Windows interativo exigido' }
+if ($expectedSha -notmatch '^[a-f0-9]{40}$') { throw 'Checkpoint não preenchido' }
+$actualSha = & git rev-parse HEAD
+if ($LASTEXITCODE -ne 0 -or $actualSha -ne $expectedSha) { throw 'Identidade Git divergente' }
+$dirty = & git status --porcelain
+if ($LASTEXITCODE -ne 0 -or $dirty) { throw 'Checkout não está limpo' }
+$sdk = & dotnet --version
+if ($LASTEXITCODE -ne 0 -or $sdk -ne '10.0.402') { throw 'BLOCKED: SDK exato indisponível' }
+if ((Test-Path -LiteralPath $evidence) -or (Test-Path -LiteralPath 'LayoutCaptures')) { throw 'Preservar evidências anteriores; usar checkout/destino novo' }
+New-Item -ItemType Directory -Path $evidence | Out-Null
+@("sha=$actualSha", "sdk=$sdk", "os=$([Environment]::OSVersion)", 'profile=internal') | Set-Content (Join-Path $evidence 'identity.txt')
+& dotnet build TestesLayout/TestesLayout.csproj -c BetaInternal -p:GfBetaProfile=internal "-p:GfSourceCommit=$actualSha" 2>&1 | Tee-Object (Join-Path $evidence 'build.log')
+if ($LASTEXITCODE -ne 0) { throw 'FAIL: build; preservar log' }
+foreach ($route in @('frames','integral')) {
+    $log = Join-Path $evidence "$route.log"
+    if ($route -eq 'frames') {
+        & dotnet run --no-build --no-restore --project TestesLayout/TestesLayout.csproj -c BetaInternal -p:GfBetaProfile=internal -- --ui-v269-frames 2>&1 | Tee-Object $log
+    } else {
+        & dotnet run --no-build --no-restore --project TestesLayout/TestesLayout.csproj -c BetaInternal -p:GfBetaProfile=internal 2>&1 | Tee-Object $log
+    }
+    $exitCode = $LASTEXITCODE
+    if (Test-Path -LiteralPath 'LayoutCaptures') { Move-Item -LiteralPath 'LayoutCaptures' -Destination (Join-Path $evidence "$route-captures") }
+    "exit_code=$exitCode" | Set-Content (Join-Path $evidence "$route-status.txt")
+    if ($exitCode -ne 0) { throw "FAIL: $route; conservar falha, não repetir automaticamente" }
+}
+Get-ChildItem -LiteralPath $evidence -File -Recurse | Get-FileHash -Algorithm SHA256 | Export-Csv (Join-Path $evidence 'hashes.csv') -NoTypeInformation
+```
+
+Completar identity.txt com hardware, resolução, DPI, tema, sessão local/RDP, carga de fundo e perfil de energia. Para comparação de otimização, aplicar o mesmo observador a ambas as variantes em cópias isoladas, com identidade/árvore próprias; não atribuir o resultado da base instrumentada ao SHA histórico intacto. Executar três pares alternados A/B e B/A somente quando homologado; reutilizar binários já compilados no mesmo SHA/perfil. Preservar logs brutos, PNGs, códigos de saída e hashes, inclusive falhas. A rota focal FRAMES é Início→Aplicativos; as abas prioritárias são medidas no percurso integral. Não alegar que FRAMES focal cobre Sistema/Limpeza/Reparo.
+
+Aceite: PASS exige guardas e negativo de tamanho aprovados e origem/destino válidos nos três temas; suíte integral aprovada; identidade/estado/rolagem íntegros; comparação equivalente das três abas lentas; arrastes reais nos quatro cantos com limites/âncora/cancelamento/DPI; Monitor compacto/expandido em fundos claros/escuros e três temas, sem regressão de opacidade e clique. Só comparar aparência das mudanças intencionais por revisão explícita; não exigir igualdade de pixels do contorno que se pretende corrigir. Compile PASS não implica desempenho PASS. Ausência de amostras suficientes = INCONCLUSIVE; teste não iniciado = NOT_RUN; ambiente indisponível = BLOCKED; guarda/teste reprovado = FAIL.
+
+Estado deste incremento: revisão estática e preservação do bloco FRAMES verificáveis em Linux; compilação e execução Windows BLOCKED, ganho de latência/FPS NOT_RUN, homologação visual BLOCKED. Ambiente desta sessão Linux sem dotnet/pwsh; nenhuma execução de Actions, nenhuma referência movida, nenhuma publicação em fila. Responsável pelo desbloqueio: frente de integração Windows, preservada; condição: executor Windows autorizado ao repositório GF e desktop interativo disponível. Próximo passo seguro: validar este SHA com os projetos e comandos existentes nesse ambiente, priorizando Sistema/Limpeza/Reparo.

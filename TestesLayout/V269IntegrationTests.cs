@@ -1743,6 +1743,10 @@ internal static class V269IntegrationTests
                 Application.DoEvents();
 
                 var samples = pages.ToDictionary(p => p, _ => new List<(double Dispatch, double Drain, double? Paint)>());
+                // Guardar em memória; publicar somente após o circuito para não
+                // incluir I/O de console no intervalo observado.
+                var raw = new List<(int Lap, V269Page From, V269Page To, long Start,
+                    long Dispatch, long Drain, long Paint, int PaintCount, double PaintWork)>(6 * pages.Length);
                 for (int lap = 0; lap < 6; lap++)
                 foreach (var page in pages)
                 {
@@ -1755,16 +1759,23 @@ internal static class V269IntegrationTests
                     Application.DoEvents();
                     long drained = System.Diagnostics.Stopwatch.GetTimestamp();
                     Require(source != page && shell.SelectedPage == page &&
-                        views.All(pair => pair.Value.Visible == (pair.Key == page)),
+                        views.All(pair => ReferenceEquals(shell.PageContent(pair.Key), pair.Value) &&
+                            pair.Value.Visible == (pair.Key == page)),
                         "navegação: identidade ou visibilidade divergente para " + page);
                     static double Elapsed(long start, long end) =>
                         System.Diagnostics.Stopwatch.GetElapsedTime(start, end).TotalMilliseconds;
-                    // WM_PAINT mede a pintura do HWND da view na STA. A
-                    // apresentação pelo compositor é coberta pela sonda FRAMES.
+                    // Último WM_PAINT observado do HWND da view, não de todos
+                    // os filhos nem do compositor. DoEvents não comprova idle.
+                    // FRAMES observa pixels amostrados; sua cadência não é FPS.
                     samples[page].Add((Elapsed(start, dispatched), Elapsed(start, drained),
                         probe.Count == 0 ? null : Elapsed(start, probe.LastPaintTick)));
+                    raw.Add((lap, source, page, start, dispatched, drained,
+                        probe.LastPaintTick, probe.Count, probe.Milliseconds));
                 }
 
+                foreach (var sample in raw)
+                    Console.WriteLine(FormattableString.Invariant(
+                        $"V269-NAV-SAMPLE theme={theme} from={sample.From} to={sample.To} lap={sample.Lap} dpi={form.DeviceDpi} viewport={form.ClientSize.Width}x{form.ClientSize.Height} frequency={System.Diagnostics.Stopwatch.Frequency} start_tick={sample.Start} dispatch_tick={sample.Dispatch} doevents_return_tick={sample.Drain} view_last_paint_tick={sample.Paint} view_paint_count={sample.PaintCount} view_paint_work_ms={sample.PaintWork:F3} input=PerformClick fixture=no-services"));
                 foreach (var page in pages) Log(theme, page.ToString(), samples[page]);
                 var all = samples.Values.SelectMany(list => list).ToList();
                 Require(all.Any(s => s.Paint.HasValue), "navegação: nenhuma pintura nativa observada em " + theme);
