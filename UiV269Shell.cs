@@ -1581,16 +1581,12 @@ internal sealed class V269Shell : UserControl
                 _ => ColorTranslator.FromHtml("#748fa5") };
         }
         finally { _navigationLayout.ResumeLayout(true); }
+        var navigationPalette = V269VisualTokens.ForTheme(Theme);
         foreach (var button in _navigation.Values)
         {
-            button.HomePresentation = home;
-            button.HomeScale = InterfaceScalePercent;
-            button.CurrentTheme = Theme;
-            // O botão desenha a superfície do menu explicitamente, sem pedir
-            // que o WinForms repinte uma cadeia de pais transparentes.
-            button.BackColor = V269VisualTokens.ForTheme(Theme).Sidebar;
-            if (!home && button.IsSelected) button.BackColor = V269VisualTokens.ForTheme(Theme).Selection;
-            button.Invalidate();
+            button.ApplyPresentation(home, InterfaceScalePercent, Theme);
+            // O botão desenha a superfície do menu explicitamente.
+            button.BackColor = !home && button.IsSelected ? navigationPalette.Selection : navigationPalette.Sidebar;
         }
     }
 
@@ -1722,7 +1718,7 @@ internal sealed class V269Shell : UserControl
             button.ForeColor = selected
                 ? Theme == V269Theme.Dark ? Color.FromArgb(242, 247, 251) : Color.White
                 : palette.Text;
-            button.IconColor = page switch
+            var iconColor = page switch
             {
                 V269Page.Inicio => Color.FromArgb(77, 179, 236),
                 V269Page.Aplicativos => Color.FromArgb(172, 127, 235),
@@ -1733,9 +1729,7 @@ internal sealed class V269Shell : UserControl
                 V269Page.Inicializacao => Color.FromArgb(218, 175, 100),
                 _ => Color.FromArgb(175, 133, 229)
             };
-            button.IsSelected = selected;
-            button.AccessibleDescription = selected ? "Aba atual" : "Abrir aba";
-            button.Invalidate();
+            button.ApplySelection(selected, iconColor);
         }
     }
 
@@ -1768,12 +1762,36 @@ internal sealed class V269Shell : UserControl
     private sealed class V269NavButton : Button
     {
         internal V269Page Page { get; }
-        // Campos internos: não são propriedades serializáveis pelo Designer WinForms.
-        internal Color IconColor;
-        internal bool IsSelected;
-        internal bool HomePresentation;
-        internal int HomeScale = 100;
-        internal V269Theme CurrentTheme;
+        internal bool IsSelected { get; private set; }
+        private Color IconColor;
+        private bool HomePresentation;
+        private int HomeScale = 100;
+        private V269Theme CurrentTheme;
+
+        internal void ApplySelection(bool selected, Color iconColor)
+        {
+            if (IsSelected == selected && IconColor == iconColor) return;
+            IsSelected = selected;
+            IconColor = iconColor;
+            AccessibleDescription = selected ? "Aba atual" : "Abrir aba";
+            Invalidate();
+        }
+
+        internal void ApplyPresentation(bool home, int scale, V269Theme theme)
+        {
+            if (HomePresentation == home && HomeScale == scale && CurrentTheme == theme) return;
+            HomePresentation = home;
+            HomeScale = scale;
+            CurrentTheme = theme;
+            Invalidate();
+        }
+
+        protected override void OnLocationChanged(EventArgs e)
+        {
+            base.OnLocationChanged(e);
+            // O tampo do botão usa a posição no gradiente da barra lateral.
+            if (HomePresentation) Invalidate();
+        }
 
         internal V269NavButton(V269Page page)
         {
@@ -1915,12 +1933,29 @@ internal sealed class V269HomeSurfacePanel : Panel
 
     internal void Configure(bool home, V269Theme theme)
     {
-        _home = home; _theme = theme;
-        Padding = home ? new Padding(1) : Padding.Empty;
+        var padding = home ? new Padding(1) : Padding.Empty;
         var palette = V269VisualTokens.ForTheme(theme);
-        BackColor = home ? V269VisualTokens.WorkspaceBase(theme)
+        Color background = home ? V269VisualTokens.WorkspaceBase(theme)
             : _sidebar ? palette.Sidebar : palette.Content;
+        if (_home == home && _theme == theme && Padding == padding && BackColor == background) return;
+        _home = home;
+        _theme = theme;
+        Padding = padding;
+        BackColor = background;
         Invalidate(true);
+    }
+
+    protected override void OnSizeChanged(EventArgs e)
+    {
+        base.OnSizeChanged(e);
+        // Os filhos transparentes usam o gradiente calculado no tamanho do pai.
+        if (_home) Invalidate(true);
+    }
+
+    protected override void OnDpiChangedAfterParent(EventArgs e)
+    {
+        base.OnDpiChangedAfterParent(e);
+        if (_home) Invalidate(true);
     }
 
     protected override void OnPaintBackground(PaintEventArgs e)

@@ -164,6 +164,7 @@ internal static class V269IntegrationTests
         Timed("REC-FIS-PANE inicialização silenciosa", () => VerifyQuietStartupPane(form,shell));
         Timed("Sessão contínua V269", () => VerifyContinuousSession(form, shell, homeSnapshot));
         Timed("Pintura real V269", () => VerifyLiveWindowPaint(form, shell));
+        Timed("REC-FIS-02 latência de navegação", () => MeasureNavigationPainting(form, shell));
         Timed("REC-FIS-02-PAINT-FRAMES", () => VerifyFramePaintLoop(form, shell));
         if (!form.IsDisposed) form.Close();
         Console.WriteLine("PASS V2.6.9 integração: MainForm ativa, oito views, confirmação, cancelamento e resultado persistente.");
@@ -450,6 +451,7 @@ internal static class V269IntegrationTests
     {
         internal int Count { get; private set; }
         internal double Milliseconds { get; private set; }
+        internal long LastPaintTick { get; private set; }
         internal ScrollPaintProbe(Control control) => AssignHandle(control.Handle);
         protected override void WndProc(ref Message m)
         {
@@ -459,7 +461,8 @@ internal static class V269IntegrationTests
             finally
             {
                 Count++;
-                Milliseconds += System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                LastPaintTick = System.Diagnostics.Stopwatch.GetTimestamp();
+                Milliseconds += System.Diagnostics.Stopwatch.GetElapsedTime(start, LastPaintTick).TotalMilliseconds;
             }
         }
         public void Dispose() { if (Handle != IntPtr.Zero) ReleaseHandle(); }
@@ -1655,6 +1658,107 @@ internal static class V269IntegrationTests
         finally { SynchronizationContext.SetSynchronizationContext(previous); }
         if (failure is not null) throw new InvalidOperationException("REC-FIS-02-PAINT-FRAMES", failure);
         Require(completed, "FRAMES: loop encerrado sem completar a prova");
+    }
+
+    private static void MeasureNavigationPainting(MainForm form, V269Shell shell)
+    {
+        var themeChoice = form.Controls.Find("V269ThemeChoice", true).OfType<ComboBox>().Single();
+        var sidebar = form.Controls.Find("V269Sidebar", true).OfType<V269HomeSurfacePanel>().Single();
+        var main = form.Controls.Find("V269Main", true).OfType<V269HomeSurfacePanel>().Single();
+        var pages = Enum.GetValues<V269Page>();
+        var buttons = pages.ToDictionary(p => p,
+            p => form.Controls.Find("V269Nav" + p, true).OfType<Button>().Single());
+        var views = pages.ToDictionary(p => p, p => shell.PageContent(p)!);
+        var savedPage = shell.SelectedPage;
+        int savedTheme = themeChoice.SelectedIndex;
+        bool savedTopMost = form.TopMost;
+        int invalidations = 0;
+        void Invalidated(object? sender, InvalidateEventArgs args) => invalidations++;
+
+        void Log(V269Theme theme, string route, List<(double Dispatch, double Drain, double? Paint)> samples)
+        {
+            static string Summary(IEnumerable<double> values)
+            {
+                var sorted = values.Order().ToArray();
+                if (sorted.Length == 0) return "n=0";
+                double Percentile(double percentile) => sorted[(int)Math.Ceiling(sorted.Length * percentile) - 1];
+                return FormattableString.Invariant($"n={sorted.Length},p50={Percentile(.50):F2},p95={Percentile(.95):F2},max={sorted[^1]:F2}");
+            }
+
+            Console.WriteLine($"V269-NAV-TIMING theme={theme} route={route} dpi={form.DeviceDpi} " +
+                $"viewport={form.ClientSize.Width}x{form.ClientSize.Height} " +
+                $"dispatch_ms={Summary(samples.Select(s => s.Dispatch))} " +
+                $"drain_ms={Summary(samples.Select(s => s.Drain))} " +
+                $"view_paint_ms={Summary(samples.Select(s => s.Paint).OfType<double>())}");
+        }
+
+        try
+        {
+            form.TopMost = true;
+            foreach (var theme in Enum.GetValues<V269Theme>())
+            {
+                themeChoice.SelectedIndex = (int)theme;
+                buttons[pages[^1]].PerformClick();
+                Application.DoEvents();
+                sidebar.Invalidated += Invalidated;
+                main.Invalidated += Invalidated;
+                try
+                {
+                    invalidations = 0;
+                    sidebar.Configure(true, theme);
+                    main.Configure(true, theme);
+                    Require(invalidations == 0, "navegação: reaplicar o mesmo fundo invalidou os painéis");
+                    // Controle positivo: mudar apenas a paleta deve pedir nova pintura.
+                    var otherTheme = theme == V269Theme.Dark ? V269Theme.Claro : V269Theme.Dark;
+                    sidebar.Configure(true, otherTheme);
+                    main.Configure(true, otherTheme);
+                    Require(invalidations >= 2, "navegação: mudança de fundo não invalidou os painéis");
+                    sidebar.Configure(true, theme);
+                    main.Configure(true, theme);
+                }
+                finally
+                {
+                    sidebar.Invalidated -= Invalidated;
+                    main.Invalidated -= Invalidated;
+                }
+                Application.DoEvents();
+
+                var samples = pages.ToDictionary(p => p, _ => new List<(double Dispatch, double Drain, double? Paint)>());
+                for (int lap = 0; lap < 6; lap++)
+                foreach (var page in pages)
+                {
+                    var source = shell.SelectedPage;
+                    var view = views[page];
+                    using var probe = new ScrollPaintProbe(view);
+                    long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                    buttons[page].PerformClick();
+                    long dispatched = System.Diagnostics.Stopwatch.GetTimestamp();
+                    Application.DoEvents();
+                    long drained = System.Diagnostics.Stopwatch.GetTimestamp();
+                    Require(source != page && shell.SelectedPage == page &&
+                        views.All(pair => pair.Value.Visible == (pair.Key == page)),
+                        "navegação: identidade ou visibilidade divergente para " + page);
+                    static double Elapsed(long start, long end) =>
+                        System.Diagnostics.Stopwatch.GetElapsedTime(start, end).TotalMilliseconds;
+                    // WM_PAINT mede a pintura do HWND da view na STA. A
+                    // apresentação pelo compositor é coberta pela sonda FRAMES.
+                    samples[page].Add((Elapsed(start, dispatched), Elapsed(start, drained),
+                        probe.Count == 0 ? null : Elapsed(start, probe.LastPaintTick)));
+                }
+
+                foreach (var page in pages) Log(theme, page.ToString(), samples[page]);
+                var all = samples.Values.SelectMany(list => list).ToList();
+                Require(all.Any(s => s.Paint.HasValue), "navegação: nenhuma pintura nativa observada em " + theme);
+                Log(theme, "all", all);
+            }
+        }
+        finally
+        {
+            themeChoice.SelectedIndex = savedTheme;
+            buttons[savedPage].PerformClick();
+            form.TopMost = savedTopMost;
+            Application.DoEvents();
+        }
     }
 
     private static void VerifyLiveWindowPaint(MainForm form, V269Shell shell)
