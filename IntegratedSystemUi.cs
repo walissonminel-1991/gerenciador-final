@@ -30,6 +30,9 @@ internal sealed partial class MainForm
     private readonly Dictionary<V269Page,V269PanelPresentation> _v269ModuleRetained=new();
     private bool _fittingSystemCards;
     private long _systemViewGeneration;
+    private (bool Offers, WindowsUpdateOperation? Result, WinUpdateChoice[] Items)? _renderedWindowsUpdates;
+    private bool _startupRefreshInFlight, _startupRefreshPending;
+    private Func<Task<IReadOnlyList<StartupItem>>>? _pendingStartupReader;
 
     private TableLayoutPanel BuildIntegratedSystemPanel()
     {
@@ -249,6 +252,9 @@ internal sealed partial class MainForm
     {
         var host = startup ? _v269StartupCards : _systemPanelCards;
         if (host is null || IsDisposed) return;
+        // Qualquer substituição direta (inclusive progresso de instalação)
+        // invalida a identidade dos cartões de Windows Update.
+        if (!startup) _renderedWindowsUpdates = null;
         var flow = host.Content;
         var oldSelection=startup?_v269StartupSelected:null;
         var oldItem=oldSelection?.Item;
@@ -287,8 +293,9 @@ internal sealed partial class MainForm
                 foreach(Control row in flow.Controls)
                 {
                     int target=Math.Max(1,width-row.Margin.Horizontal);
+                    // OnResize já ajusta o cartão quando Width muda.
                     if(row.Width!=target) row.Width=target;
-                    if(row is V269SystemUpdateRow update) update.Fit();
+                    else if(row is V269SystemUpdateRow update) update.Fit();
                 }
             }
             finally { flow.ResumeLayout(true); }
@@ -299,25 +306,50 @@ internal sealed partial class MainForm
 
     private async Task RefreshStartupEntriesAsync(Func<Task<IReadOnlyList<StartupItem>>>? read = null)
     {
-        long request = _systemViewGeneration;
-        if (IsCurrentSystemView("startup", request))
+        if (IsDisposed || Disposing || _nav.SelectedPage != V269Page.Inicializacao ||
+            _v269Confirming || _betaClose.IsClosing) return;
+        if (_startupRefreshInFlight)
         {
-            _v269StartupTitle.Text = "Consultando entradas do seu usuário e de todos os usuários.";
+            // Uma nova entrada na aba enquanto a consulta anterior detém _busy
+            // precisa de uma nova leitura, não publicar o resultado obsoleto.
+            _startupRefreshPending = true;
+            _pendingStartupReader = read;
+            return;
         }
-        await ExecuteAsync("Carregando itens de inicialização...", async () =>
+        if (_busy) return;
+        _startupRefreshInFlight = true;
+        try
         {
-            var entries = await (read?.Invoke() ?? Task.Run(StartupManager.Read));
-            if (!IsCurrentSystemView("startup", request)) return;
-            _v269StartupTitle.Text = "Inicialização · ativar e desativar";
-
-            ReplaceSystemCards(new[] { BuildStartupTrayCard() }
-                .Concat(entries.Select(BuildStartupCard)).ToArray(), startup: true);
-            // Consulta silenciosa não pode ocupar o painel operacional.
-            _operationResult=$"{entries.Count} entradas de inicialização consultadas";
-            _status.Text=_operationResult;
-            Log($"Inicialização: {entries.Count} entradas consultadas.");
-        }, quietStartup:true);
-        PresentV269StartupDetails();
+            do
+            {
+                _startupRefreshPending = false;
+                long request = _systemViewGeneration;
+                _v269StartupTitle.Text = "Consultando entradas do seu usuário e de todos os usuários.";
+                await ExecuteAsync("Carregando itens de inicialização...", async () =>
+                {
+                    var entries = await (read?.Invoke() ?? Task.Run(StartupManager.Read));
+                    if (!IsCurrentSystemView("startup", request)) return;
+                    _v269StartupTitle.Text = "Inicialização · ativar e desativar";
+                    ReplaceSystemCards(new[] { BuildStartupTrayCard() }
+                        .Concat(entries.Select(BuildStartupCard)).ToArray(), startup: true);
+                    // Consulta silenciosa não pode ocupar o painel operacional.
+                    _operationResult=$"{entries.Count} entradas de inicialização consultadas";
+                    _status.Text=_operationResult;
+                    Log($"Inicialização: {entries.Count} entradas consultadas.");
+                }, quietStartup:true);
+                read = _pendingStartupReader;
+            }
+            while (_startupRefreshPending && !IsDisposed && !Disposing &&
+                _nav.SelectedPage == V269Page.Inicializacao && !_busy && !_v269Confirming && !_betaClose.IsClosing);
+            if (!IsDisposed && !Disposing && _nav.SelectedPage == V269Page.Inicializacao)
+                PresentV269StartupDetails();
+        }
+        finally
+        {
+            _startupRefreshInFlight = false;
+            _startupRefreshPending = false;
+            _pendingStartupReader = null;
+        }
     }
 
     private V269StartupCard? _v269StartupSelected;
@@ -612,9 +644,23 @@ internal sealed partial class MainForm
     private void ShowWindowsUpdateStatus(string title, string summary)
     {
         _systemPanelTitle.Text = "Windows Update";
-        _systemPanelSummary.Text = summary;
-        FitSystemSummaryHeight();
+        if (_systemPanelSummary.Text != summary)
+        {
+            _systemPanelSummary.Text = summary;
+            FitSystemSummaryHeight();
+        }
         if(WindowsUpdateViewActive&&_activeSystemView=="update")PresentV269SystemDetails();
+    }
+
+    private void DrawWindowsUpdateCards(bool offers, IReadOnlyList<WinUpdateChoice> items, WindowsUpdateOperation? result = null)
+    {
+        if (_systemPanelCards is null || _systemPanelCards.IsDisposed || IsDisposed || Disposing) return;
+        // Copiar os valores, não confiar apenas na identidade da coleção.
+        // Um resultado diferente também muda as descrições dos cartões.
+        if (_renderedWindowsUpdates is { } previous && previous.Offers == offers &&
+            ReferenceEquals(previous.Result, result) && previous.Items.SequenceEqual(items)) return;
+        ReplaceSystemCards(offers ? items.Select(BuildUpdateCard) : items.Select(BuildWindowsUpdateResultCard));
+        _renderedWindowsUpdates = (offers, result, items.ToArray());
     }
 
     private void DrawWindowsUpdates()
@@ -624,7 +670,7 @@ internal sealed partial class MainForm
         {
             ShowWindowsUpdateStatus("Windows Update · consultando",
                 "Busca oficial em andamento. A consulta pode demorar alguns minutos.");
-            ReplaceSystemCards([]);
+            DrawWindowsUpdateCards(false, Array.Empty<WinUpdateChoice>());
             return;
         }
 
@@ -642,7 +688,7 @@ internal sealed partial class MainForm
                 ? " Clique em Instalar na atualização desejada e confirme a operação." : "";
             ShowWindowsUpdateStatus("Windows Update", (_lastWindowsUpdateOperation?.Summary + " " +
                 available + guidance + restart).Trim());
-            ReplaceSystemCards(_updateCatalog.Select(BuildUpdateCard));
+            DrawWindowsUpdateCards(true, _updateCatalog);
             return;
         }
 
@@ -661,7 +707,7 @@ internal sealed partial class MainForm
         }
         ShowWindowsUpdateStatus(_windowsUpdateScanFailure is not null ? "Windows Update · consulta inconclusiva" :
             "Windows Update · resultado", summary + restart);
-        ReplaceSystemCards(_lastWindowsUpdateSelection.Select(BuildWindowsUpdateResultCard));
+        DrawWindowsUpdateCards(false, _lastWindowsUpdateSelection, _lastWindowsUpdateOperation);
     }
 
     private Control BuildUpdateCard(WinUpdateChoice update)

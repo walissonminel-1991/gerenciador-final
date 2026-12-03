@@ -11,6 +11,7 @@ internal sealed class V269SystemUpdateRow : Panel
     internal Button? Command { get; }
     private V269AppearanceOptions _options;
     private Font? _nameFont, _infoFont;
+    private bool _fitting;
 
     internal V269SystemUpdateRow(string name,string info,string? command,V269AppearanceOptions options)
     {
@@ -46,7 +47,10 @@ internal sealed class V269SystemUpdateRow : Panel
     }
     internal void Fit()
     {
-        if(_name is null||_info is null||Width<1)return;
+        if(_fitting||_name is null||_info is null||Width<1)return;
+        _fitting=true;
+        try
+        {
         int pad=S(4),gap=S(7),bh=S(30);
         int bw=Command is null?0:Math.Min(Math.Max(1,Width/2),Math.Max(S(89),TextRenderer.MeasureText(Command.Text,Command.Font).Width+S(26)));
         bool stacked=Command is not null&&Width<S(260);
@@ -59,6 +63,8 @@ internal sealed class V269SystemUpdateRow : Panel
         if(stacked)height+=bh+gap;
         if(Height!=height)Height=height;
         if(Command is not null)Command.Bounds=new Rectangle(Math.Max(0,Width-bw-pad),stacked?Height-bh-pad:(Height-bh)/2,bw,bh);
+        }
+        finally { _fitting=false; }
     }
     protected override void OnResize(EventArgs e){base.OnResize(e);Fit();}
     protected override void OnPaint(PaintEventArgs e)

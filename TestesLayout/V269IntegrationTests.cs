@@ -418,6 +418,21 @@ internal static class V269IntegrationTests
             pending.SetResult([new StartupItem("GF resultado antigo", "Fixture", "registry", "fixture", true, false)]);
             Pump(task);
             Require(title.Text == previousTitle, "resultado obsoleto sobrescreveu a sessão atual");
+            var oldRead = new TaskCompletionSource<IReadOnlyList<StartupItem>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            var first = (Task)refresh.Invoke(form, [(Func<Task<IReadOnlyList<StartupItem>>>)(() => oldRead.Task)])!;
+            Go(V269Page.Inicio); Go(V269Page.Inicializacao);
+            int freshReads = 0;
+            var next = (Task)refresh.Invoke(form, [(Func<Task<IReadOnlyList<StartupItem>>>)(() =>
+            {
+                freshReads++;
+                return Task.FromResult<IReadOnlyList<StartupItem>>([new StartupItem("GF resultado novo", "Fixture", "registry", "fresh", true, false)]);
+            })])!;
+            oldRead.SetResult([new StartupItem("GF resultado obsoleto", "Fixture", "registry", "old", true, false)]);
+            Pump(first); Pump(next);
+            var refreshedCards=form.Controls.Find("StartupEntryCard",true).OfType<V269StartupCard>().ToArray();
+            Require(freshReads==1 && refreshedCards.Length==1 && refreshedCards[0].Item?.Name=="GF resultado novo",
+                "REC-UX-STARTUP: retorno durante consulta deve publicar somente a leitura nova");
+            Console.WriteLine("V269-UX-STARTUP stale=discarded fresh=1");
             Step("viewport-compacto", () => { surface.Size = new Size(992, 659); Go(V269Page.Reparo); Go(V269Page.Limpeza); });
             Step("tema-claro", () => { Go(V269Page.Configuracoes); theme.SelectedIndex = (int)V269Theme.Claro; });
             Step("final-hardware", () => Go(V269Page.Inicio));
@@ -2979,6 +2994,22 @@ internal static class V269IntegrationTests
 
             var installs=form.Controls.Find("V269InstallWindowsUpdate",true).OfType<Button>().ToArray();
             Require(installs.Length==2&&installs[0].Enabled&&!installs[1].Enabled,"ofertas e licença real governam cada botão");
+            var sameRows=form.Controls.Find("V269SystemUpdateRow",true).OfType<V269SystemUpdateRow>().ToArray();
+            shell.SelectPage(V269Page.Inicio); shell.SelectPage(V269Page.Sistema);
+            draw.Invoke(form,null);
+            Require(sameRows.SequenceEqual(form.Controls.Find("V269SystemUpdateRow",true).OfType<V269SystemUpdateRow>()) &&
+                sameRows.All(row=>!row.IsDisposed) && installs[0].Enabled && !installs[1].Enabled,
+                "REC-UX-UPDATE: navegação conserva cartões, botões e elegibilidade");
+            var originalOffers=(IReadOnlyList<WinUpdateChoice>)catalog.GetValue(form)!;
+            var changedOffers=originalOffers.ToArray();
+            var firstOffer=changedOffers[0];
+            changedOffers[0]=new WinUpdateChoice(firstOffer.Id,"Oferta de teste alterada",firstOffer.Kb,firstOffer.Downloaded,false);
+            catalog.SetValue(form,changedOffers);draw.Invoke(form,null);
+            var changedButtons=form.Controls.Find("V269InstallWindowsUpdate",true).OfType<Button>().ToArray();
+            Require(sameRows.All(row=>row.IsDisposed) && changedButtons.Length==2 && !changedButtons[0].Enabled,
+                "REC-UX-UPDATE: alteração real invalida cartões e elegibilidade");
+            catalog.SetValue(form,originalOffers);draw.Invoke(form,null);
+            Console.WriteLine("V269-UX-UPDATE unchanged=reused changed=rebuilt");
             form.PreviewMemoryRamForTests(new MemoryRamSample(DateTime.UtcNow,32UL<<30,18UL<<30));
             form.PreviewMemoryRamForTests(new MemoryRamSample(DateTime.UtcNow,32UL<<30,16UL<<30));
             Directory.CreateDirectory("LayoutCaptures");
