@@ -1398,17 +1398,24 @@ internal sealed class V269Shell : UserControl
         }
     }
 
+    private int _headingGlyphDpi;
+
     private void ApplyPageHeadingGlyph(bool home)
     {
         _homeGlyph.Visible = home;
+        bool identityChanged = _homeGlyph.Page != SelectedPage || _headingGlyphDpi != _homeGlyph.DeviceDpi;
         _homeGlyph.Page = SelectedPage;
-        _homeGlyph.ForeColor = SelectedPage == V269Page.Drivers ? V269DriverVisuals.GlyphInk(V269DriverGlyph.Chip, Theme) :
+        _headingGlyphDpi = _homeGlyph.DeviceDpi;
+        Color ink = SelectedPage == V269Page.Drivers ? V269DriverVisuals.GlyphInk(V269DriverGlyph.Chip, Theme) :
             SelectedPage == V269Page.Reparo ? V269RepairVisuals.WrenchInk(Theme) : SelectedPage == V269Page.Limpeza ? ColorTranslator.FromHtml(Theme switch { V269Theme.Claro=>"#087d82",V269Theme.Dark=>"#55cbb5",_=>"#6bd6b2" }) : Theme switch {
             V269Theme.Dark => ColorTranslator.FromHtml(SelectedPage is V269Page.Configuracoes or V269Page.Aplicativos ? "#b998f2" : "#65b8ef"),
             V269Theme.Claro => ColorTranslator.FromHtml(SelectedPage is V269Page.Configuracoes or V269Page.Aplicativos ? "#7046c1" : "#2577a8"),
             _ => ColorTranslator.FromHtml(SelectedPage is V269Page.Configuracoes or V269Page.Aplicativos ? "#b7a5f5" : "#69bfe0") };
-        if(SelectedPage==V269Page.Inicializacao) _homeGlyph.ForeColor=Theme==V269Theme.Claro?ColorTranslator.FromHtml("#ad690d"):ColorTranslator.FromHtml("#f2c477");
-        _homeGlyph.Invalidate();
+        if(SelectedPage==V269Page.Inicializacao) ink=Theme==V269Theme.Claro?ColorTranslator.FromHtml("#ad690d"):ColorTranslator.FromHtml("#f2c477");
+        // ForeColor já invalida o controle; ResizeRedraw cobre mudanças de bounds.
+        // A identidade e o DPI ainda exigem pintura mesmo com a mesma cor.
+        if (_homeGlyph.ForeColor != ink) _homeGlyph.ForeColor = ink;
+        else if (identityChanged) _homeGlyph.Invalidate();
     }
 
     private void ApplyDimensionsCore()

@@ -588,6 +588,30 @@ internal static class V269IntegrationTests
                     content.Width==viewport.CleanupViewportWidth &&
                     content.Height>=viewport.CleanupViewportHeight,
                     "REC-UX-04B: conteúdo explícito é medido mesmo sem mudança externa "+page);
+
+                shell.SelectPage(V269Page.Inicio);
+                Application.DoEvents();
+                Require(!viewport.Visible, "viewport inativo " + page);
+                long inactiveBefore = viewport.PageMeasurementCount;
+                Size savedSize = viewport.Size;
+                try
+                {
+                    viewport.Size = new Size(savedSize.Width + 7, savedSize.Height + 5);
+                    Require(viewport.Size != savedSize, "resize de controle inativo deve ser exercitado " + page);
+                    relayout();
+                    Require(viewport.PageMeasurementCount == inactiveBefore,
+                        "REC-UX-INACTIVE: resize e conteúdo não medem view inativa " + page);
+                }
+                finally { viewport.Size = savedSize; }
+                Require(viewport.PageMeasurementCount == inactiveBefore,
+                    "REC-UX-INACTIVE: restaurar tamanho oculto não mede " + page);
+                shell.SelectPage(page);
+                Application.DoEvents();
+                Require(viewport.PageMeasurementCount > inactiveBefore && viewport.Visible &&
+                    content.Width == viewport.CleanupViewportWidth &&
+                    content.Height >= viewport.CleanupViewportHeight,
+                    "REC-UX-INACTIVE: retorno reconcilia conteúdo e geometria " + page);
+                Console.WriteLine($"V269-UX-INACTIVE page={page} hidden=0 return={viewport.PageMeasurementCount-inactiveBefore}");
             }
         }
         finally { shell.SelectPage(original); Application.DoEvents(); }

@@ -55,6 +55,12 @@ internal sealed partial class MainForm
         void Arrange(string origin)
         {
             if (arranging || host.IsDisposed || (trackSystem && !host.Visible)) return;
+            // Views inativas não precisam medir dados ou responder ao resize.
+            // A inicialização e a aba selecionada (inclusive na bandeja) mantêm
+            // o percurso anterior; VisibleChanged mede os dados atuais ao retornar.
+            if (!host.Visible && origin != "Initialize" &&
+                ((trackCleaning && _nav.SelectedPage != V269Page.Limpeza) ||
+                 (trackRepair && _nav.SelectedPage != V269Page.Reparo))) return;
             if (themedTools && _nav.IsPageLayoutTransition)
             {
                 // VisibleChanged pode preceder o Dock definitivo da página.
