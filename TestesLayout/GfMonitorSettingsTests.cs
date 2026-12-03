@@ -309,12 +309,9 @@ internal static class GfMonitorSettingsTests
         public IntPtr Combo,Edit,List;
     }
     [DllImport("user32.dll")] private static extern bool GetComboBoxInfo(IntPtr combo,ref ComboInfo info);
-    [DllImport("user32.dll")] private static extern IntPtr WindowFromPoint(Point point);
-    [DllImport("user32.dll")] private static extern bool IsChild(IntPtr parent,IntPtr child);
     [DllImport("user32.dll")] private static extern bool ClientToScreen(IntPtr hwnd,ref Point point);
     [DllImport("user32.dll",EntryPoint="SendMessageW")]
     private static extern IntPtr GetListItemRect(IntPtr hwnd,uint message,IntPtr index,ref NativeRect rect);
-    [DllImport("user32.dll")] private static extern void mouse_event(uint flags,uint dx,uint dy,uint data,UIntPtr extra);
     private static void ChooseNativeItem(ComboBox combo,int index)
     {
         Require(combo.Focus(),"foco revela seletor "+combo.Name);Application.DoEvents();
@@ -325,10 +322,8 @@ internal static class GfMonitorSettingsTests
             (info.Button.Top+info.Button.Bottom)/2));
         void Click(Point point,IntPtr target)
         {
-            var hit=WindowFromPoint(point);
-            Require(hit==target||IsChild(target,hit),"hit-test não pertence ao controle esperado "+combo.Name);
-            Cursor.Position=point;
-            mouse_event(0x0002,0,0,0,UIntPtr.Zero);mouse_event(0x0004,0,0,0,UIntPtr.Zero);
+            Require(DesktopTestPointer.TryClick(point, target, includeChildren: true),
+                "hit-test não pertence ao controle esperado " + combo.Name);
         }
         void PumpUntil(Func<bool> condition,string message)
         {

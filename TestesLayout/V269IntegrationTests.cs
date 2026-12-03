@@ -1473,6 +1473,43 @@ internal static class V269IntegrationTests
                     Application.Idle += handler;
                     return ready.Task;
                 }
+
+                // O runner hospedado tem um desktop descartável. Se Activate
+                // não trouxe esta janela ao primeiro plano, pedir a ativação
+                // normal por um único clique em uma superfície sem ação.
+                // A superfície e o cursor são restaurados antes das referências.
+                if (Form.ActiveForm != form &&
+                    Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true" &&
+                    Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") == "github-hosted")
+                {
+                    using var activationSurface = new Panel
+                    {
+                        Bounds = new Rectangle(form.ClientSize.Width / 2 - 16,
+                            form.ClientSize.Height / 2 - 16, 32, 32),
+                        TabStop = false
+                    };
+                    var originalCursor = Cursor.Position;
+                    form.Controls.Add(activationSurface);
+                    try
+                    {
+                        activationSurface.BringToFront();
+                        await IdleAsync();
+                        if (Form.ActiveForm != form)
+                        {
+                            var center = activationSurface.PointToScreen(new Point(16, 16));
+                            Require(DesktopTestPointer.TryClick(center, activationSurface.Handle),
+                                "FRAMES: o hit-test da superfície de ativação falhou");
+                            await IdleAsync();
+                        }
+                    }
+                    finally
+                    {
+                        Cursor.Position = originalCursor;
+                        form.Controls.Remove(activationSurface);
+                    }
+                    RecFis02FrameSampler.ObserveForeground(form.Handle, "loop-after-hosted-activation");
+                }
+
                 foreach (var theme in Enum.GetValues<V269Theme>())
                 {
                     themeChoice.SelectedIndex = (int)theme;
