@@ -51,18 +51,18 @@ internal sealed class V269SystemUpdateRow : Panel
         _fitting=true;
         try
         {
-        int pad=S(4),gap=S(7),bh=S(30);
-        int bw=Command is null?0:Math.Min(Math.Max(1,Width/2),Math.Max(S(89),TextRenderer.MeasureText(Command.Text,Command.Font).Width+S(26)));
-        bool stacked=Command is not null&&Width<S(260);
-        int w=Math.Max(1,Width-pad*2-(stacked||Command is null?0:bw+gap));
-        int h1=TextRenderer.MeasureText(_name.Text,_name.Font,new Size(w,1000),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height;
-        int h2=TextRenderer.MeasureText(_info.Text,_info.Font,new Size(w,1000),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height;
-        _name.Bounds=new Rectangle(pad,pad,w,h1);
-        _info.Bounds=new Rectangle(pad,pad+h1,w,h2);
-        int height=Math.Max(S(42),h1+h2+pad*2);
-        if(stacked)height+=bh+gap;
-        if(Height!=height)Height=height;
-        if(Command is not null)Command.Bounds=new Rectangle(Math.Max(0,Width-bw-pad),stacked?Height-bh-pad:(Height-bh)/2,bw,bh);
+            int pad=S(4),gap=S(7),bh=S(30);
+            int bw=Command is null?0:Math.Min(Math.Max(1,Width/2),Math.Max(S(89),TextRenderer.MeasureText(Command.Text,Command.Font).Width+S(26)));
+            bool stacked=Command is not null&&Width<S(260);
+            int w=Math.Max(1,Width-pad*2-(stacked||Command is null?0:bw+gap));
+            int h1=TextRenderer.MeasureText(_name.Text,_name.Font,new Size(w,1000),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height;
+            int h2=TextRenderer.MeasureText(_info.Text,_info.Font,new Size(w,1000),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height;
+            _name.Bounds=new Rectangle(pad,pad,w,h1);
+            _info.Bounds=new Rectangle(pad,pad+h1,w,h2);
+            int height=Math.Max(S(42),h1+h2+pad*2);
+            if(stacked)height+=bh+gap;
+            if(Height!=height)Height=height;
+            if(Command is not null)Command.Bounds=new Rectangle(Math.Max(0,Width-bw-pad),stacked?Height-bh-pad:(Height-bh)/2,bw,bh);
         }
         finally { _fitting=false; }
     }

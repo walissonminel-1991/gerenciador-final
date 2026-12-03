@@ -191,7 +191,7 @@ internal sealed partial class MainForm
     private readonly Label _currentPowerLabel = new();
     private readonly Label _hibernateStateLabel = new();
     private Button? _hibernateToggle;
-    private Task? _energyRefreshTask;
+    private Task<bool?>? _energyRefreshTask;
     private Guid? _activePowerGuid;
     private bool? _hibernateEnabled;
     private Guid? _previousPowerGuid;
@@ -292,36 +292,43 @@ internal sealed partial class MainForm
         return card;
     }
 
-    private Task RefreshEnergyInfoAsync()
+    private Task RefreshEnergyInfoAsync() => GetEnergyRefreshTask();
+
+    private Task<bool?> GetEnergyRefreshTask(Func<Task<(PowerPlanSnapshot Snapshot, bool? Hibernate)>>? read = null)
     {
-        if (IsDisposed || Disposing) return Task.CompletedTask;
+        if (IsDisposed || Disposing) return Task.FromResult<bool?>(null);
         // A leitura é global: navegações podem compartilhar a mesma consulta.
         // A verificação de uma mutação usa o caminho de leitura nova abaixo.
         if (_energyRefreshTask is { IsCompleted: false } pending) return pending;
-        return _energyRefreshTask = ReadAndApplyEnergyAsync();
+        return _energyRefreshTask = ReadAndApplyEnergyAsync(read);
     }
 
-    private async Task RefreshEnergyAfterMutationAsync()
+    private async Task<bool?> RefreshEnergyAfterMutationAsync(
+        Func<Task<(PowerPlanSnapshot Snapshot, bool? Hibernate)>>? read = null)
     {
         // Não confirmar uma mutação com uma amostra iniciada antes dela.
         while (_energyRefreshTask is { IsCompleted: false } pending) await pending;
-        if (!IsDisposed && !Disposing) await RefreshEnergyInfoAsync();
+        return await GetEnergyRefreshTask(read);
     }
 
-    private async Task ReadAndApplyEnergyAsync()
+    private async Task<bool?> ReadAndApplyEnergyAsync(
+        Func<Task<(PowerPlanSnapshot Snapshot, bool? Hibernate)>>? read)
     {
         try
         {
-            var (snapshot, hibernate) = await Task.Run(async () =>
-                (await PowerPlanService.ReadAsync().ConfigureAwait(false), PowerPlanService.HibernateEnabled()));
-            if (IsDisposed || Disposing) return;
+            var (snapshot, hibernate) = await (read?.Invoke() ?? Task.Run(async () =>
+                (await PowerPlanService.ReadAsync().ConfigureAwait(false), PowerPlanService.HibernateEnabled())));
+            if (IsDisposed || Disposing) return null;
             ApplyV269PowerSnapshot(snapshot, hibernate);
+            return hibernate;
         }
         catch (Exception ex)
         {
-            if (IsDisposed || Disposing) return;
+            if (IsDisposed || Disposing) return null;
             _currentPowerLabel.Text = "Erro na consulta de energia: " + ex.Message;
             Log("Energia: " + ex.Message);
+            // Nunca usar o estado da amostra anterior como confirmação.
+            return null;
         }
         finally
         {
@@ -430,8 +437,8 @@ internal sealed partial class MainForm
         await ExecuteAsync(enable ? "Ativando hibernação..." : "Desativando hibernação...", async () =>
         {
             await RunElevatedAsync(enable ? "hibernate-on" : "hibernate-off");
-            await RefreshEnergyAfterMutationAsync();
-            bool verified=_hibernateEnabled==enable;
+            bool? observed=await RefreshEnergyAfterMutationAsync();
+            bool verified=observed==enable;
             PresentV269ModuleResult(V269Page.Sistema,"Hibernação",verified?"Estado confirmado pelo Windows.":"Alteração não confirmada.",verified);
         });
         await RefreshEnergyInfoAsync();

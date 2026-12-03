@@ -2992,6 +2992,41 @@ internal static class V269IntegrationTests
             Require(form.Controls.Find("V269Hibernation",true).OfType<V269SystemSwitch>().Single().State==false,
                 "estado de hibernação vem da consulta e não de simulação");
 
+            var energyRead=typeof(MainForm).GetMethod("GetEnergyRefreshTask",flags)!;
+            var energyFresh=typeof(MainForm).GetMethod("RefreshEnergyAfterMutationAsync",flags)!;
+            var energySnapshot=new PowerPlanSnapshot(balanced,
+                new Dictionary<string,Guid>{{"balanced",balanced},{"saver",saver},{"ultimate",ultimate}},null);
+            var firstEnergy=new TaskCompletionSource<(PowerPlanSnapshot Snapshot,bool? Hibernate)>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            int energyReads=0;
+            Func<Task<(PowerPlanSnapshot Snapshot,bool? Hibernate)>> readEnergy=()=>
+            {
+                energyReads++;
+                return energyReads==1 ? firstEnergy.Task :
+                    Task.FromResult<(PowerPlanSnapshot Snapshot,bool? Hibernate)>((energySnapshot,true));
+            };
+            var energyFirst=(Task<bool?>)energyRead.Invoke(form,[readEnergy])!;
+            var energyShared=(Task<bool?>)energyRead.Invoke(form,[readEnergy])!;
+            Require(ReferenceEquals(energyFirst,energyShared)&&energyReads==1,
+                "REC-UX-ENERGY: consultas simultâneas compartilham a leitura em curso");
+            var energyVerify=(Task<bool?>)energyFresh.Invoke(form,[readEnergy])!;
+            Require(!energyVerify.IsCompleted&&energyReads==1,
+                "REC-UX-ENERGY: verificação deve esperar a consulta anterior");
+            firstEnergy.SetResult((energySnapshot,false));
+            Pump(energyVerify);
+            Require(energyFirst.Result==false&&energyVerify.Result==true&&energyReads==2&&
+                form.Controls.Find("V269Hibernation",true).OfType<V269SystemSwitch>().Single().State==true,
+                "REC-UX-ENERGY: verificação usa leitura nova e publica na interface");
+            Func<Task<(PowerPlanSnapshot Snapshot,bool? Hibernate)>> unavailableEnergy=()=>
+                Task.FromResult<(PowerPlanSnapshot Snapshot,bool? Hibernate)>((energySnapshot,null));
+            var unavailable=(Task<bool?>)energyFresh.Invoke(form,[unavailableEnergy])!;
+            Pump(unavailable);
+            Require(unavailable.Result is null&&
+                form.Controls.Find("V269Hibernation",true).OfType<V269SystemSwitch>().Single().State is null,
+                "REC-UX-ENERGY: leitura indisponível não confirma estado antigo");
+            typeof(MainForm).GetMethod("ApplyV269PowerSnapshot",flags)!.Invoke(form,[energySnapshot,false]);
+            Console.WriteLine("V269-UX-ENERGY shared=1 fresh=1 unavailable=inconclusive");
+
             var installs=form.Controls.Find("V269InstallWindowsUpdate",true).OfType<Button>().ToArray();
             Require(installs.Length==2&&installs[0].Enabled&&!installs[1].Enabled,"ofertas e licença real governam cada botão");
             var sameRows=form.Controls.Find("V269SystemUpdateRow",true).OfType<V269SystemUpdateRow>().ToArray();
