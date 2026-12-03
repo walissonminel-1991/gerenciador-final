@@ -797,8 +797,8 @@ internal sealed partial class MainForm : Form
             ControlStyles.AllPaintingInWmPaint, false);
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
-        // Tamanho fixo por monitor; a escala já existente em Configurações
-        // ajusta o tamanho sem adicionar controles nem maximização.
+        // A abertura conserva a preferência existente. O arraste pelos
+        // cantos escolhe um tamanho da janela sem mudar fontes ou escala interna.
         if(startServices)_v269Appearance=ReadV269Appearance();
         var startupScreen=Screen.PrimaryScreen;
         var display=startupScreen?.WorkingArea??SystemInformation.WorkingArea;
@@ -914,6 +914,19 @@ internal sealed partial class MainForm : Form
             brandHeader.Configure(home, logicalWidth, _v269Appearance);
         }
         bool adjustingWindow=false;
+        int? cornerScale = null;
+        void ApplyWindowBounds(Rectangle visible)
+        {
+            if (Bounds == visible && MinimumSize == visible.Size && MaximumSize == visible.Size) return;
+            if (MinimumSize != visible.Size || MaximumSize != visible.Size)
+            {
+                MinimumSize = Size.Empty;
+                MaximumSize = Size.Empty;
+                Bounds = visible;
+                MinimumSize = MaximumSize = visible.Size;
+            }
+            else Bounds = visible;
+        }
         void RestoreWithinMonitor(bool recomputeForDisplay = false)
         {
             if(IsDisposed||Disposing||adjustingWindow||WindowState!=FormWindowState.Normal)return;
@@ -922,20 +935,35 @@ internal sealed partial class MainForm : Form
             {
                 var screen=Screen.FromControl(this);
                 var area=screen.WorkingArea;
-                var fitting=StartupWindowSizing.Fit(area,screen.Bounds.Height,_v269Appearance.InterfacePercent);
-                var visible=recomputeForDisplay?fitting:StartupWindowSizing.KeepVisible(Bounds,area,
-                    screen.Bounds.Height,_v269Appearance.InterfacePercent);
-                if(MinimumSize!=fitting.Size||MaximumSize!=fitting.Size)
-                {
-                    MinimumSize=Size.Empty;MaximumSize=Size.Empty;
-                    Bounds=visible;
-                    MinimumSize=MaximumSize=fitting.Size;
-                }
-                else if(Bounds!=visible)Bounds=visible;
+                int scale = cornerScale ?? _v269Appearance.InterfacePercent;
+                var visible = recomputeForDisplay
+                    ? StartupWindowSizing.Fit(area, screen.Bounds.Height, scale)
+                    : StartupWindowSizing.KeepVisible(Bounds, area, screen.Bounds.Height, scale);
+                ApplyWindowBounds(visible);
             }
             finally{adjustingWindow=false;}
         }
-        _v269ResizeFromSettings=()=>{RestoreWithinMonitor(recomputeForDisplay:true);FitWorkspace();};
+        _v269ResizeFromSettings = () =>
+        {
+            cornerScale = null;
+            RestoreWithinMonitor(recomputeForDisplay: true);
+            FitWorkspace();
+        };
+        InstallWindowCornerGrips((start, requested, left, top) =>
+        {
+            if (IsDisposed || Disposing || adjustingWindow || WindowState != FormWindowState.Normal) return;
+            var screen = Screen.FromRectangle(start);
+            if (!StartupWindowSizing.ApplyAreaLimit(screen.WorkingArea)) return;
+            var (scale, bounds) = StartupWindowSizing.SnapCorner(start, requested,
+                screen.WorkingArea, screen.Bounds.Height, left, top);
+            adjustingWindow = true;
+            try
+            {
+                cornerScale = scale;
+                ApplyWindowBounds(bounds);
+            }
+            finally { adjustingWindow = false; }
+        });
         root.SizeChanged += (_, _) => FitWorkspace();
         DpiChanged += (_, _) => { RestoreWithinMonitor(recomputeForDisplay: true); FitWorkspace(); };
         ResizeEnd += (_, _) => RestoreWithinMonitor();

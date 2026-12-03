@@ -4,7 +4,7 @@ using System.Windows.Forms;
 
 namespace GerenciadorAplicativos;
 
-// Janela discreta e fixa, SEM maximizar/tela cheia. Os dois botoes disponiveis
+// Janela discreta, sem maximizar/tela cheia. Os dois botoes disponiveis
 // sao Minimizar (para bandeja) e Fechar (encerramento real). Nenhum formulario
 // auxiliar, persistencia em disco ou consulta extra e criada por este modulo.
 internal sealed partial class MainForm
@@ -276,6 +276,66 @@ internal sealed partial class MainForm
         if (IsDisposed || Disposing) return;
         _memoryTimer.Start();
         if (!_busy && !_betaClose.IsClosing) _programList.ActionsEnabled = true;
+    }
+
+    private void InstallWindowCornerGrips(Action<Rectangle, Size, bool, bool> apply)
+    {
+        var grips = new List<(Panel Grip, bool Left, bool Top)>();
+        foreach (bool top in new[] { true, false })
+        foreach (bool left in new[] { true, false })
+        {
+            var grip = new Panel
+            {
+                Cursor = left == top ? Cursors.SizeNWSE : Cursors.SizeNESW,
+                BackColor = Color.Transparent,
+                AccessibleName = "Redimensionar a janela pelo canto",
+                TabStop = false
+            };
+            Point? pressPoint = null;
+            Rectangle initialBounds = Rectangle.Empty;
+            grip.MouseDown += (_, e) =>
+            {
+                if (e.Button != MouseButtons.Left || WindowState != FormWindowState.Normal) return;
+                pressPoint = grip.PointToScreen(e.Location);
+                initialBounds = Bounds;
+                grip.Capture = true;
+            };
+            grip.MouseCaptureChanged += (_, _) =>
+            {
+                if (!grip.Capture) pressPoint = null;
+            };
+            grip.MouseUp += (_, e) =>
+            {
+                if (e.Button != MouseButtons.Left || pressPoint is not { } start) return;
+                Point end = grip.PointToScreen(e.Location);
+                pressPoint = null;
+                grip.Capture = false;
+                int dx = end.X - start.X, dy = end.Y - start.Y;
+                Size threshold = SystemInformation.DragSize;
+                if (Math.Abs(dx) < threshold.Width && Math.Abs(dy) < threshold.Height) return;
+                var requested = new Size(initialBounds.Width + (left ? -dx : dx),
+                    initialBounds.Height + (top ? -dy : dy));
+                apply(initialBounds, requested, left, top);
+            };
+            grips.Add((grip, left, top));
+            Controls.Add(grip);
+            grip.BringToFront();
+        }
+
+        void PositionGrips()
+        {
+            int edge = Math.Max(8, (int)Math.Round(10d * DeviceDpi / 96d));
+            foreach (var (grip, left, top) in grips)
+            {
+                var bounds = new Rectangle(left ? 0 : Math.Max(0, ClientSize.Width - edge),
+                    top ? 0 : Math.Max(0, ClientSize.Height - edge), edge, edge);
+                if (grip.Bounds != bounds) grip.Bounds = bounds;
+            }
+        }
+
+        PositionGrips();
+        Resize += (_, _) => PositionGrips();
+        DpiChanged += (_, _) => PositionGrips();
     }
 
     // Bloqueia mesmo uma tentativa por atalhos do Windows/WM_SYSCOMMAND.

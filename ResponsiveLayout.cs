@@ -74,7 +74,15 @@ internal sealed partial class MainForm
                 int MeasureAt(int available, string pass)
                 {
                     host.RecordPageMeasurement(origin, pass, available, content.Width);
-                    if(content.Width!=available)content.Width=available;
+                    // Mudar Width pode disparar layout antes de PerformLayout.
+                    // Processar ambos como um passe para esta largura.
+                    if (themedTools && content.Width != available)
+                    {
+                        content.SuspendLayout();
+                        try { content.Width = available; }
+                        finally { content.ResumeLayout(false); }
+                    }
+                    else if (content.Width != available) content.Width = available;
                     content.PerformLayout();
                     return minimumHeight(available);
                 }

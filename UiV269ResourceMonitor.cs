@@ -331,7 +331,8 @@ internal sealed class GfResourceMonitorForm : Form
     {
         _theme = theme; _animate = animationsEnabled && SystemInformation.IsMenuAnimationEnabled;
         var p = V269VisualTokens.ForTheme(theme);
-        BackColor = p.Accent;
+        BackColor = p.Card;
+        Invalidate();
         foreach (var c in _surfaces) c.BackColor = p.Card;
         foreach (var c in _text) c.ForeColor = p.Text;
         foreach (var b in _buttons) { b.BackColor = p.Card; b.ForeColor = p.Text; }
@@ -341,6 +342,17 @@ internal sealed class GfResourceMonitorForm : Form
         foreach (var surface in _outlined.Concat(_separated)) surface.Invalidate();
         foreach (var bar in _bars) bar.Configure(theme, _animate);
         if (_last is not null) Render(_last, updateFilters: false); else ClearReadings();
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        base.OnPaint(e);
+        // A região de HWND recorta sem cobertura fracionária. Manter
+        // o destaque dentro do recorte, com suavização no contorno.
+        int inset = SizeFor(1);
+        var outline = Rectangle.Inflate(ClientRectangle, -inset, -inset);
+        GfMonitorShape.DrawOutline(e.Graphics, outline, V269VisualTokens.ForTheme(_theme).Accent,
+            Math.Max(1, SizeFor(9) - inset));
     }
 
     internal void SetExpanded(bool value) => ArrangeMode(value,true);

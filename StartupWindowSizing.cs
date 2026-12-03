@@ -52,6 +52,33 @@ internal static class StartupWindowSizing
         return new Rectangle(x,y,fixedSize.Width,fixedSize.Height);
     }
 
+    // Usar um único multiplicador para largura e altura, com o canto oposto
+    // como âncora enquanto houver espaço na área útil.
+    internal static (int Scale, Rectangle Bounds) SnapCorner(Rectangle start, Size requested,
+        Rectangle workArea, int screenHeight, bool left, bool top)
+    {
+        if (!ApplyAreaLimit(workArea)) return (100, start);
+        int scale = 100;
+        Size size = MaximumSizeFor(workArea, screenHeight, scale);
+        double Distance(Size option)
+        {
+            double dx = requested.Width - (double)option.Width;
+            double dy = requested.Height - (double)option.Height;
+            return dx * dx + dy * dy;
+        }
+
+        foreach (int alternative in new[] { 90, 110 })
+        {
+            Size option = MaximumSizeFor(workArea, screenHeight, alternative);
+            if (Distance(option) >= Distance(size)) continue;
+            scale = alternative;
+            size = option;
+        }
+        var anchored = new Rectangle(left ? start.Right - size.Width : start.Left,
+            top ? start.Bottom - size.Height : start.Top, size.Width, size.Height);
+        return (scale, KeepVisible(anchored, workArea, screenHeight, scale));
+    }
+
     // Em qualquer resolucao, o rodape de diagnostico continua legivel.
     // Os tamanhos sao em pixels da superficie disponivel, nao da resolucao
     // nominal do monitor; 4K/8K nao fazem a interface expandir sem limite.

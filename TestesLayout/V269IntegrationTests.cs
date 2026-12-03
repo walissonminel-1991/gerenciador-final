@@ -935,6 +935,15 @@ internal static class V269IntegrationTests
         var transitions = new List<(V269Page From, V269Page To, V269Theme Theme, bool Pump, double Dispatch, double? Drain)>();
         var measuredViewports=new[]{"V269CleanupViewport","V269RepairViewport","V269SystemViewport"}
             .Select(name=>form.Controls.Find(name,true).OfType<DarkScrollableFlow>().Single()).ToArray();
+        var heavyLayouts = measuredViewports.Select(v => v.Content.Controls.Cast<Control>().Single()).ToArray();
+        var heavyCosts = new List<(V269Page From, V269Page To, V269Theme Theme, long Bytes, int[] Layouts)>();
+        int[] layoutCalls = new int[heavyLayouts.Length];
+        void CountLayout(object? sender, LayoutEventArgs args)
+        {
+            for (int i = 0; i < heavyLayouts.Length; i++)
+                if (ReferenceEquals(sender, heavyLayouts[i])) layoutCalls[i]++;
+        }
+        foreach (var layout in heavyLayouts) layout.Layout += CountLayout;
         var measurementDeltas=new List<(V269Page From,V269Page To,long Cleanup,long Repair,long System)>();
         var trace = new List<(string View, string Origin, string Pass, int Outer, int Effective, int Target, int Previous)>(64);
         var traceReport = new List<(V269Page From, V269Page To, V269Theme Theme, bool Pump,
@@ -980,8 +989,13 @@ internal static class V269IntegrationTests
             var button = buttons[page];
             Require(button.Visible && button.Enabled && button.CanSelect,
                 "navegação indisponível: " + page);
+            Array.Clear(layoutCalls);
+            long allocated = GC.GetAllocatedBytesForCurrentThread();
             button.PerformClick();
             double dispatchMs = clock.Elapsed.TotalMilliseconds;
+            if (changed && page is (V269Page.Limpeza or V269Page.Reparo or V269Page.Sistema))
+                heavyCosts.Add((from, page, palette, GC.GetAllocatedBytesForCurrentThread() - allocated,
+                    (int[])layoutCalls.Clone()));
             dispatch.Add(dispatchMs);
             double? drainMs = null;
             Require(shell.SelectedPage == page && notifications == count + (changed ? 1 : 0),
@@ -1044,6 +1058,10 @@ internal static class V269IntegrationTests
                 Console.WriteLine($"V269-UX-MEASURE from={sample.From} to={sample.To} limpeza={sample.Cleanup} reparo={sample.Repair} sistema={sample.System}");
             foreach (var sample in traceReport)
                 Console.WriteLine($"V269-UX-MEASURE-ORIGIN from={sample.From} to={sample.To} theme={sample.Theme} pump={sample.Pump} view={sample.View} origin={sample.Origin} pass={sample.Pass} outer={sample.Outer} effective={sample.Effective} target={sample.Target} previous={sample.Previous}");
+            foreach (var sample in heavyCosts)
+                Console.WriteLine($"V269-UX-HEAVY from={sample.From} to={sample.To} theme={sample.Theme} " +
+                    $"layout_cleanup={sample.Layouts[0]} layout_repair={sample.Layouts[1]} " +
+                    $"layout_system={sample.Layouts[2]} allocated_bytes={sample.Bytes}");
             foreach (var group in transitions.GroupBy(s => s.To))
             {
                 var sorted = group.Select(s => s.Dispatch).OrderBy(x => x).ToArray();
@@ -1054,6 +1072,7 @@ internal static class V269IntegrationTests
         }
         finally
         {
+            foreach (var layout in heavyLayouts) layout.Layout -= CountLayout;
             foreach (var viewport in measuredViewports) viewport.PageMeasurementProbe = null;
             shell.NavigationChanged -= Changed;
             themeChoice.SelectedIndex = originalTheme;

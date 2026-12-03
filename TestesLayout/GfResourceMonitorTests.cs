@@ -60,6 +60,9 @@ internal static class GfResourceMonitorTests
     private static void VerifyRoundedRegions(GfResourceMonitorForm form)
     {
         VerifyNativeRoundedRegion(form, "janela");
+        var palette = V269VisualTokens.ForTheme(form.CapturePreferences(false).MonitorTheme);
+        Require(form.BackColor == palette.Card,
+            "a cor de destaque deve ser desenhada no contorno interno, sem preencher o recorte");
         var logos = All(form).OfType<GfMonitorLogoLabel>().Where(x => x.Visible).ToArray();
         Require(logos.Length == 1, "modo ativo possui exatamente um logo");
         VerifyNativeRoundedRegion(logos[0], "logo GF");

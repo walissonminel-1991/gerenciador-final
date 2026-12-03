@@ -1256,6 +1256,25 @@ internal static class LayoutTests
                     StartupWindowSizing.KeepVisible(opening,area,resolution.Height,scale)!=opening)
                     throw new Exception($"Recuperação de monitor incorreta: {name}");
             }
+            var standard = StartupWindowSizing.Fit(area, resolution.Height);
+            foreach (bool left in new[] { false, true })
+            foreach (bool top in new[] { false, true })
+            foreach (int scale in new[] { 90, 100, 110 })
+            {
+                Size target = StartupWindowSizing.MaximumSizeFor(area, resolution.Height, scale);
+                var snapped = StartupWindowSizing.SnapCorner(standard, target, area, resolution.Height, left, top);
+                if (snapped.Scale != scale || snapped.Bounds.Size != target || !area.Contains(snapped.Bounds))
+                    throw new Exception($"Arraste fora dos tamanhos admitidos: {name}/{scale}");
+                var raw = new Rectangle(left ? standard.Right - target.Width : standard.Left,
+                    top ? standard.Bottom - target.Height : standard.Top, target.Width, target.Height);
+                if (area.Contains(raw) && raw != snapped.Bounds)
+                    throw new Exception($"Arraste perdeu a âncora de um canto: {name}/{scale}");
+            }
+            var smallest = StartupWindowSizing.SnapCorner(standard, new Size(-100, -100), area, resolution.Height, false, false);
+            var largest = StartupWindowSizing.SnapCorner(standard, new Size(50000, 50000), area, resolution.Height, true, true);
+            if (smallest.Scale != 90 || largest.Scale != 110 ||
+                !area.Contains(smallest.Bounds) || !area.Contains(largest.Bounds))
+                throw new Exception($"Arraste não respeitou os limites extremos: {name}");
             Console.WriteLine($"Fit OK {name}: {resolution.Width}x{resolution.Height} faixa={expected}%");
         }
     }
