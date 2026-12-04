@@ -30,6 +30,7 @@ internal sealed class V269AppSearchBox : Panel
     private readonly V269AppSearchEditor _editor;
     private V269AppearanceOptions _options=V269AppearanceOptions.Default;
     private Font? _font;
+    private int _lastAppliedDpi;
     internal V269AppSearchBox(V269AppSearchEditor editor)
     {
         Name="V269AppsSearchFrame";_editor=editor;
@@ -46,20 +47,37 @@ internal sealed class V269AppSearchBox : Panel
     private (Color Surface,Color Border,Color Ink) Colors()=> V269VisualTokens.InventorySearch(_options.Theme);
     internal void ApplyOptions(V269AppearanceOptions options)
     {
+        var previous=_options;
         _options=options.Normalize();var palette=Colors();
+        bool visualChanged=previous.Theme!=_options.Theme||
+            previous.InterfacePercent!=_options.InterfacePercent||
+            previous.TextPercent!=_options.TextPercent||_lastAppliedDpi!=DeviceDpi;
+        _lastAppliedDpi=DeviceDpi;
         float size=9f*_options.TextPercent/100f;
         if(_font is null||Math.Abs(_font.Size-size)>.01f)
-        {var old=_font;_font=new Font("Segoe UI",size);_editor.Font=_font;old?.Dispose();}
-        _editor.BackColor=palette.Surface;_editor.ForeColor=palette.Ink;
-        _editor.CueInk=V269AppTable.H(_options.Theme switch
+        {
+            var old=_font;_font=new Font("Segoe UI",size);_editor.Font=_font;old?.Dispose();
+            visualChanged=true;
+        }
+        else if(!ReferenceEquals(_editor.Font,_font))
+        {_editor.Font=_font;visualChanged=true;}
+        if(_editor.BackColor!=palette.Surface){_editor.BackColor=palette.Surface;visualChanged=true;}
+        if(_editor.ForeColor!=palette.Ink){_editor.ForeColor=palette.Ink;visualChanged=true;}
+        var cue=V269AppTable.H(_options.Theme switch
         {V269Theme.Claro=>"#4c6475",V269Theme.Dark=>"#9fa8b0",_=>"#9ab0c2"});
-        ArrangeEditor();_editor.Invalidate();Invalidate();
+        if(_editor.CueInk!=cue){_editor.CueInk=cue;visualChanged=true;}
+        if(ArrangeEditor())visualChanged=true;
+        if(visualChanged){_editor.Invalidate();Invalidate();}
     }
-    private void ArrangeEditor()
+    private bool ArrangeEditor()
     {
         int x=S(12)+V269AppTable.Scale(18,100,DeviceDpi)+V269AppTable.Scale(8,100,DeviceDpi);
-        _editor.Bounds=new Rectangle(x,Math.Max(1,(Height-_editor.PreferredHeight)/2),
-            Math.Max(1,Width-x-S(12)),_editor.PreferredHeight);
+        int height=_editor.PreferredHeight;
+        var bounds=new Rectangle(x,Math.Max(1,(Height-height)/2),
+            Math.Max(1,Width-x-S(12)),height);
+        if(_editor.Bounds==bounds)return false;
+        _editor.Bounds=bounds;
+        return true;
     }
     protected override void OnPaint(PaintEventArgs e)
     {

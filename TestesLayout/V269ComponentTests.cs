@@ -10,6 +10,7 @@ internal static class V269ComponentTests
 {
     internal static void Run(Form host, V269Shell shell)
     {
+        VerifySearchAppearanceIdempotence(host);
         using var update = new V269ActionButton(V269ActionKind.Atualizar);
         using var remove = new V269ActionButton(V269ActionKind.Remover);
         host.Controls.Add(update);
@@ -189,6 +190,42 @@ internal static class V269ComponentTests
         }
 
         Console.WriteLine("PASS UI-V269-COMPONENTES: 3 temas, pode/não pode, botões, preferências e acessibilidade.");
+    }
+
+    private static void VerifySearchAppearanceIdempotence(Form host)
+    {
+        using var editor = new V269AppSearchEditor { Text = "sintético" };
+        using var frame = new V269AppSearchBox(editor) { Dock = DockStyle.None, Bounds = new Rectangle(0, 0, 250, 42) };
+        host.Controls.Add(frame);
+        try
+        {
+            _ = frame.Handle; _ = editor.Handle;
+            var initial = V269AppearanceOptions.Default;
+            frame.ApplyOptions(initial);
+            editor.Select(1, 3);
+            var originalFont = editor.Font;
+            float originalFontSize = originalFont.Size;
+            var originalBounds = editor.Bounds;
+            int frameInvalidations = 0, editorInvalidations = 0;
+            frame.Invalidated += (_, _) => frameInvalidations++;
+            editor.Invalidated += (_, _) => editorInvalidations++;
+            frame.ApplyOptions(initial);
+            Check(frameInvalidations == 0 && editorInvalidations == 0 &&
+                ReferenceEquals(originalFont, editor.Font) && originalBounds == editor.Bounds,
+                "REC-APP-SEARCH-IDEMPOTENT: opções equivalentes não repintam nem recriam fonte");
+            var alternate = initial with { Theme = V269Theme.Dark, TextPercent = 110 };
+            frame.ApplyOptions(alternate);
+            Check(frameInvalidations > 0 && editorInvalidations > 0 && editor.Font.Size > originalFontSize,
+                "REC-APP-SEARCH-IDEMPOTENT: mudança real conserva atualização de aparência");
+            Check(editor.Text == "sintético" && editor.SelectionStart == 1 && editor.SelectionLength == 3,
+                "REC-APP-SEARCH-IDEMPOTENT: preservar texto e seleção nativos");
+            frameInvalidations = editorInvalidations = 0;
+            frame.ApplyOptions(alternate);
+            Check(frameInvalidations == 0 && editorInvalidations == 0,
+                "REC-APP-SEARCH-IDEMPOTENT: segundo tema também é idempotente");
+        }
+        finally { host.Controls.Remove(frame); }
+        Console.WriteLine("PASS REC-APP-SEARCH-IDEMPOTENT: invalidação sintética.");
     }
 
     private static void Check(bool ok, string message)
