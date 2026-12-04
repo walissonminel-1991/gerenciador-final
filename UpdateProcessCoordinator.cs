@@ -139,10 +139,12 @@ internal static class UpdateProcessCoordinator
         UpdateProcessTarget target, Func<string, bool> confirm,
         Action<string> report, CancellationToken cancel = default)
     {
+        cancel.ThrowIfCancellationRequested();
         string name = DisplayName(target);
         var processes = FindCurrentSession(target);
         try
         {
+            cancel.ThrowIfCancellationRequested();
             if (processes.Length == 0) return true;
             if (processes.Any(p => !IsVerified(p, target)))
             {
@@ -159,15 +161,18 @@ internal static class UpdateProcessCoordinator
                 : name + " está aberto. Salve seu trabalho antes de continuar.\n\n" +
                   "O Gerenciador Final pode tentar fechar o aplicativo normalmente e depois instalar a atualização.\n\n" +
                   "Deseja continuar?";
+            cancel.ThrowIfCancellationRequested();
             if (!confirm(firstQuestion))
             {
                 report("Atualização cancelada sem fechar " + name + ".");
                 return false;
             }
+            cancel.ThrowIfCancellationRequested();
             report("Solicitando encerramento normal de " + name + "...");
             foreach (var p in processes)
             {
-                try { if (IsAlive(p)) p.CloseMainWindow(); }
+                cancel.ThrowIfCancellationRequested();
+                try { if (IsAlive(p) && IsVerified(p,target)) p.CloseMainWindow(); }
                 catch (Exception ex) when (ex is Win32Exception or InvalidOperationException) { }
             }
         }
@@ -181,15 +186,18 @@ internal static class UpdateProcessCoordinator
             await Task.Delay(500, cancel);
         }
 
+        cancel.ThrowIfCancellationRequested();
         var remaining = FindCurrentSession(target);
         try
         {
+            cancel.ThrowIfCancellationRequested();
             if (remaining.Length == 0) return true;
             if (remaining.Any(p => !IsVerified(p, target)))
             {
                 report("Não foi possível validar o aplicativo em execução. Nenhum processo será forçado.");
                 return false;
             }
+            cancel.ThrowIfCancellationRequested();
             if (!confirm(name + " ainda está aberto e não respondeu ao fechamento normal.\n\n" +
                 "FORÇAR O ENCERRAMENTO pode perder abas, tarefas ou informações não salvas.\n\n" +
                 "Deseja forçar somente o encerramento de " + name + " para continuar a atualização?"))
@@ -197,9 +205,11 @@ internal static class UpdateProcessCoordinator
                 report("Encerramento forçado recusado; nenhuma instalação será iniciada.");
                 return false;
             }
+            cancel.ThrowIfCancellationRequested();
             report("Encerrando apenas os processos verificados de " + name + "...");
             foreach (var p in remaining)
             {
+                cancel.ThrowIfCancellationRequested();
                 try { if (IsAlive(p) && IsVerified(p, target)) p.Kill(entireProcessTree: false); }
                 catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
                 {
@@ -215,6 +225,7 @@ internal static class UpdateProcessCoordinator
             if (AllExited(target)) { report(name + " encerrado. Preparando atualização..."); return true; }
             await Task.Delay(500, cancel);
         }
+        cancel.ThrowIfCancellationRequested();
         report(name + " permanece aberto. Atualização interrompida para evitar conflitos.");
         return false;
     }

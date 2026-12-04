@@ -14,6 +14,25 @@ internal static class AppBatchUpdateP1Tests
 
     internal static void Run()
     {
+        // Token previamente cancelado: nem consultar processos nem solicitar
+        // consentimento. Nome sintético inválido como controle de ordem.
+        using(var cancelled=new CancellationTokenSource())
+        {
+            cancelled.Cancel();
+            int callbacks=0;
+            void ExpectCancelled(Func<Task<bool>> action)
+            {
+                bool observed=false;
+                try { _=action().GetAwaiter().GetResult(); }
+                catch(OperationCanceledException ex) { observed=ex.CancellationToken==cancelled.Token; }
+                Require(observed,"REC-OPS-PREFLIGHT-CANCEL: cancelamento precede consulta");
+            }
+            ExpectCancelled(()=>UpdateProcessCoordinator.EnsureClosedAsync(
+                (UpdateProcessTarget)int.MaxValue,_=>{callbacks++;return false;},_=>callbacks++,cancelled.Token));
+            ExpectCancelled(()=>AutomaticProcessPreflight.ReadyAsync(
+                null!,_=>{callbacks++;return false;},_=>callbacks++,cancelled.Token));
+            Require(callbacks==0,"REC-OPS-PREFLIGHT-CANCEL: nenhuma interação após cancelamento");
+        }
         var three = Enumerable.Range(1, 3).Select(Target).ToArray();
         var twenty = Enumerable.Range(1, 20).Select(Target).ToArray();
         string preview = AppBatchUpdateRun.Preview(twenty, 25);
