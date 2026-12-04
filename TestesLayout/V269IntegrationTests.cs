@@ -786,6 +786,34 @@ internal static class V269IntegrationTests
             reviewWindow.ClientSize = new Size(300,160);
             Application.DoEvents();
         }
+        using var moved = new Panel { Bounds = new Rectangle(0,0,100,30) };
+        using var nested = new Panel { Dock = DockStyle.Fill };
+        moved.Controls.Add(nested);
+        var wheel = typeof(Control).GetMethod("OnMouseWheel",BindingFlags.Instance|BindingFlags.NonPublic)!;
+        void Wheel() => wheel.Invoke(nested,[new MouseEventArgs(MouseButtons.None,0,5,5,-120)]);
+        reviewContent.Controls.Add(moved);
+        reviewBar.Value = 0;
+        Wheel();
+        Require(reviewBar.Value == 85,"REC-REVIEW-TRACK: descendente inscrito uma vez");
+        reviewContent.Controls.Remove(moved);
+        reviewBar.Value = 0;
+        Wheel();
+        Require(reviewBar.Value == 0,"REC-REVIEW-TRACK: descendente removido não move viewport");
+        for(int i=0;i<3;i++)
+        {
+            reviewContent.Controls.Add(moved);
+            reviewContent.Controls.Remove(moved);
+        }
+        reviewContent.Controls.Add(moved);
+        reviewBar.Value = 0;
+        Wheel();
+        Require(reviewBar.Value == 85,"REC-REVIEW-TRACK: reinscrição sem duplicar roda");
+        reviewContent.Controls.Remove(moved);
+        review.Dispose();
+        var trackingField = typeof(V269ReviewScrollHost).GetField("_tracked",BindingFlags.Instance|BindingFlags.NonPublic)!;
+        Require(((HashSet<Control>)trackingField.GetValue(review)!).Count == 0,
+            "REC-REVIEW-TRACK: descarte libera inscrições");
+        Wheel();
         reviewWindow.Close();
     }
 
