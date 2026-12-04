@@ -53,6 +53,39 @@ internal static class V269ShellTests
         host.Show();
         Application.DoEvents();
 
+        // Usa o mesmo HWND de teste já aberto, sem outro executor.
+        using (var bar = new DarkVScrollBar { Size = new Size(14, 120) })
+        {
+            host.Controls.Add(bar);
+            bar.BringToFront();
+            bar.SetMetrics(300, 100);
+            bar.Value = 80;
+            foreach (var theme in Enum.GetValues<V269Theme>())
+            {
+                bar.ApplyAppScrollTheme(theme);
+                var palette = V269AppTable.ScrollColors(theme);
+                Check(bar.BackColor == palette.Track && bar.Width == 12 &&
+                    bar.AccessibleRole == AccessibleRole.ScrollBar && bar.Value == 80 &&
+                    bar.MaximumValue == 200,
+                    "REC-UX-SCROLL-THEME: tema preserva geometria, posição e acessibilidade.");
+                int invalidations = 0;
+                void CountInvalidation(object? sender, InvalidateEventArgs args) => invalidations++;
+                bar.Invalidated += CountInvalidation;
+                try
+                {
+                    for (int repeat = 0; repeat < 3; repeat++) bar.ApplyAppScrollTheme(theme);
+                    Check(invalidations == 0,
+                        "REC-UX-SCROLL-THEME: reaplicar tema idêntico não invalida a barra.");
+                    bar.Width = 14;
+                    bar.ApplyAppScrollTheme(theme);
+                    Check(bar.Width == 12 && bar.Value == 80,
+                        "REC-UX-SCROLL-THEME: restaura espessura modificada sem perder posição.");
+                }
+                finally { bar.Invalidated -= CountInvalidation; }
+            }
+            host.Controls.Remove(bar);
+        }
+
         Check(shell.Theme == V269Theme.AzulGf && shell.SelectedPage == V269Page.Inicio,
             "O shell deve iniciar no Azul GF e na aba Início.");
         Check(shell.Controls.Find("V269Sidebar", true).Length == 1 &&

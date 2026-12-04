@@ -36,11 +36,17 @@ internal sealed class DarkVScrollBar : Control
     // ferramentas mantêm exatamente as cores e a geometria anteriores.
     internal void ApplyAppScrollTheme(V269Theme theme)
     {
-        _appColors=V269AppTable.ScrollColors(theme);
-        BackColor=_appColors.Value.Track;
+        var colors=V269AppTable.ScrollColors(theme);
+        // FitOperationHistory e outros caminhos de resize reaplicam o tema.
+        // Não invalidar se paleta, espessura e acessibilidade já coincidem.
+        if(_appColors==colors && BackColor==colors.Track &&
+            (_horizontalAxis?Height:Width)==12 && AccessibleRole==AccessibleRole.ScrollBar) return;
+        _appColors=colors;
+        if(BackColor!=colors.Track)BackColor=colors.Track;
         // Trilha estreita; o controle mantém área de clique e foco.
-        if(_horizontalAxis)Height=12;else Width=12;
-        AccessibleRole=AccessibleRole.ScrollBar;
+        if(_horizontalAxis){if(Height!=12)Height=12;}
+        else if(Width!=12)Width=12;
+        if(AccessibleRole!=AccessibleRole.ScrollBar)AccessibleRole=AccessibleRole.ScrollBar;
         Invalidate();
     }
 
