@@ -84,6 +84,7 @@ internal sealed class V269AppIconCache : IDisposable
         _read=read??ReadAsync;
         _completed=completed;
         owner.VisibleChanged+=OwnerVisibilityChanged;
+        owner.HandleCreated+=OwnerHandleCreated;
     }
 
     private static async Task<byte[]?> ReadAsync(V269IconRequest source) =>
@@ -107,7 +108,18 @@ internal sealed class V269AppIconCache : IDisposable
     private readonly Dictionary<V269IconRequest,Bitmap?> _items=new();
     private readonly Queue<V269IconRequest> _order=new(),_queue=new();
     private readonly HashSet<V269IconRequest> _pending=new();
-    private bool _running,_disposed;
+    private Task<byte[]?>? _activeRead;
+    private V269IconRequest? _activeSource;
+    private bool _disposed;
+
+    private void OwnerHandleCreated(object? sender,EventArgs e)
+    {
+        // BeginInvoke pode perder a entrega quando o HWND é recriado.
+        // A tarefa concluída permanece disponível na thread proprietária.
+        if(_disposed)return;
+        TryFinishRead();
+        if(owner.Visible)Start();
+    }
     internal Bitmap? Get(string value,V269MsixIconSource? msix=null) =>
         Get(V269IconRequest.Create(value,msix));
 
@@ -115,33 +127,64 @@ internal sealed class V269AppIconCache : IDisposable
     {
         if(_disposed||!owner.IsHandleCreated||!owner.Visible||source is null)return null;
         if(_items.TryGetValue(source,out var image))return image;
-        if(_pending.Count<24&&_pending.Add(source)){_queue.Enqueue(source);Start();}
+        if(_pending.Count<24&&_pending.Add(source))_queue.Enqueue(source);
+        Start();
         return null;
     }
     private void Start()
     {
-        if(_disposed||_running||_queue.Count==0||!owner.Visible||!owner.IsHandleCreated)return;
-        _running=true;var source=_queue.Dequeue();
-        _=Task.Run(async ()=>
+        if(_disposed||_activeRead is not null||_queue.Count==0||!owner.Visible||!owner.IsHandleCreated)return;
+        var source=_queue.Dequeue();
+        var read=Task.Run(async ()=>
         {
-            byte[]? bytes=await _read(source);
+            try { return await _read(source); }
+            catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or
+                ArgumentException or InvalidOperationException or NotSupportedException or
+                ExternalException or OperationCanceledException or System.Security.SecurityException)
+            { return null; }
+        });
+        _activeSource=source;
+        _activeRead=read;
+        _=read.ContinueWith(completed=>
+        {
+            // Observar exceções mesmo se o proprietário já desapareceu.
+            if(completed.IsFaulted)_=completed.Exception;
             try
             {
                 if(!owner.IsDisposed&&owner.IsHandleCreated)
-                    owner.BeginInvoke(new Action(()=>Complete(source,bytes)));
+                    owner.BeginInvoke(new Action(()=>TryFinishRead(read)));
             }
             catch(InvalidOperationException){ }
-        });
+        },CancellationToken.None,TaskContinuationOptions.None,TaskScheduler.Default);
     }
+
+    private void TryFinishRead(Task<byte[]?>? expected=null)
+    {
+        // Apenas na UI. Uma entrega enfileirada para um HWND antigo não
+        // pode concluir uma solicitação nova nem iniciar uma leitura paralela.
+        if(_disposed||_activeRead is not { IsCompleted:true } active||
+            (expected is not null&&!ReferenceEquals(expected,active))||
+            _activeSource is not {} source)return;
+        _activeRead=null;_activeSource=null;
+        if(active.IsFaulted)
+        {
+            _pending.Remove(source);
+            Start();
+            active.GetAwaiter().GetResult(); // preservar falha não recuperável
+            return;
+        }
+        Complete(source,active.IsCanceled?null:active.GetAwaiter().GetResult());
+    }
+
     private void Complete(V269IconRequest source,byte[]? bytes)
     {
         if(_disposed)return;
-        _pending.Remove(source);_running=false;
+        _pending.Remove(source);
         Bitmap? image=null;
         if(bytes is not null)
         {
             try{using var stream=new MemoryStream(bytes);using var decoded=new Bitmap(stream);image=new Bitmap(decoded);}
-            catch(ArgumentException){ }
+            catch(Exception ex) when(ex is ArgumentException or ExternalException or IOException){ }
         }
         V269IconRequest? evicted=null;
         while(_items.Count>=192&&_order.TryDequeue(out var first))
@@ -247,6 +290,8 @@ internal sealed class V269AppIconCache : IDisposable
     {
         _disposed=true;
         owner.VisibleChanged-=OwnerVisibilityChanged;
+        owner.HandleCreated-=OwnerHandleCreated;
+        _activeRead=null;_activeSource=null;
         foreach(var image in _items.Values)image?.Dispose();
         _items.Clear();_queue.Clear();_order.Clear();_pending.Clear();
     }

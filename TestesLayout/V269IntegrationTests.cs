@@ -3243,9 +3243,74 @@ internal static class V269IntegrationTests
         Console.WriteLine("PASS V269-ICONS: somente linhas atuais, fila reposta, offscreen e fallback sem invalidação total.");
     }
 
+    private sealed class IconHandleFixture:Control
+    {
+        internal void DropHandle()=>DestroyHandle();
+        internal void RestoreHandle()=>CreateHandle();
+    }
+
+    private static void VerifyAppIconHandleRecovery()
+    {
+        using var owner=new IconHandleFixture();
+        _=owner.Handle;
+        var first=new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int reads=0;
+        using var cache=new V269AppIconCache(owner,_=>Interlocked.Increment(ref reads)==1
+            ?first.Task:Task.FromResult<byte[]?>(null));
+        cache.Get(@"C:\GF\handle-one.ico");
+        cache.Get(@"C:\GF\handle-two.ico");
+        var active=(Task)typeof(V269AppIconCache).GetField("_activeRead",
+            BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(cache)!;
+        owner.DropHandle();
+        Require(!owner.IsHandleCreated,"REC-UX-ICON-HWND: fixture sem handle");
+        first.SetResult(null);
+        Require(active.Wait(TimeSpan.FromSeconds(5)),"REC-UX-ICON-HWND: leitura termina sem HWND");
+        Require(cache.PendingCount==2&&Volatile.Read(ref reads)==1,
+            "REC-UX-ICON-HWND: não iniciar outra leitura sem entrega");
+        owner.RestoreHandle();
+        var watch=System.Diagnostics.Stopwatch.StartNew();
+        while(cache.PendingCount!=0&&watch.Elapsed<TimeSpan.FromSeconds(5))
+        {Application.DoEvents();Thread.Sleep(5);}
+        Require(cache.PendingCount==0&&Volatile.Read(ref reads)==2,
+            "REC-UX-ICON-HWND: recriação recupera entrega e fila sem duplicar leitura");
+    }
+
+    private static void VerifyAppIconFailureRecovery()
+    {
+        using var owner=new Control();
+        _=owner.Handle;
+        using var fixture=new Bitmap(32,32);
+        using var buffer=new MemoryStream();
+        fixture.Save(buffer,System.Drawing.Imaging.ImageFormat.Png);
+        byte[] valid=buffer.ToArray();
+        var first=new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int reads=0;
+        using var cache=new V269AppIconCache(owner,_=>Interlocked.Increment(ref reads) switch
+        {
+            1=>first.Task,
+            2=>Task.FromResult<byte[]?>(new byte[]{1,2,3}),
+            _=>Task.FromResult<byte[]?>(valid)
+        });
+        const string bad=@"C:\GF\failure.ico", malformed=@"C:\GF\malformed.ico", good=@"C:\GF\valid.ico";
+        cache.Get(bad);cache.Get(malformed);cache.Get(good);
+        Require(cache.PendingCount==3,"REC-UX-ICON-FAULT: uma leitura e duas pendências");
+        first.SetException(new InvalidOperationException("Leitura sintética interrompida"));
+        var watch=System.Diagnostics.Stopwatch.StartNew();
+        while(cache.PendingCount!=0&&watch.Elapsed<TimeSpan.FromSeconds(5))
+        { Application.DoEvents();Thread.Sleep(5); }
+        Require(cache.PendingCount==0&&Volatile.Read(ref reads)==3,
+            "REC-UX-ICON-FAULT: exceção não abandona a fila");
+        Require(cache.Get(bad) is null&&cache.Get(malformed) is null&&cache.Get(good)?.Size==new Size(32,32),
+            "REC-UX-ICON-FAULT: falhas preservam fallback e ícone posterior é publicado");
+        Require(cache.PendingCount==0&&Volatile.Read(ref reads)==3,
+            "REC-UX-ICON-FAULT: falha conhecida não é reenfileirada a cada pintura");
+    }
+
     private static void VerifyAppIconSources()
     {
         VerifyAppIconQueueVisibility();
+        VerifyAppIconFailureRecovery();
+        VerifyAppIconHandleRecovery();
         VerifyAppIconPartialInvalidation();
         Require(V269LocalIconSource.Parse("\"C:\\Program Files\\GF\\app.exe\",-12") is {Index:-12}&&
             V269LocalIconSource.Parse("C:\\GF\\app.ico") is {Index:0},"ícones locais com índice documentado");
