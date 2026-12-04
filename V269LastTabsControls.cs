@@ -198,6 +198,7 @@ internal sealed class V269StartupCard : Panel
         base.Dispose(disposing);
         if(disposing)
         {
+            _titleMeasure=null;_hintMeasure=null;_commandMeasure=null;
             _titleFont?.Dispose();_hintFont?.Dispose();
             _titleFont=_hintFont=null;
         }
