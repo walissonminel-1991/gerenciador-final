@@ -77,6 +77,8 @@ internal sealed class V269StartupCard : Panel
     private V269AppearanceOptions _options=V269AppearanceOptions.Default;
     private bool _selected;
     private Font? _titleFont,_hintFont;
+    private (string Text,Font Font,int Dpi,int Width,int Height)? _titleMeasure,_hintMeasure;
+    private (string Text,Font Font,int Dpi,int Width)? _commandMeasure;
     internal Button Command {get;}
     internal StartupItem? Item {get;}
     internal bool? GfEnabled {get;}
@@ -111,12 +113,33 @@ internal sealed class V269StartupCard : Panel
         ((V269CleanupButton)Command).ApplyOptions(_options);Arrange();Invalidate(true);
     }
     internal void SetSelected(bool selected){if(_selected!=selected){_selected=selected;Invalidate(true);}}
-    private int TitleHeight(int width)=>Math.Max(S(25),TextRenderer.MeasureText(_title.Text,_title.Font,
-        new Size(Math.Max(1,width-S(12)*2-S(29)),1000),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height);
-    private int HintHeight(int width)=>Math.Max(_hint.Font.Height,TextRenderer.MeasureText(_hint.Text,_hint.Font,
-        new Size(Math.Max(1,width-S(12)*2),1000),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height)+S(3);
-    private int DesiredCommandWidth=>Math.Max(((V269CleanupButton)Command).RequiredCaptionWidth,
-        TextRenderer.MeasureText(Command.Text,Command.Font).Width+S(30));
+    private int MeasureLabel(Label label,int available,
+        ref (string Text,Font Font,int Dpi,int Width,int Height)? cache)
+    {
+        string text=label.Text;Font font=label.Font;int dpi=label.DeviceDpi;
+        if(cache is {} saved&&saved.Text==text&&ReferenceEquals(saved.Font,font)&&
+            saved.Dpi==dpi&&saved.Width==available)return saved.Height;
+        int height=TextRenderer.MeasureText(text,font,new Size(available,1000),
+            TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height;
+        cache=(text,font,dpi,available,height);
+        return height;
+    }
+    private int TitleHeight(int width)=>Math.Max(S(25),
+        MeasureLabel(_title,Math.Max(1,width-S(12)*2-S(29)),ref _titleMeasure));
+    private int HintHeight(int width)=>Math.Max(_hint.Font.Height,
+        MeasureLabel(_hint,Math.Max(1,width-S(12)*2),ref _hintMeasure))+S(3);
+    private int DesiredCommandWidth
+    {
+        get
+        {
+            string text=Command.Text;Font font=Command.Font;int dpi=Command.DeviceDpi;
+            if(_commandMeasure is not {} cached||cached.Text!=text||
+                !ReferenceEquals(cached.Font,font)||cached.Dpi!=dpi)
+                _commandMeasure=(text,font,dpi,TextRenderer.MeasureText(text,font).Width);
+            return Math.Max(((V269CleanupButton)Command).RequiredCaptionWidth,
+                _commandMeasure.Value.Width+S(30));
+        }
+    }
     internal int RequiredSingleLineWidth=>2*S(12)+DesiredCommandWidth;
     private int CommandWidth(int width)=>Math.Min(Math.Max(1,width-2*S(12)),DesiredCommandWidth);
     internal int HeightForWidth(int width)=>Math.Max(S(114),2*S(12)+2*S(3)+TitleHeight(width)+HintHeight(width)+
@@ -145,7 +168,7 @@ internal sealed class V269StartupCard : Panel
         V269CleanupGlyph.Draw(g,_glyph,new Rectangle(S(12),S(14),S(21),S(21)),_options.Theme);
         if(Focused&&ShowFocusCues&&Width>8&&Height>8)ControlPaint.DrawFocusRectangle(g,new Rectangle(4,4,Width-8,Height-8));
     }
-    protected override void Dispose(bool disposing){if(disposing){_titleFont?.Dispose();_hintFont?.Dispose();}base.Dispose(disposing);}
+    protected override void Dispose(bool disposing){if(disposing){_titleMeasure=_hintMeasure=null;_commandMeasure=null;_titleFont?.Dispose();_hintFont?.Dispose();}base.Dispose(disposing);}
 }
 
 // Usa Button real e mantém o nome e comportamento acessíveis existentes.

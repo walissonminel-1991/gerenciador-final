@@ -10,6 +10,7 @@ internal static class V269ComponentTests
 {
     internal static void Run(Form host, V269Shell shell)
     {
+        VerifyStartupCardMeasure();
         using var update = new V269ActionButton(V269ActionKind.Atualizar);
         using var remove = new V269ActionButton(V269ActionKind.Remover);
         host.Controls.Add(update);
@@ -189,6 +190,46 @@ internal static class V269ComponentTests
         }
 
         Console.WriteLine("PASS UI-V269-COMPONENTES: 3 temas, pode/não pode, botões, preferências e acessibilidade.");
+    }
+
+    private static void VerifyStartupCardMeasure()
+    {
+        using var card=new V269StartupCard("Aplicativo de exemplo","Descrição que precisa quebrar em várias linhas",
+            "power","Desativar inicialização",true,null,false);
+        const System.Reflection.BindingFlags flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+        var title=(Label)typeof(V269StartupCard).GetField("_title",flags)!.GetValue(card)!;
+        var hint=(Label)typeof(V269StartupCard).GetField("_hint",flags)!.GetValue(card)!;
+        var titleHeight=typeof(V269StartupCard).GetMethod("TitleHeight",flags)!;
+        var hintHeight=typeof(V269StartupCard).GetMethod("HintHeight",flags)!;
+        var desired=typeof(V269StartupCard).GetProperty("DesiredCommandWidth",flags)!;
+        const TextFormatFlags f=TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix;
+        foreach(int scale in new[]{90,100,110})
+        {
+            card.ApplyOptions(V269AppearanceOptions.Default with {TextPercent=scale,InterfacePercent=scale});
+            int S(int n)=>V269AppTable.Scale(n,scale,card.DeviceDpi);
+            foreach(int width in new[]{160,240,320})
+            {
+                int a=Math.Max(S(25),TextRenderer.MeasureText(title.Text,title.Font,
+                    new Size(Math.Max(1,width-S(12)*2-S(29)),1000),f).Height);
+                int b=Math.Max(hint.Font.Height,TextRenderer.MeasureText(hint.Text,hint.Font,
+                    new Size(Math.Max(1,width-S(12)*2),1000),f).Height)+S(3);
+                int c=Math.Max(((V269CleanupButton)card.Command).RequiredCaptionWidth,
+                    TextRenderer.MeasureText(card.Command.Text,card.Command.Font).Width+S(30));
+                for(int pass=0;pass<2;pass++)
+                    Check((int)titleHeight.Invoke(card,[width])! ==a&&(int)hintHeight.Invoke(card,[width])! ==b&&
+                        (int)desired.GetValue(card)! ==c,"REC-STARTUP-MEASURE: equivalência de medidas");
+            }
+        }
+        title.Text="Título diferente";
+        hint.Text="Outra descrição";
+        card.Command.Text="Abrir";
+        int actual=card.HeightForWidth(200);
+        Check(actual>0&&card.HeightForWidth(200)==actual,"REC-STARTUP-MEASURE: atualização estável");
+        card.Dispose();
+        foreach(string field in new[]{"_titleMeasure","_hintMeasure","_commandMeasure"})
+            Check(typeof(V269StartupCard).GetField(field,flags)!.GetValue(card) is null,
+                "REC-STARTUP-MEASURE: descartar cache "+field);
+        Console.WriteLine("PASS REC-STARTUP-MEASURE: 9 combinações, repetição e descarte sintéticos.");
     }
 
     private static void Check(bool ok, string message)
