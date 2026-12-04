@@ -85,8 +85,55 @@ internal static class UninstallCleanupTests
         using var host = new MainForm(startServices: false);
         host.Show();
         Application.DoEvents();
+        VerifyDeferredTrayMinimize(host);
         VerifyTrayConfirmation(host, [Plan("Primeiro aplicativo"), Plan("Segundo aplicativo")]);
         host.Close();
+    }
+
+    private static void VerifyDeferredTrayMinimize(MainForm host)
+    {
+        // Fixture sem serviços: trocar a preferência só em memória.
+        var field = typeof(MainForm).GetField("_v269General",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        var original = (V269GeneralOptions)field.GetValue(host)!;
+        IntPtr hwnd = host.Handle;
+        int minimizedResizes = 0;
+        void ObserveResize(object? sender, EventArgs e)
+        {
+            if (host.WindowState == FormWindowState.Minimized) minimizedResizes++;
+        }
+        host.Resize += ObserveResize;
+        try
+        {
+            field.SetValue(host, original with { MinimizeToTray = true });
+            host.WindowState = FormWindowState.Minimized;
+            Require(minimizedResizes > 0 && !host.IsInTray,
+                "REC-UX-TRAY-DEFERRED: fixture deve ter solicitado minimização diferida");
+            // Restaurar antes do callback BeginInvoke, sem bombear a fila.
+            host.WindowState = FormWindowState.Normal;
+            Application.DoEvents();
+            Require(host.Visible && !host.IsInTray && !host.HasActiveTrayIcon &&
+                host.WindowState == FormWindowState.Normal && host.Handle == hwnd,
+                "REC-UX-TRAY-DEFERRED: pedido obsoleto não pode ocultar janela restaurada");
+
+            // Controle positivo: uma minimização que continua vigente deve
+            // ser atendida pelo mesmo caminho de Resize.
+            host.WindowState = FormWindowState.Minimized;
+            Application.DoEvents();
+            Require(host.IsInTray && !host.Visible && host.HasActiveTrayIcon && host.Handle == hwnd,
+                "REC-UX-TRAY-DEFERRED: minimização válida precisa permanecer funcional");
+            host.RestoreFromTray();
+            Application.DoEvents();
+            Require(host.Visible && !host.IsInTray && host.Handle == hwnd,
+                "REC-UX-TRAY-DEFERRED: restauração preserva a janela original");
+        }
+        finally
+        {
+            host.Resize -= ObserveResize;
+            field.SetValue(host, original);
+            if (host.IsInTray) host.RestoreFromTray();
+            host.WindowState = FormWindowState.Normal;
+        }
     }
 
     private static void VerifyTrayConfirmation(MainForm host, IntegratedResidualPlan[] plans)
