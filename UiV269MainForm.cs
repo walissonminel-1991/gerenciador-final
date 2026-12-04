@@ -731,6 +731,28 @@ internal sealed partial class MainForm
     private bool _v269AdminClosedNormally;
     internal bool V269CanAnimateButtons => CanAnimateV269;
 
+    // O temporizador pertence à view, não ao ciclo de fechamento normal.
+    // A liberação também ocorre quando uma fixture ou o host usa Dispose.
+    internal static void BindV269AppearanceTimerLifetime(Form form, Control view,
+        System.Windows.Forms.Timer timer, Action released)
+    {
+        bool disposed=false;
+        void Release(object? sender, EventArgs e)
+        {
+            if(disposed)return;
+            disposed=true;
+            form.Disposed-=Release;
+            view.Disposed-=Release;
+            form.FormClosed-=Closed;
+            timer.Stop();timer.Dispose();
+            released();
+        }
+        void Closed(object? sender, FormClosedEventArgs e)=>Release(sender,e);
+        form.Disposed+=Release;
+        view.Disposed+=Release;
+        form.FormClosed+=Closed;
+    }
+
     private Control BuildV269Settings(bool loadPreferences)
     {
         _v269SettingsLive=loadPreferences;
@@ -760,16 +782,16 @@ internal sealed partial class MainForm
         if(loadPreferences)
         {
             saveAppearance=new System.Windows.Forms.Timer{Interval=250};
-            saveAppearance.Tick+=(_,_)=>{saveAppearance.Stop();SaveAppearance();};
+            BindV269AppearanceTimerLifetime(this,view,saveAppearance,()=>saveAppearance=null);
+            saveAppearance.Tick+=(_,_)=>{if(saveAppearance is null)return;saveAppearance.Stop();SaveAppearance();};
             FormClosing+=(_,e)=>
             {
                 if(e.CloseReason!=CloseReason.UserClosing)_v269AdminRestartTicket=null;
-                saveAppearance.Stop();SaveAppearance();
+                if(saveAppearance is not null){saveAppearance.Stop();SaveAppearance();}
             };
             FormClosed+=(_,e)=>
             {
                 _v269AdminClosedNormally=e.CloseReason==CloseReason.UserClosing&&!_betaClose.IsShutdown;
-                saveAppearance.Dispose();
             };
         }
         appearance.AppearanceChanged+=(_,_)=>
