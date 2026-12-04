@@ -3472,6 +3472,30 @@ internal static class V269IntegrationTests
 
     private static void VerifyAppTableGeometry()
     {
+        using(var list=new DarkProgramList())
+        using(var borrowed=new Font("Segoe UI",11f))
+        {
+            var flags=BindingFlags.Instance|BindingFlags.NonPublic;
+            var legacyField=typeof(DarkProgramList).GetField("_legacyOwnedFont",flags)!;
+            var tableField=typeof(DarkProgramList).GetField("_tableFont",flags)!;
+            var legacy=(Font)legacyField.GetValue(list)!;
+            list.ApplyV269Table(V269AppearanceOptions.Default);
+            var table=(Font)tableField.GetValue(list)!;
+            Require(!ReferenceEquals(legacy,table)&&legacy.GetHeight(96f)>0&&table.GetHeight(96f)>0,
+                "REC-GDI-APP-FONT: duas fontes próprias válidas");
+            list.Font=borrowed;
+            list.Dispose();
+            bool Released(Font font)
+            {
+                try{_=font.GetHeight(96f);return false;}
+                catch(ArgumentException){return true;}
+                catch(ObjectDisposedException){return true;}
+            }
+            Require(legacyField.GetValue(list) is null&&tableField.GetValue(list) is null&&
+                Released(legacy)&&Released(table)&&borrowed.GetHeight(96f)>0,
+                "REC-GDI-APP-FONT: liberar próprias, preservar emprestada");
+            list.Dispose();
+        }
         using(var bar=new DarkVScrollBar())
         {
             bar.SetAppHorizontalAxis();bar.Size=new Size(240,12);
