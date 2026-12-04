@@ -29,7 +29,7 @@ internal sealed record GfMonitorMetricTimes(DateTimeOffset? Cpu, DateTimeOffset?
             (ram || s.RamPercent is null) && (vram || s.VramPercent is null) &&
             (cpuTemp || (s.CpuTemperature is null && s.CpuThermalLimit is null)) &&
             (gpuTemp || (s.GpuTemperature is null && s.GpuThermalLimit is null && s.GpuThermalEvidence is null)) &&
-            (identity || s.GpuIdentity is null)) return s;
+            (identity || (s.GpuIdentity is null && s.GpuDisplayName is null))) return s;
         return s with
         {
             CpuPercent = cpu ? s.CpuPercent : null,
