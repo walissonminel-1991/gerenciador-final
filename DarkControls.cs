@@ -373,11 +373,14 @@ internal sealed class DarkProgramList : Control
         set => SelectIndex(value);
     }
 
+    private Font? _legacyOwnedFont;
+
     public DarkProgramList()
     {
         BackColor = Color.FromArgb(30, 39, 50);
         ForeColor = Color.FromArgb(237, 243, 250);
-        Font = new Font("Segoe UI", 9.5F);
+        _legacyOwnedFont = new Font("Segoe UI", 9.5F);
+        Font = _legacyOwnedFont;
         TabStop = true;
         SetStyle(ControlStyles.Selectable | ControlStyles.UserPaint |
             ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer |
@@ -591,8 +594,20 @@ internal sealed class DarkProgramList : Control
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { _operationTimer.Stop(); _operationTimer.Dispose(); _feedbackTimer.Stop(); _feedbackTimer.Dispose(); _appActionsMenu.Dispose(); _tableFont?.Dispose(); _appIcons?.Dispose(); }
+        if (disposing && !IsDisposed && !Disposing)
+        {
+            _operationTimer.Stop(); _operationTimer.Dispose();
+            _feedbackTimer.Stop(); _feedbackTimer.Dispose();
+            _appActionsMenu.Dispose(); _appIcons?.Dispose();
+        }
         base.Dispose(disposing);
+        if (disposing && IsDisposed)
+        {
+            // Font pode ter sido trocada pelo host. Liberar somente as
+            // instâncias criadas pela lista, após destruir seus controles.
+            _legacyOwnedFont?.Dispose(); _legacyOwnedFont=null;
+            _tableFont?.Dispose(); _tableFont=null;
+        }
     }
 
     public void ScrollToTop() => _scrollbar.Value = 0;
