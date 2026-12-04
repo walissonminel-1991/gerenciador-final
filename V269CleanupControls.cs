@@ -7,82 +7,101 @@ namespace GerenciadorAplicativos;
 
 internal static class V269CleanupGlyph
 {
+    private static readonly Point[] GlyphPoints1 = new Point[] { new(7,14), new(17,14), new(20,22), new(4,22) };
+    private static readonly Point[] GlyphPoints2 = new Point[] {new(3,6),new(10,6),new(12,8),new(21,8),new(21,20),new(3,20)};
+    private static readonly Point[] GlyphPoints3 = new Point[]{new(5,6),new(19,6),new(18,21),new(6,21)};
+    private static readonly Point[] GlyphPoints4 = new Point[]{new(9,6),new(9,3),new(15,3),new(15,6)};
+    private static readonly Point[] GlyphPoints5 = new Point[]{new(13,2),new(4,14),new(11,14),new(10,22),new(20,10),new(13,10)};
+    private static readonly Point[] GlyphPoints6 = new Point[]{new(12,6),new(12,12),new(16,14)};
+    private static readonly Point[] GlyphPoints7 = new Point[]{new(5,3),new(14,3),new(20,9),new(20,21),new(5,21)};
+    private static readonly Point[] GlyphPoints8 = new Point[]{new(14,3),new(14,9),new(20,9)};
+    private static readonly Point[] GlyphPoints9 = new Point[]{new(6,10),new(12,16),new(18,10)};
+    private static readonly Point[] GlyphPoints10 = new Point[]{new(3,16),new(3,21),new(21,21),new(21,16)};
+    private static readonly Point[] GlyphPoints11 = new Point[]{new(4,12),new(9,17),new(20,6)};
+    private static readonly Point[] GlyphPoints12 = new Point[] {new(12,2),new(20,5),new(20,13),new(17,18),new(12,22),new(7,18),new(4,13),new(4,5)};
+    private static readonly Point[] GlyphPoints13 = new Point[]{new(9,12),new(11,14),new(15,10)};
+    private static readonly Point[] GlyphPoints14 = new Point[]{new(3,3),new(3,9),new(9,9)};
+    private static readonly Point[] GlyphPoints15 = new Point[]{new(21,21),new(21,15),new(15,15)};
+
     internal static void Draw(Graphics g, string kind, Rectangle bounds, V269Theme theme, Color? inkOverride = null)
     {
         var save = g.Save();
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        g.TranslateTransform(bounds.Left, bounds.Top);
-        g.ScaleTransform(bounds.Width / 24f, bounds.Height / 24f);
-        string blue = theme == V269Theme.Claro ? "#167bbb" : theme == V269Theme.Dark ? "#65b8ef" : "#75c4ed";
-        string teal = theme == V269Theme.Claro ? "#087d82" : theme == V269Theme.Dark ? "#55cbb5" : "#6bd6b2";
-        string rose=theme==V269Theme.Claro?"#ba4a5e":theme==V269Theme.Dark?"#eb8293":"#d8919f";
-        string orange=theme==V269Theme.Claro?"#bc592b":theme==V269Theme.Dark?"#ee9d68":"#e8a784";
-        using var pen = new Pen(inkOverride ?? V269AppTable.H(kind is "brush" or "shield" ? teal : kind=="trash"?rose:kind=="cpu"?orange:blue), 2.05f)
-            { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
-        switch (kind)
+        try
         {
-            case "brush":
-                g.DrawLine(pen, 12, 2, 12, 14);
-                g.DrawPolygon(pen, new Point[] { new(7,14), new(17,14), new(20,22), new(4,22) });
-                g.DrawLine(pen, 5,19,19,19);
-                foreach (int x in new[] {8,12,16}) g.DrawLine(pen,x,18,x,22);
-                break;
-            case "folder":
-                g.DrawPolygon(pen,new Point[] {new(3,6),new(10,6),new(12,8),new(21,8),new(21,20),new(3,20)});
-                break;
-            case "monitor":
-                g.DrawRectangle(pen,3,4,18,14);g.DrawLine(pen,12,18,12,22);g.DrawLine(pen,8,22,16,22);
-                break;
-            case "trash":
-                g.DrawLine(pen,3,6,21,6);g.DrawPolygon(pen,new Point[]{new(5,6),new(19,6),new(18,21),new(6,21)});
-                g.DrawLines(pen,new Point[]{new(9,6),new(9,3),new(15,3),new(15,6)});
-                g.DrawLine(pen,10,10,10,17);g.DrawLine(pen,14,10,14,17);
-                break;
-            case "cpu":
-                g.DrawRectangle(pen,6,6,12,12);g.DrawRectangle(pen,9,9,6,6);
-                foreach(int x in new[]{9,15}){g.DrawLine(pen,x,2,x,6);g.DrawLine(pen,x,18,x,22);g.DrawLine(pen,2,x,6,x);g.DrawLine(pen,18,x,22,x);}
-                break;
-            case "power":
-                g.DrawArc(pen,4,4,16,16,-50,280);g.DrawLine(pen,12,2,12,12);break;
-            case "bolt":
-                g.DrawPolygon(pen,new Point[]{new(13,2),new(4,14),new(11,14),new(10,22),new(20,10),new(13,10)});break;
-            case "memory":
-                g.DrawRectangle(pen,2,6,20,11);
-                foreach(int x in new[]{5,10,15})g.DrawRectangle(pen,x,9,3,5);
-                foreach(int x in new[]{5,9,13,17,21})g.DrawLine(pen,x,17,x,20);break;
-            case "clock":
-                g.DrawEllipse(pen,3,3,18,18);g.DrawLines(pen,new Point[]{new(12,6),new(12,12),new(16,14)});break;
-            case "cloud":
-                g.DrawArc(pen,2,10,9,9,90,180);g.DrawArc(pen,7,5,10,13,190,200);g.DrawArc(pen,15,10,7,9,270,180);g.DrawLine(pen,6,19,18,19);break;
-            case "document":
-                g.DrawPolygon(pen,new Point[]{new(5,3),new(14,3),new(20,9),new(20,21),new(5,21)});
-                g.DrawLines(pen,new Point[]{new(14,3),new(14,9),new(20,9)});g.DrawLine(pen,8,13,17,13);g.DrawLine(pen,8,17,17,17);break;
-            case "apps":
-                for(int x=3;x<=14;x+=11)for(int y=3;y<=14;y+=11)g.DrawRectangle(pen,x,y,7,7);break;
-            case "lock":
-                g.DrawArc(pen,7,2,10,12,180,180);g.DrawRectangle(pen,5,10,14,11);g.DrawLine(pen,12,14,12,17);break;
-            case "download":
-                g.DrawLine(pen,12,2,12,16);g.DrawLines(pen,new Point[]{new(6,10),new(12,16),new(18,10)});
-                g.DrawLines(pen,new Point[]{new(3,16),new(3,21),new(21,21),new(21,16)});break;
-            case "check":
-                g.DrawLines(pen,new Point[]{new(4,12),new(9,17),new(20,6)});break;
-            case "search":
-                g.DrawEllipse(pen,3,3,15,15); g.DrawLine(pen,16,16,21,21);
-                break;
-            case "shield":
-                g.DrawPolygon(pen,new Point[] {new(12,2),new(20,5),new(20,13),new(17,18),new(12,22),new(7,18),new(4,13),new(4,5)});
-                g.DrawLines(pen,new Point[]{new(9,12),new(11,14),new(15,10)});
-                break;
-            case "refresh":
-                g.DrawArc(pen,4,4,16,16,195,150);g.DrawArc(pen,4,4,16,16,15,150);
-                g.DrawLines(pen,new Point[]{new(3,3),new(3,9),new(9,9)});
-                g.DrawLines(pen,new Point[]{new(21,21),new(21,15),new(15,15)});
-                break;
-            default:
-                g.DrawRectangle(pen,2,5,20,14);g.DrawLine(pen,4,15,20,15);g.DrawLine(pen,4,17,6,17);
-                break;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.TranslateTransform(bounds.Left, bounds.Top);
+            g.ScaleTransform(bounds.Width / 24f, bounds.Height / 24f);
+            string blue = theme == V269Theme.Claro ? "#167bbb" : theme == V269Theme.Dark ? "#65b8ef" : "#75c4ed";
+            string teal = theme == V269Theme.Claro ? "#087d82" : theme == V269Theme.Dark ? "#55cbb5" : "#6bd6b2";
+            string rose=theme==V269Theme.Claro?"#ba4a5e":theme==V269Theme.Dark?"#eb8293":"#d8919f";
+            string orange=theme==V269Theme.Claro?"#bc592b":theme==V269Theme.Dark?"#ee9d68":"#e8a784";
+            using var pen = new Pen(inkOverride ?? V269AppTable.H(kind is "brush" or "shield" ? teal : kind=="trash"?rose:kind=="cpu"?orange:blue), 2.05f)
+                { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+            switch (kind)
+            {
+                case "brush":
+                    g.DrawLine(pen, 12, 2, 12, 14);
+                    g.DrawPolygon(pen, GlyphPoints1);
+                    g.DrawLine(pen, 5,19,19,19);
+                    foreach (int x in new[] {8,12,16}) g.DrawLine(pen,x,18,x,22);
+                    break;
+                case "folder":
+                    g.DrawPolygon(pen,GlyphPoints2);
+                    break;
+                case "monitor":
+                    g.DrawRectangle(pen,3,4,18,14);g.DrawLine(pen,12,18,12,22);g.DrawLine(pen,8,22,16,22);
+                    break;
+                case "trash":
+                    g.DrawLine(pen,3,6,21,6);g.DrawPolygon(pen,GlyphPoints3);
+                    g.DrawLines(pen,GlyphPoints4);
+                    g.DrawLine(pen,10,10,10,17);g.DrawLine(pen,14,10,14,17);
+                    break;
+                case "cpu":
+                    g.DrawRectangle(pen,6,6,12,12);g.DrawRectangle(pen,9,9,6,6);
+                    foreach(int x in new[]{9,15}){g.DrawLine(pen,x,2,x,6);g.DrawLine(pen,x,18,x,22);g.DrawLine(pen,2,x,6,x);g.DrawLine(pen,18,x,22,x);}
+                    break;
+                case "power":
+                    g.DrawArc(pen,4,4,16,16,-50,280);g.DrawLine(pen,12,2,12,12);break;
+                case "bolt":
+                    g.DrawPolygon(pen,GlyphPoints5);break;
+                case "memory":
+                    g.DrawRectangle(pen,2,6,20,11);
+                    foreach(int x in new[]{5,10,15})g.DrawRectangle(pen,x,9,3,5);
+                    foreach(int x in new[]{5,9,13,17,21})g.DrawLine(pen,x,17,x,20);break;
+                case "clock":
+                    g.DrawEllipse(pen,3,3,18,18);g.DrawLines(pen,GlyphPoints6);break;
+                case "cloud":
+                    g.DrawArc(pen,2,10,9,9,90,180);g.DrawArc(pen,7,5,10,13,190,200);g.DrawArc(pen,15,10,7,9,270,180);g.DrawLine(pen,6,19,18,19);break;
+                case "document":
+                    g.DrawPolygon(pen,GlyphPoints7);
+                    g.DrawLines(pen,GlyphPoints8);g.DrawLine(pen,8,13,17,13);g.DrawLine(pen,8,17,17,17);break;
+                case "apps":
+                    for(int x=3;x<=14;x+=11)for(int y=3;y<=14;y+=11)g.DrawRectangle(pen,x,y,7,7);break;
+                case "lock":
+                    g.DrawArc(pen,7,2,10,12,180,180);g.DrawRectangle(pen,5,10,14,11);g.DrawLine(pen,12,14,12,17);break;
+                case "download":
+                    g.DrawLine(pen,12,2,12,16);g.DrawLines(pen,GlyphPoints9);
+                    g.DrawLines(pen,GlyphPoints10);break;
+                case "check":
+                    g.DrawLines(pen,GlyphPoints11);break;
+                case "search":
+                    g.DrawEllipse(pen,3,3,15,15); g.DrawLine(pen,16,16,21,21);
+                    break;
+                case "shield":
+                    g.DrawPolygon(pen,GlyphPoints12);
+                    g.DrawLines(pen,GlyphPoints13);
+                    break;
+                case "refresh":
+                    g.DrawArc(pen,4,4,16,16,195,150);g.DrawArc(pen,4,4,16,16,15,150);
+                    g.DrawLines(pen,GlyphPoints14);
+                    g.DrawLines(pen,GlyphPoints15);
+                    break;
+                default:
+                    g.DrawRectangle(pen,2,5,20,14);g.DrawLine(pen,4,15,20,15);g.DrawLine(pen,4,17,6,17);
+                    break;
+            }
         }
-        g.Restore(save);
+        finally { g.Restore(save); }
     }
 }
 

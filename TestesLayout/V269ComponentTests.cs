@@ -10,6 +10,7 @@ internal static class V269ComponentTests
 {
     internal static void Run(Form host, V269Shell shell)
     {
+        VerifyCleanupGlyphState();
         using var update = new V269ActionButton(V269ActionKind.Atualizar);
         using var remove = new V269ActionButton(V269ActionKind.Remover);
         host.Controls.Add(update);
@@ -189,6 +190,43 @@ internal static class V269ComponentTests
         }
 
         Console.WriteLine("PASS UI-V269-COMPONENTES: 3 temas, pode/não pode, botões, preferências e acessibilidade.");
+    }
+
+    private static void VerifyCleanupGlyphState()
+    {
+        foreach(var theme in Enum.GetValues<V269Theme>())
+        foreach(string kind in new[]{"brush","folder","monitor","trash","cpu","power","bolt","memory","clock","cloud","document","apps","lock","download","check","search","shield","refresh","fallback"})
+        {
+            using var a=new Bitmap(64,64);
+            using var b=new Bitmap(64,64);
+            foreach(var bitmap in new[]{a,b})
+            {
+                using var g=Graphics.FromImage(bitmap);
+                g.Clear(Color.Magenta);
+                g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.None;
+                g.TranslateTransform(4,6);
+                g.SetClip(new Rectangle(0,0,40,40));
+                using var before=g.Transform;
+                var clip=g.ClipBounds;
+                V269CleanupGlyph.Draw(g,kind,new Rectangle(2,2,32,32),theme);
+                using var after=g.Transform;
+                Check(before.Elements.SequenceEqual(after.Elements)&&g.ClipBounds==clip&&
+                    g.SmoothingMode==System.Drawing.Drawing2D.SmoothingMode.None,"REC-GLYPH-STATE: contexto restaurado");
+            }
+            int drawn=0;
+            for(int y=0;y<a.Height;y++)for(int x=0;x<a.Width;x++)
+            {
+                var pixel=a.GetPixel(x,y);
+                Check(pixel==b.GetPixel(x,y),"REC-GLYPH-STATE: geometria repetida determinística");
+                if(pixel.ToArgb()!=Color.Magenta.ToArgb())
+                {
+                    Check(new Rectangle(4,6,40,40).Contains(x,y),"REC-GLYPH-STATE: recorte preservado");
+                    drawn++;
+                }
+            }
+            Check(drawn>0,"REC-GLYPH-STATE: glifo visível");
+        }
+        Console.WriteLine("PASS REC-GLYPH-STATE: 19 glifos x 3 temas, estado e desenho repetido.");
     }
 
     private static void Check(bool ok, string message)
