@@ -168,13 +168,27 @@ internal sealed class V269AppSortCombo:ComboBox
             TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding);
         if((e.State&DrawItemState.Focus)!=0)e.DrawFocusRectangle();
     }
+    // WM_PRINT/FromHdc may not retain the ancestor viewport clipping.
+    // The native dropdown list is a separate window and is not clipped here.
+    internal Rectangle VisibleAppSortBounds()
+    {
+        Rectangle visible=ClientRectangle;
+        for(Control? parent=Parent;parent is not null;parent=parent.Parent)
+        {
+            visible.Intersect(RectangleToClient(parent.RectangleToScreen(parent.ClientRectangle)));
+            if(visible.Width<=0||visible.Height<=0)return Rectangle.Empty;
+        }
+        return visible;
+    }
     private void PaintClosed(Graphics g)
     {
         if(Width<3||Height<3)return;
+        Rectangle visible=VisibleAppSortBounds();
+        if(visible.Width<=0||visible.Height<=0)return;
         var saved=g.Save();
         try
         {
-            g.SetClip(ClientRectangle,CombineMode.Intersect);
+            g.SetClip(visible,CombineMode.Intersect);
             var c=Colors();var bounds=new Rectangle(0,0,Width-1,Height-1);
             using var fill=new LinearGradientBrush(bounds,c.Top,c.Bottom,LinearGradientMode.Vertical);
             g.FillRectangle(fill,ClientRectangle);
@@ -187,7 +201,8 @@ internal sealed class V269AppSortCombo:ComboBox
             g.DrawLines(arrow,new Point[]{new(x-S(4),y-S(2)),new(x,y+S(2)),new(x+S(4),y-S(2))});
             TextRenderer.DrawText(g,Text,Font,new Rectangle(S(10),0,Math.Max(1,Width-S(32)),Height),c.Ink,
                 TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis|
-                TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding|TextFormatFlags.PreserveGraphicsClipping);
+                TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding|TextFormatFlags.PreserveGraphicsClipping|
+                TextFormatFlags.PreserveGraphicsTranslateTransform);
             if(Focused&&ShowFocusCues&&Width>6&&Height>6)
                 ControlPaint.DrawFocusRectangle(g,new Rectangle(3,3,Width-6,Height-6));
         }
