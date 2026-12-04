@@ -117,6 +117,7 @@ internal sealed class V269ReviewScrollHost : Panel
     private readonly Control _content;
     private readonly int _minimumHeight;
     private readonly WheelDeltaAccumulator _wheel = new();
+    private readonly HashSet<Control> _tracked = new();
     private bool _arranging;
 
     internal V269ReviewScrollHost(Control content, int minimumHeight)
@@ -136,30 +137,73 @@ internal sealed class V269ReviewScrollHost : Panel
         DpiChangedAfterParent += (_, _) => Reflow();
         VisibleChanged += (_, _) => Reflow();
         _viewport.SizeChanged += (_, _) => Reflow();
-        void Track(Control control)
-        {
-            // TextBox tem seu próprio teclado/cópia e roda nativa de linhas.
-            // Não propagar seu movimento para o viewport de autorização.
-            if (control is not (TextBoxBase or ListBox or V269TextScrollHost or DarkVScrollBar))
-                control.MouseWheel += (_, e) =>
-                {
-                    int notches = _wheel.Consume(e.Delta);
-                    if (notches != 0) _scroll.Value = (int)Math.Clamp((long)_scroll.Value-85L*notches,0,_scroll.MaximumValue);
-                };
-            if (control is Button or CheckBox or ListBox or TextBoxBase)
-                control.Enter += (_, _) =>
-                {
-                    if (!control.Visible || !control.IsHandleCreated) return;
-                    var bounds = _content.RectangleToClient(control.RectangleToScreen(control.ClientRectangle));
-                    if (bounds.Top < _scroll.Value) _scroll.Value = bounds.Top;
-                    else if (bounds.Bottom > _scroll.Value + _viewport.ClientSize.Height)
-                        _scroll.Value = bounds.Bottom - _viewport.ClientSize.Height;
-                };
-            foreach (Control child in control.Controls) Track(child);
-            control.ControlAdded += (_, e) => { if (e.Control is { } child) Track(child); };
-        }
         Track(_viewport);
         Reflow();
+    }
+
+    private void Track(Control control)
+    {
+        if (!_tracked.Add(control)) return;
+        // Preservar roda/teclado nativos dos editores e listas.
+        if (control is not (TextBoxBase or ListBox or V269TextScrollHost or DarkVScrollBar))
+            control.MouseWheel += OnTrackedWheel;
+        if (control is Button or CheckBox or ListBox or TextBoxBase)
+            control.Enter += OnTrackedEnter;
+        control.ControlAdded += OnTrackedAdded;
+        control.ControlRemoved += OnTrackedRemoved;
+        control.Disposed += OnTrackedDisposed;
+        foreach (Control child in control.Controls) Track(child);
+    }
+
+    private void Untrack(Control control)
+    {
+        if (!_tracked.Remove(control)) return;
+        control.MouseWheel -= OnTrackedWheel;
+        control.Enter -= OnTrackedEnter;
+        control.ControlAdded -= OnTrackedAdded;
+        control.ControlRemoved -= OnTrackedRemoved;
+        control.Disposed -= OnTrackedDisposed;
+        foreach (Control child in control.Controls) Untrack(child);
+    }
+
+    private void OnTrackedAdded(object? sender, ControlEventArgs e)
+    {
+        if (!Disposing && !IsDisposed && e.Control is { } child) Track(child);
+    }
+
+    private void OnTrackedRemoved(object? sender, ControlEventArgs e)
+    {
+        if (e.Control is { } child) Untrack(child);
+    }
+
+    private void OnTrackedDisposed(object? sender, EventArgs e)
+    {
+        if (sender is Control control) Untrack(control);
+    }
+
+    private void OnTrackedWheel(object? sender, MouseEventArgs e)
+    {
+        if (IsDisposed || Disposing || sender is not Control control || !_tracked.Contains(control)) return;
+        int notches = _wheel.Consume(e.Delta);
+        if (notches != 0)
+            _scroll.Value = (int)Math.Clamp((long)_scroll.Value-85L*notches,0,_scroll.MaximumValue);
+    }
+
+    private void OnTrackedEnter(object? sender, EventArgs e)
+    {
+        if (IsDisposed || Disposing || sender is not Control control || !_tracked.Contains(control) ||
+            !control.Visible || !control.IsHandleCreated) return;
+        var bounds = _content.RectangleToClient(control.RectangleToScreen(control.ClientRectangle));
+        if (bounds.Top < _scroll.Value) _scroll.Value = bounds.Top;
+        else if (bounds.Bottom > _scroll.Value + _viewport.ClientSize.Height)
+            _scroll.Value = bounds.Bottom - _viewport.ClientSize.Height;
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+            foreach (Control control in _tracked.ToArray()) Untrack(control);
+        base.Dispose(disposing);
     }
 
     internal void Configure(V269Theme theme) { _scroll.ApplyAppScrollTheme(theme); Reflow(); }
