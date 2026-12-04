@@ -663,6 +663,28 @@ internal static class V269IntegrationTests
                 "fluxo externo não instala segunda barra");
             host.Configure(theme, true);
         }
+        // Uma entrega enfileirada antes de mudar o dono da rolagem não
+        // pode consumir a reserva da geração posterior.
+        const BindingFlags scrollFlags = BindingFlags.Instance | BindingFlags.NonPublic;
+        var schedule = typeof(V269TextScrollHost).GetMethod("SchedulePosition",scrollFlags)!;
+        var apply = typeof(V269TextScrollHost).GetMethod("ApplyScheduledPosition",scrollFlags)!;
+        var generation = typeof(V269TextScrollHost).GetField("_positionGeneration",scrollFlags)!;
+        var scheduled = typeof(V269TextScrollHost).GetField("_scheduled",scrollFlags)!;
+        schedule.Invoke(host,[]);
+        Require((bool)scheduled.GetValue(host)!,"REC-SCROLL-POSITION: entrega inicial reservada");
+        long oldGeneration=(long)generation.GetValue(host)!;
+        host.Configure(V269Theme.Claro,false);
+        Require(!(bool)scheduled.GetValue(host)! && !scroll.Visible,
+            "REC-SCROLL-POSITION: trocar ownership cancela entrega antiga");
+        host.Configure(V269Theme.Claro,true);
+        schedule.Invoke(host,[]);
+        Require((bool)scheduled.GetValue(host)!,"REC-SCROLL-POSITION: nova geração aceita entrega");
+        apply.Invoke(host,[oldGeneration]);
+        Require((bool)scheduled.GetValue(host)!,
+            "REC-SCROLL-POSITION: callback antigo não consome reserva nova");
+        Application.DoEvents();
+        Require(!(bool)scheduled.GetValue(host)! && scroll.Visible,
+            "REC-SCROLL-POSITION: callback atual conclui e conserva barra");
         window.Close();
         using var reviewWindow = new Form { ClientSize = new Size(300,160), ShowInTaskbar = false };
         var reviewContent = new Panel();

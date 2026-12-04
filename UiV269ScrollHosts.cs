@@ -15,6 +15,7 @@ internal sealed class V269TextScrollHost : Panel
     private readonly TextBox _editor;
     private readonly DarkVScrollBar _scroll = new() { Name = "V269TextScroll", Visible = false, AccessibleName = "Rolagem do texto" };
     private bool _ownScroll = true, _arranging, _scheduled;
+    private long _positionGeneration;
     private V269Theme _theme = V269Theme.AzulGf;
 
     internal V269TextScrollHost(TextBox editor)
@@ -31,6 +32,7 @@ internal sealed class V269TextScrollHost : Panel
         _editor.TextChanged += (_, _) => Reflow();
         _editor.FontChanged += (_, _) => Reflow();
         _editor.HandleCreated += (_, _) => Reflow();
+        _editor.HandleDestroyed += (_, _) => CancelScheduledPosition();
         _editor.MouseWheel += (_, _) => SchedulePosition();
         _editor.KeyUp += (_, _) => SchedulePosition();
         _editor.MouseUp += (_, _) => SchedulePosition();
@@ -48,6 +50,7 @@ internal sealed class V269TextScrollHost : Panel
         if (_ownScroll != ownScroll)
         {
             _ownScroll = ownScroll;
+            CancelScheduledPosition();
             Reflow();
         }
     }
@@ -89,22 +92,44 @@ internal sealed class V269TextScrollHost : Panel
         }
         finally { _arranging = false; }
     }
+    private void CancelScheduledPosition()
+    {
+        _positionGeneration++;
+        _scheduled = false;
+    }
+
+    protected override void OnHandleDestroyed(EventArgs e)
+    {
+        CancelScheduledPosition();
+        base.OnHandleDestroyed(e);
+    }
+
     private void SchedulePosition()
     {
-        if (_scheduled || !IsHandleCreated || IsDisposed || !_ownScroll) return;
+        if (_scheduled || !IsHandleCreated || IsDisposed || Disposing ||
+            !_editor.IsHandleCreated || !_ownScroll || !Visible) return;
         _scheduled = true;
+        long generation = _positionGeneration;
         try
         {
-            BeginInvoke((Action)(() =>
-            {
-                _scheduled = false;
-                if (IsDisposed || !_editor.IsHandleCreated) return;
-                _arranging = true;
-                try { _scroll.Value = Query(EM_GETFIRSTVISIBLELINE); }
-                finally { _arranging = false; }
-            }));
+            BeginInvoke((Action)(() => ApplyScheduledPosition(generation)));
         }
-        catch (InvalidOperationException) { _scheduled = false; }
+        catch (InvalidOperationException)
+        {
+            if (generation == _positionGeneration) _scheduled = false;
+        }
+    }
+
+    private void ApplyScheduledPosition(long generation)
+    {
+        // Uma entrega antiga não pode limpar a reserva de uma nova geração.
+        if (generation != _positionGeneration) return;
+        _scheduled = false;
+        if (IsDisposed || Disposing || !IsHandleCreated || !_ownScroll ||
+            !Visible || !_editor.IsHandleCreated) return;
+        _arranging = true;
+        try { _scroll.Value = Query(EM_GETFIRSTVISIBLELINE); }
+        finally { _arranging = false; }
     }
 }
 
