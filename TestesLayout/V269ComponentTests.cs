@@ -20,6 +20,7 @@ internal static class V269ComponentTests
         VerifyWrappedCleanupCaption();
         VerifyCleanupGlyphState();
         VerifyStartupCardMeasure();
+        VerifyCleanupDiskPaintLifetime();
         using var update = new V269ActionButton(V269ActionKind.Atualizar);
         using var remove = new V269ActionButton(V269ActionKind.Remover);
         host.Controls.Add(update);
@@ -573,6 +574,48 @@ internal static class V269ComponentTests
             Check(typeof(V269StartupCard).GetField(field,flags)!.GetValue(card) is null,
                 "REC-STARTUP-MEASURE: descartar cache "+field);
         Console.WriteLine("PASS REC-STARTUP-MEASURE: 9 combinações, repetição e descarte sintéticos.");
+    }
+
+    private static void VerifyCleanupDiskPaintLifetime()
+    {
+        const System.Reflection.BindingFlags flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+        foreach(var theme in Enum.GetValues<V269Theme>())
+        {
+            using var card=new V269CleanupDiskCard("Fixture","50%","Livre: 50 GB",.5);
+            card.ApplyOptions(V269AppearanceOptions.Default with {Theme=theme});
+            card.Size=new Size(450,card.HeightForWidth(450));
+            using var bitmap=new Bitmap(500,100);
+            using var graphics=Graphics.FromImage(bitmap);
+            graphics.Clear(Color.Magenta);
+            graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.None;
+            graphics.TranslateTransform(5,7);
+            var dirty=new Rectangle(5,5,100,40);
+            graphics.SetClip(dirty);
+            using var before=graphics.Transform;
+            var clip=graphics.ClipBounds;
+            using var args=new PaintEventArgs(graphics,dirty);
+            typeof(V269CleanupDiskCard).GetMethod("OnPaint",flags)!.Invoke(card,[args]);
+            using var after=graphics.Transform;
+            Check(graphics.SmoothingMode==System.Drawing.Drawing2D.SmoothingMode.None&&
+                before.Elements.SequenceEqual(after.Elements)&&graphics.ClipBounds==clip,
+                "REC-DISK-PAINT-LIFETIME: contexto preservado");
+            int painted=0;
+            for(int y=0;y<bitmap.Height;y++)for(int x=0;x<bitmap.Width;x++)
+                if(bitmap.GetPixel(x,y).ToArgb()!=Color.Magenta.ToArgb())
+                {
+                    Check(new Rectangle(10,12,100,40).Contains(x,y),"REC-DISK-PAINT-LIFETIME: recorte");
+                    painted++;
+                }
+            Check(painted>0,"REC-DISK-PAINT-LIFETIME: desenho real");
+            var fields=new[]{"_nameFont","_dataFont"}.Select(n=>typeof(V269CleanupDiskCard).GetField(n,flags)!).ToArray();
+            var fonts=fields.Select(f=>(Font)f.GetValue(card)!).ToArray();
+            bool observed=false;
+            card.Disposed+=(_,_)=>{Check(fonts.All(f=>f.GetHeight()>0),"REC-DISK-PAINT-LIFETIME: fonte viva durante descarte");observed=true;};
+            card.Dispose();
+            Check(observed&&fields.All(f=>f.GetValue(card) is null),"REC-DISK-PAINT-LIFETIME: liberação final");
+            card.Dispose();
+        }
+        Console.WriteLine("PASS REC-DISK-PAINT-LIFETIME: GDI, fontes e descarte nos três temas.");
     }
 
     private static void Check(bool ok, string message)

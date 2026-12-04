@@ -329,22 +329,32 @@ internal sealed class V269CleanupDiskCard : Panel
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);if(Width<3||Height<3)return;
-        var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;Color H(string s)=>V269AppTable.H(s);
-        var (top,bottom,border,track)= V269VisualTokens.DiskCard(_options.Theme);
-        if(_selected)(top,bottom,border)= V269VisualTokens.DiskSelected(_options.Theme);
-        var bounds=new Rectangle(0,0,Width-1,Height-1);
-        using var path=ModernButton.RoundRect(bounds,S(9));using var bg=new LinearGradientBrush(bounds,H(top),H(bottom),LinearGradientMode.Vertical);
-        using var line=new Pen(H(border));g.FillPath(bg,path);g.DrawPath(line,path);
-        int icon=S(30);var iconBounds=new Rectangle(S(11),(Height-icon)/2,icon,icon);
-        using var iconPath=ModernButton.RoundRect(iconBounds,S(8));using var iconFill=new SolidBrush(H(track));
-        g.FillPath(iconFill,iconPath);g.DrawPath(line,iconPath);
-        V269CleanupGlyph.Draw(g,"disk",new Rectangle(iconBounds.X+S(5),iconBounds.Y+S(5),S(20),S(20)),_options.Theme);
-        int y=Math.Max(_usage.Bottom+S(4),_free.Top-S(11));
-        var meter=new Rectangle(_name.Left,y,Math.Max(1,_free.Width),S(8));
-        var frame=_fraction is double fraction ? GfMeterScale.Frame(GfMeterKind.Usage,fraction*100,_options.Theme) :
-            GfUniversalMeter.Disk(_usedBytes,_capacityBytes,_options.Theme);
-        GfDynamicProgressBar.PaintFrame(g,meter,frame,V269VisualTokens.ForTheme(_options.Theme).Border);
-        if(Focused&&ShowFocusCues&&Width>8&&Height>8)ControlPaint.DrawFocusRectangle(g,new Rectangle(4,4,Width-8,Height-8));
+        var g=e.Graphics;
+        var state=g.Save();
+        try
+        {
+            g.SmoothingMode=SmoothingMode.AntiAlias;Color H(string s)=>V269AppTable.H(s);
+            var (top,bottom,border,track)= V269VisualTokens.DiskCard(_options.Theme);
+            if(_selected)(top,bottom,border)= V269VisualTokens.DiskSelected(_options.Theme);
+            var bounds=new Rectangle(0,0,Width-1,Height-1);
+            using var path=ModernButton.RoundRect(bounds,S(9));using var bg=new LinearGradientBrush(bounds,H(top),H(bottom),LinearGradientMode.Vertical);
+            using var line=new Pen(H(border));g.FillPath(bg,path);g.DrawPath(line,path);
+            int icon=S(30);var iconBounds=new Rectangle(S(11),(Height-icon)/2,icon,icon);
+            using var iconPath=ModernButton.RoundRect(iconBounds,S(8));using var iconFill=new SolidBrush(H(track));
+            g.FillPath(iconFill,iconPath);g.DrawPath(line,iconPath);
+            V269CleanupGlyph.Draw(g,"disk",new Rectangle(iconBounds.X+S(5),iconBounds.Y+S(5),S(20),S(20)),_options.Theme);
+            int y=Math.Max(_usage.Bottom+S(4),_free.Top-S(11));
+            var meter=new Rectangle(_name.Left,y,Math.Max(1,_free.Width),S(8));
+            var frame=_fraction is double fraction ? GfMeterScale.Frame(GfMeterKind.Usage,fraction*100,_options.Theme) :
+                GfUniversalMeter.Disk(_usedBytes,_capacityBytes,_options.Theme);
+            GfDynamicProgressBar.PaintFrame(g,meter,frame,V269VisualTokens.ForTheme(_options.Theme).Border);
+            if(Focused&&ShowFocusCues&&Width>8&&Height>8)ControlPaint.DrawFocusRectangle(g,new Rectangle(4,4,Width-8,Height-8));
+        }
+        finally { g.Restore(state); }
     }
-    protected override void Dispose(bool disposing){if(disposing){_nameFont?.Dispose();_dataFont?.Dispose();}base.Dispose(disposing);}
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if(disposing){_nameFont?.Dispose();_dataFont?.Dispose();_nameFont=_dataFont=null;}
+    }
 }

@@ -4773,8 +4773,54 @@ internal static class V269IntegrationTests
         Console.WriteLine("PASS REC-FIS-HOME-ART: arte e clip parcial preservados nos três temas.");
     }
 
+    private static void VerifyHomeRenderFontLifetime()
+    {
+        using var card=new V269HomeCard("cpu");
+        card.SetModel(new V269HomeModel("cpu","Processador","Fixture",
+            [new V269HomeRow("Núcleos","8")],[new V269HomeRow("Uso","10%")]));
+        const BindingFlags flags=BindingFlags.Instance|BindingFlags.NonPublic;
+        var field=typeof(V269HomeCard).GetField("_renderFonts",flags)!;
+        (Font Title,Font Body,Font Strong,Font Name) Fonts() =>
+            ((Font,Font,Font,Font))field.GetValue(card)!;
+        card.ApplyAppearance(V269AppearanceOptions.Default,Color.Transparent);
+        card.SetGeometry(1200,true);
+        card.Size=new Size(420,card.PreferredCardHeight(420,1200,true));
+        var original=Fonts();
+        using var bitmap=new Bitmap(card.Width,card.Height);
+        using var graphics=Graphics.FromImage(bitmap);
+        graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.None;
+        graphics.TranslateTransform(2,3);
+        graphics.SetClip(new Rectangle(4,4,40,40));
+        using var before=graphics.Transform;
+        var clip=graphics.ClipBounds;
+        using var args=new PaintEventArgs(graphics,new Rectangle(4,4,40,40));
+        typeof(V269HomeCard).GetMethod("OnPaint",flags)!.Invoke(card,[args]);
+        var painted=Fonts();
+        using var after=graphics.Transform;
+        Require(ReferenceEquals(original.Title,painted.Title)&&ReferenceEquals(original.Body,painted.Body)&&
+            ReferenceEquals(original.Strong,painted.Strong)&&ReferenceEquals(original.Name,painted.Name),
+            "REC-HOME-RENDER-FONTS: medição e pintura compartilham fontes");
+        Require(graphics.SmoothingMode==System.Drawing.Drawing2D.SmoothingMode.None&&
+            before.Elements.SequenceEqual(after.Elements)&&graphics.ClipBounds==clip,
+            "REC-HOME-RENDER-FONTS: contexto de pintura preservado");
+        card.ApplyAppearance(V269AppearanceOptions.Default with {Theme=V269Theme.Dark},Color.Transparent);
+        card.PreferredCardHeight(420,1200,true);
+        Require(ReferenceEquals(original.Body,Fonts().Body),"REC-HOME-RENDER-FONTS: tema não recria fonte");
+        card.ApplyAppearance(V269AppearanceOptions.Default with {TextPercent=110},Color.Transparent);
+        card.PreferredCardHeight(420,1200,true);
+        var scaled=Fonts();
+        Require(!ReferenceEquals(original.Body,scaled.Body)&&Math.Abs(scaled.Body.Size-11*card.DeviceDpi/96f)<.01f,
+            "REC-HOME-RENDER-FONTS: escala troca conjunto e mantém fórmula");
+        card.PreferredCardHeight(420,1440,false);
+        Require(!ReferenceEquals(scaled.Title,Fonts().Title),"REC-HOME-RENDER-FONTS: breakpoint troca conjunto");
+        card.Dispose();
+        Require(field.GetValue(card) is null,"REC-HOME-RENDER-FONTS: liberar conjunto ao descartar");
+        Console.WriteLine("PASS REC-HOME-RENDER-FONTS: reuso e ciclo de vida sintéticos.");
+    }
+
     private static void VerifyHomeHeightCache()
     {
+        VerifyHomeRenderFontLifetime();
         using var card = new V269HomeCard("cpu");
         var model = new V269HomeModel("cpu","Processador","Fixture",
             [new V269HomeRow("Núcleos","8")],[new V269HomeRow("Uso","10%")]);

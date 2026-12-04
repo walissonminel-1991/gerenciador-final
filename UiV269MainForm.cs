@@ -1649,6 +1649,8 @@ internal sealed class V269HomeCard : Control
     internal bool ArtReady => _art is not null;
     internal string? ArtError { get; private set; }
     private Bitmap? _art;
+    private (int TitlePixels,int BodyPixels,int TextPercent,int Dpi)? _renderFontKey;
+    private (Font Title,Font Body,Font Strong,Font Name)? _renderFonts;
     private bool _artRequested, _compactHeight;
     private int _windowWidth = 1440;
     private V269AppearanceOptions _appearance = V269AppearanceOptions.Default;
@@ -1729,6 +1731,39 @@ internal sealed class V269HomeCard : Control
         _appearance.InterfacePercent / 100d * DeviceDpi / 96d));
     private Font TextFont(int px, FontStyle style = FontStyle.Regular) =>
         new("Segoe UI", px * _appearance.TextPercent / 100f * DeviceDpi / 96f, style, GraphicsUnit.Pixel);
+    private (Font Title,Font Body,Font Strong,Font Name) RenderFonts(int titlePixels,int bodyPixels)
+    {
+        var key=(titlePixels,bodyPixels,_appearance.TextPercent,DeviceDpi);
+        if(_renderFonts is {} cached&&_renderFontKey==key)return cached;
+        Font? title=null,body=null,strong=null,name=null;
+        try
+        {
+            title=TextFont(titlePixels,FontStyle.Bold);
+            body=TextFont(bodyPixels);
+            strong=new Font("Segoe UI Semibold",
+                bodyPixels*_appearance.TextPercent/100f*DeviceDpi/96f,FontStyle.Regular,GraphicsUnit.Pixel);
+            name=TextFont(13,FontStyle.Bold);
+        }
+        catch
+        {
+            title?.Dispose();body?.Dispose();strong?.Dispose();name?.Dispose();
+            throw;
+        }
+        ReleaseRenderFonts();
+        var fonts=(Title:title,Body:body,Strong:strong,Name:name);
+        _renderFonts=fonts;_renderFontKey=key;
+        return fonts;
+    }
+
+    private void ReleaseRenderFonts()
+    {
+        if(_renderFonts is {} fonts)
+        {
+            _renderFonts=null;_renderFontKey=null;
+            fonts.Title.Dispose();fonts.Body.Dispose();fonts.Strong.Dispose();fonts.Name.Dispose();
+        }
+    }
+
     private static Color Hex(string s) => ColorTranslator.FromHtml(s);
 
     internal int PreferredCardHeight(int width, int windowWidth, bool compactHeight)
@@ -1747,7 +1782,9 @@ internal sealed class V269HomeCard : Control
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
-        Render(e.Graphics, Width, _windowWidth, _compactHeight);
+        var state=e.Graphics.Save();
+        try { Render(e.Graphics, Width, _windowWidth, _compactHeight); }
+        finally { e.Graphics.Restore(state); }
     }
 
     internal static bool UsesVersionedWindowsArt(V269HomeModel model) => model.Key == "windows" &&
@@ -1765,14 +1802,9 @@ internal sealed class V269HomeCard : Control
                 V269Theme.Dark => Hex("#232b33"), V269Theme.Claro => Hex("#d6e8f7"), _ => Hex("#102b46") };
         bool narrowTwo = windowWidth is >= 940 and <= 1090;
         int fontPixels = narrowTwo ? 9 : windowWidth <= 1370 ? 10 : 11;
-        using var title = TextFont(compactHeight ? 14 : 16, FontStyle.Bold);
-        using var font = TextFont(fontPixels);
         // CSS .hw-kv strong/.hw-sensor strong: peso 600, não 700.
-        // Segoe UI Semibold é a família correspondente no Windows.
-        using var bold = new Font("Segoe UI Semibold",
-            fontPixels * _appearance.TextPercent / 100f * DeviceDpi / 96f,
-            FontStyle.Regular, GraphicsUnit.Pixel);
-        using var nameFont = TextFont(13, FontStyle.Bold);
+        // Reutilizar exatamente as fontes da medição também durante pintura.
+        var (title,font,bold,nameFont)=RenderFonts(compactHeight?14:16,fontPixels);
         // A cascata de .app-window .hw-card mantém o padding 10/11
         // também nos breakpoints compactos; gap de 12px prevalece no CSS.
         bool fitWideViewport = compactHeight && windowWidth > 1090;
@@ -2052,7 +2084,7 @@ internal sealed class V269HomeCard : Control
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) { _art?.Dispose(); _art = null; }
+        if (disposing) { _art?.Dispose(); _art = null; ReleaseRenderFonts(); }
         base.Dispose(disposing);
     }
 }
