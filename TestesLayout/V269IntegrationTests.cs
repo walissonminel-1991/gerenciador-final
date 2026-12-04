@@ -3314,8 +3314,40 @@ internal static class V269IntegrationTests
         }
     }
 
+    private static void VerifyInventoryPartialPaint()
+    {
+        using var apps=new DarkProgramList {Size=new Size(600,240)};
+        apps.ApplyV269Table(V269AppearanceOptions.Default);
+        apps.SetItems(Enumerable.Range(0,8).Select(i=>new ProgramEntry{Name="Fixture "+i}));
+        using var drivers=new DarkDriverList {Size=new Size(600,240)};
+        drivers.SetItems(Enumerable.Range(0,8).Select(i=>new DriverInventoryEntry(
+            @"PCI\FIXTURE\"+i,"Driver "+i,"Fornecedor","1.0","oem1.inf",true,true)));
+        int calls=0;
+        apps.DrawItem+=(_,e)=>{calls++;e.Graphics.FillRectangle(Brushes.Blue,e.Bounds);};
+        foreach(var control in new Control[]{apps,drivers})
+        {
+            int top=control==apps?apps.TableHeaderHeight+4:4;
+            var dirty=new Rectangle(60,top,80,12);
+            using var image=new Bitmap(control.Width,control.Height);
+            using var g=Graphics.FromImage(image);
+            g.Clear(Color.Magenta);g.SetClip(dirty);
+            using var args=new PaintEventArgs(g,dirty);
+            control.GetType().GetMethod("OnPaint",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(control,[args]);
+            int changed=0;
+            for(int y=0;y<image.Height;y++)for(int x=0;x<image.Width;x++)
+            {
+                if(image.GetPixel(x,y).ToArgb()==Color.Magenta.ToArgb())continue;
+                Require(dirty.Contains(x,y),"REC-FIS-INVENTORY-CLIP: pintura fora do recorte "+control.GetType().Name);
+                changed++;
+            }
+            Require(changed>0,"REC-FIS-INVENTORY-CLIP: região suja pintada");
+        }
+        Require(calls==1,"REC-FIS-INVENTORY-CLIP: somente linha de Aplicativos invalidada");
+    }
+
     private static void VerifyAppTableGeometry()
     {
+        VerifyInventoryPartialPaint();
         using(var bar=new DarkVScrollBar())
         {
             bar.SetAppHorizontalAxis();bar.Size=new Size(240,12);
