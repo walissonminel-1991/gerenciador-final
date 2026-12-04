@@ -15,6 +15,7 @@ internal sealed class V269TextScrollHost : Panel
     private readonly TextBox _editor;
     private readonly DarkVScrollBar _scroll = new() { Name = "V269TextScroll", Visible = false, AccessibleName = "Rolagem do texto" };
     private bool _ownScroll = true, _arranging, _scheduled;
+    private long _scheduleGeneration;
     private V269Theme _theme = V269Theme.AzulGf;
 
     internal V269TextScrollHost(TextBox editor)
@@ -89,22 +90,43 @@ internal sealed class V269TextScrollHost : Panel
         }
         finally { _arranging = false; }
     }
+    private bool CanSynchronizePosition() =>
+        !IsDisposed && !Disposing && IsHandleCreated && Visible && _ownScroll &&
+        !_editor.IsDisposed && !_editor.Disposing && _editor.IsHandleCreated &&
+        _editor.Visible && !_arranging;
+
+    protected override void OnHandleDestroyed(EventArgs e)
+    {
+        // Uma mensagem enviada ao HWND antigo pode nunca ser despachada.
+        // Invalidar sua identidade sem interferir na próxima solicitação.
+        _scheduleGeneration++;
+        _scheduled=false;
+        base.OnHandleDestroyed(e);
+    }
+
     private void SchedulePosition()
     {
-        if (_scheduled || !IsHandleCreated || IsDisposed || !_ownScroll) return;
+        if (_scheduled || !CanSynchronizePosition()) return;
+        long generation=++_scheduleGeneration;
         _scheduled = true;
         try
         {
             BeginInvoke((Action)(() =>
             {
+                if(generation!=_scheduleGeneration)return;
                 _scheduled = false;
-                if (IsDisposed || !_editor.IsHandleCreated) return;
+                // O painel pode ter sido ocultado ou transferido para a
+                // rolagem externa enquanto a mensagem aguardava despacho.
+                if (!CanSynchronizePosition()) return;
                 _arranging = true;
                 try { _scroll.Value = Query(EM_GETFIRSTVISIBLELINE); }
                 finally { _arranging = false; }
             }));
         }
-        catch (InvalidOperationException) { _scheduled = false; }
+        catch (InvalidOperationException)
+        {
+            if(generation==_scheduleGeneration)_scheduled=false;
+        }
     }
 }
 

@@ -702,6 +702,64 @@ internal static class V269IntegrationTests
                 "fluxo externo não instala segunda barra");
             host.Configure(theme, true);
         }
+        // Solicitação real do callback, com fila ainda não bombeada.
+        var schedule = typeof(V269TextScrollHost).GetMethod("SchedulePosition",
+            BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var scheduled = typeof(V269TextScrollHost).GetField("_scheduled",
+            BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var arranging = typeof(V269TextScrollHost).GetField("_arranging",
+            BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var canSync = typeof(V269TextScrollHost).GetMethod("CanSynchronizePosition",
+            BindingFlags.Instance | BindingFlags.NonPublic)!;
+        bool CanSync() => (bool)canSync.Invoke(host, null)!;
+        bool Pending() => (bool)scheduled.GetValue(host)!;
+        editor.Text = string.Join(Environment.NewLine, Enumerable.Range(0,80).Select(i => "Linha " + i));
+        Application.DoEvents();
+        Require(CanSync() && scroll.MaximumValue > 0, "REC-UX-SCROLL-DEFERRED: precondição");
+        schedule.Invoke(host, null);
+        Require(Pending(), "REC-UX-SCROLL-DEFERRED: callback pendente");
+        host.Configure(V269Theme.AzulGf, false);
+        Require(!CanSync(), "REC-UX-SCROLL-DEFERRED: modo externo invalida sincronização");
+        Application.DoEvents();
+        Require(!Pending() && !scroll.Visible && scroll.Value == 0,
+            "REC-UX-SCROLL-DEFERRED: modo externo permanece sem barra");
+        host.Configure(V269Theme.AzulGf, true);
+        schedule.Invoke(host, null);
+        Require(Pending(), "REC-UX-SCROLL-DEFERRED: callback antes de ocultar");
+        host.Hide();
+        Require(!CanSync(), "REC-UX-SCROLL-DEFERRED: painel oculto invalida sincronização");
+        Application.DoEvents();
+        Require(!Pending(), "REC-UX-SCROLL-DEFERRED: pendência liberada ao ocultar");
+        host.Show();
+        Application.DoEvents();
+        Require(CanSync() && scroll.Visible, "REC-UX-SCROLL-DEFERRED: modo interno restaurado");
+        schedule.Invoke(host, null);
+        Require(Pending(), "REC-UX-SCROLL-DEFERRED: novo callback após restauração");
+        arranging.SetValue(host, true);
+        try
+        {
+            Require(!CanSync(), "REC-UX-SCROLL-DEFERRED: layout em curso não admite sincronização");
+            Application.DoEvents();
+            Require((bool)arranging.GetValue(host)! && !Pending(),
+                "REC-UX-SCROLL-DEFERRED: callback não encerra transação de layout alheia");
+        }
+        finally { arranging.SetValue(host, false); }
+        host.Reflow();
+        Require(CanSync() && scroll.Visible, "REC-UX-SCROLL-DEFERRED: rolagem funcional após layout");
+        var generation=typeof(V269TextScrollHost).GetField("_scheduleGeneration",
+            BindingFlags.Instance|BindingFlags.NonPublic)!;
+        schedule.Invoke(host,null);
+        Require(Pending(),"REC-UX-SCROLL-HWND: sincronização anterior pendente");
+        long beforeHandleChange=(long)generation.GetValue(host)!;
+        typeof(Control).GetMethod("RecreateHandle",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(host,null);
+        Require(host.IsHandleCreated&&(long)generation.GetValue(host)!>beforeHandleChange,
+            "REC-UX-SCROLL-HWND: invalidação da geração na recriação");
+        host.Reflow();Application.DoEvents();
+        schedule.Invoke(host,null);
+        Require(Pending(),"REC-UX-SCROLL-HWND: novo handle aceita sincronização");
+        Application.DoEvents();
+        Require(!Pending()&&CanSync()&&scroll.Visible,
+            "REC-UX-SCROLL-HWND: nova entrega encerra pendência");
         window.Close();
         using var reviewWindow = new Form { ClientSize = new Size(300,160), ShowInTaskbar = false };
         var reviewContent = new Panel();
@@ -3171,6 +3229,24 @@ internal static class V269IntegrationTests
                 using var image=new Bitmap(surface.Width,surface.Height);surface.DrawToBitmap(image,new Rectangle(Point.Empty,surface.Size));
                 image.Save($"LayoutCaptures/v269-inicializacao-SINTETICO-{palette}-{size.Width}x{size.Height}.png");
             }
+            // Somente a leitura pós-alteração é exercitada. Não clicar o
+            // comando de registro, não alterar inicialização do Windows.
+            var refreshTray=typeof(MainForm).GetMethod("RefreshStartupCardsAfterTrayChangeAsync",flags)!;
+            var generation=typeof(MainForm).GetField("_systemViewGeneration",flags)!;
+            long observed=(long)generation.GetValue(form)!;
+            var deferred=new TaskCompletionSource<IReadOnlyList<StartupItem>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            int reads=0;
+            Func<Task<IReadOnlyList<StartupItem>>> delayedRead=()=>{reads++;return deferred.Task;};
+            var late=(Task)refreshTray.Invoke(form,[observed,delayedRead])!;
+            Require(reads==1&&!late.IsCompleted,"REC-STARTUP-TRAY-LATE: consulta sintética pendente");
+            shell.SelectPage(V269Page.Sistema);shell.SelectPage(V269Page.Inicializacao);
+            deferred.SetResult([new StartupItem("Resultado obsoleto","Fixture","registry","old",true,false)]);
+            Pump(late);
+            var after=form.Controls.Find("StartupEntryCard",true).OfType<V269StartupCard>().ToArray();
+            Require(cards.SequenceEqual(after)&&cards.All(card=>!card.IsDisposed),
+                "REC-STARTUP-TRAY-LATE: preservar cartões atuais após navegação");
+            Pump((Task)refreshTray.Invoke(form,[observed,delayedRead])!);
+            Require(reads==1,"REC-STARTUP-TRAY-LATE: geração obsoleta nem inicia leitura");
             Console.WriteLine("PASS V2.6.9 Sistema e Inicialização: três módulos simultâneos, inventário, elegibilidade, confirmação e capturas nos três temas.");
         }
         finally
@@ -3399,9 +3475,74 @@ internal static class V269IntegrationTests
         Console.WriteLine("PASS V269-ICONS: somente linhas atuais, fila reposta, offscreen e fallback sem invalidação total.");
     }
 
+    private sealed class IconHandleFixture:Control
+    {
+        internal void DropHandle()=>DestroyHandle();
+        internal void RestoreHandle()=>CreateHandle();
+    }
+
+    private static void VerifyAppIconHandleRecovery()
+    {
+        using var owner=new IconHandleFixture();
+        _=owner.Handle;
+        var first=new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int reads=0;
+        using var cache=new V269AppIconCache(owner,_=>Interlocked.Increment(ref reads)==1
+            ?first.Task:Task.FromResult<byte[]?>(null));
+        cache.Get(@"C:\GF\handle-one.ico");
+        cache.Get(@"C:\GF\handle-two.ico");
+        var active=(Task)typeof(V269AppIconCache).GetField("_activeRead",
+            BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(cache)!;
+        owner.DropHandle();
+        Require(!owner.IsHandleCreated,"REC-UX-ICON-HWND: fixture sem handle");
+        first.SetResult(null);
+        Require(active.Wait(TimeSpan.FromSeconds(5)),"REC-UX-ICON-HWND: leitura termina sem HWND");
+        Require(cache.PendingCount==2&&Volatile.Read(ref reads)==1,
+            "REC-UX-ICON-HWND: não iniciar outra leitura sem entrega");
+        owner.RestoreHandle();
+        var watch=System.Diagnostics.Stopwatch.StartNew();
+        while(cache.PendingCount!=0&&watch.Elapsed<TimeSpan.FromSeconds(5))
+        {Application.DoEvents();Thread.Sleep(5);}
+        Require(cache.PendingCount==0&&Volatile.Read(ref reads)==2,
+            "REC-UX-ICON-HWND: recriação recupera entrega e fila sem duplicar leitura");
+    }
+
+    private static void VerifyAppIconFailureRecovery()
+    {
+        using var owner=new Control();
+        _=owner.Handle;
+        using var fixture=new Bitmap(32,32);
+        using var buffer=new MemoryStream();
+        fixture.Save(buffer,System.Drawing.Imaging.ImageFormat.Png);
+        byte[] valid=buffer.ToArray();
+        var first=new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int reads=0;
+        using var cache=new V269AppIconCache(owner,_=>Interlocked.Increment(ref reads) switch
+        {
+            1=>first.Task,
+            2=>Task.FromResult<byte[]?>(new byte[]{1,2,3}),
+            _=>Task.FromResult<byte[]?>(valid)
+        });
+        const string bad=@"C:\GF\failure.ico", malformed=@"C:\GF\malformed.ico", good=@"C:\GF\valid.ico";
+        cache.Get(bad);cache.Get(malformed);cache.Get(good);
+        Require(cache.PendingCount==3,"REC-UX-ICON-FAULT: uma leitura e duas pendências");
+        first.SetException(new InvalidOperationException("Leitura sintética interrompida"));
+        var watch=System.Diagnostics.Stopwatch.StartNew();
+        while(cache.PendingCount!=0&&watch.Elapsed<TimeSpan.FromSeconds(5))
+        { Application.DoEvents();Thread.Sleep(5); }
+        Require(cache.PendingCount==0&&Volatile.Read(ref reads)==3,
+            "REC-UX-ICON-FAULT: exceção não abandona a fila");
+        Require(cache.Get(bad) is null&&cache.Get(malformed) is null&&cache.Get(good)?.Size==new Size(32,32),
+            "REC-UX-ICON-FAULT: falhas preservam fallback e ícone posterior é publicado");
+        Require(cache.PendingCount==0&&Volatile.Read(ref reads)==3,
+            "REC-UX-ICON-FAULT: falha conhecida não é reenfileirada a cada pintura");
+    }
+
     private static void VerifyAppIconSources()
     {
         VerifyAppIconQueueVisibility();
+        VerifyAppIconFailureRecovery();
+        VerifyAppIconHandleRecovery();
         VerifyAppIconPartialInvalidation();
         Require(V269LocalIconSource.Parse("\"C:\\Program Files\\GF\\app.exe\",-12") is {Index:-12}&&
             V269LocalIconSource.Parse("C:\\GF\\app.ico") is {Index:0},"ícones locais com índice documentado");
