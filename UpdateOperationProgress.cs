@@ -196,23 +196,25 @@ internal sealed class UpdateOperation
     });
     internal void Fail(Exception exception, bool installerStarted)
     {
-        if (!Snapshot.Active) return; // falha posterior do catálogo não apaga versão confirmada
-        string reason = exception switch
-        {
-            HttpRequestException => "Falha ao baixar o instalador (HTTP/rede). Tente novamente quando a conexão voltar.",
-            CryptographicException => exception is UpdateSignatureException || Snapshot.Progress.Stage == UpdateStage.ValidatingSignature
-                ? "Assinatura digital rejeitada; o instalador não foi executado."
-                : "Integridade SHA-256 rejeitada; o instalador não foi executado.",
-            InvalidDataException => "Pacote incompleto, incompatível ou não autorizado; instalação interrompida.",
-            IOException => "Download ou acesso ao arquivo interrompido.",
-            System.ComponentModel.Win32Exception av when WindowsExecutionFailure.IsAntivirus(av.NativeErrorCode)
-                => WindowsExecutionFailure.Describe(av.NativeErrorCode)!,
-            System.ComponentModel.Win32Exception => "O Windows bloqueou o início do instalador.",
-            _ => "Não foi possível concluir esta etapa. Consulte Registro e diagnóstico."
-        };
-        if (installerStarted) reason = "O instalador foi iniciado; confira a versão antes de tentar novamente.";
         lock (gate)
         {
+            // A decisão e o registro devem usar o mesmo estado terminal.
+            // Outra thread pode concluir a operação entre a leitura e o lock.
+            if (!snapshot.Active) return;
+            string reason = exception switch
+            {
+                HttpRequestException => "Falha ao baixar o instalador (HTTP/rede). Tente novamente quando a conexão voltar.",
+                CryptographicException => exception is UpdateSignatureException || snapshot.Progress.Stage == UpdateStage.ValidatingSignature
+                    ? "Assinatura digital rejeitada; o instalador não foi executado."
+                    : "Integridade SHA-256 rejeitada; o instalador não foi executado.",
+                InvalidDataException => "Pacote incompleto, incompatível ou não autorizado; instalação interrompida.",
+                IOException => "Download ou acesso ao arquivo interrompido.",
+                System.ComponentModel.Win32Exception av when WindowsExecutionFailure.IsAntivirus(av.NativeErrorCode)
+                    => WindowsExecutionFailure.Describe(av.NativeErrorCode)!,
+                System.ComponentModel.Win32Exception => "O Windows bloqueou o início do instalador.",
+                _ => "Não foi possível concluir esta etapa. Consulte Registro e diagnóstico."
+            };
+            if (installerStarted) reason = "O instalador foi iniciado; confira a versão antes de tentar novamente.";
             // Tipo fechado; nunca registrar Message, URL, linha de comando ou caminho externo.
             Record("ERRO_" + exception.GetType().Name);
             Finish(installerStarted ? UpdateStage.Pending : exception is System.ComponentModel.Win32Exception ? UpdateStage.Blocked : UpdateStage.Failed,
@@ -239,11 +241,15 @@ internal static class UpdateDownloadTransfer
     internal static async Task CopyAsync(HttpResponseMessage response, Stream output, long minimum, long maximum,
         CancellationToken token, Action<UpdateProgress>? report = null)
     {
+        token.ThrowIfCancellationRequested();
         response.EnsureSuccessStatusCode();
+        if(minimum<0||maximum<minimum)
+            throw new ArgumentOutOfRangeException(nameof(maximum),"Limites de transferência inválidos.");
         long? expected = response.Content.Headers.ContentLength;
         if (expected is long length && (length < minimum || length > maximum))
             throw new InvalidDataException("Tamanho do instalador fora do limite autorizado.");
         report?.Invoke(new(UpdateStage.Downloading, 0, expected));
+        token.ThrowIfCancellationRequested();
         await using var input = await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
         const int bufferSize = 128 * 1024;
         byte[] buffer = ArrayPool<byte>.Shared.Rent(bufferSize);
@@ -254,9 +260,12 @@ internal static class UpdateDownloadTransfer
         int count;
         while ((count = await input.ReadAsync(buffer.AsMemory(0, bufferSize), token).ConfigureAwait(false)) > 0)
         {
-            bytes += count;
-            if (bytes > maximum || expected is long size && bytes > size)
+            token.ThrowIfCancellationRequested();
+            // Validar o incremento antes da soma e da escrita, inclusive
+            // para streams sem Content-Length ou limites próximos de Int64.
+            if (count > maximum-bytes || expected is long size && count > size-bytes)
                 throw new InvalidDataException("Download excede o tamanho autorizado.");
+            bytes += count;
             await output.WriteAsync(buffer.AsMemory(0, count), token).ConfigureAwait(false);
             if (clock.ElapsedMilliseconds - lastReport >= 120)
             {
@@ -268,6 +277,7 @@ internal static class UpdateDownloadTransfer
         if (bytes < minimum || expected is long total && total != bytes)
             throw new InvalidDataException("Download incompleto.");
         report?.Invoke(new(UpdateStage.Downloading, bytes, expected, DownloadCompleted: true));
+        token.ThrowIfCancellationRequested();
         }
         finally { ArrayPool<byte>.Shared.Return(buffer, clearArray: true); }
     }

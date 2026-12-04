@@ -12,8 +12,45 @@ internal static class AppBatchUpdateP1Tests
         if (!valid) throw new Exception("P1-batch: " + message);
     }
 
+    private static void VerifyDownloadCancellation()
+    {
+        // Respostas em memória: sem rede, arquivos, verificação de
+        // assinatura ou execução de instalador.
+        foreach(bool cancelBeforeReport in new[]{true,false})
+        {
+            using var stop=new CancellationTokenSource();
+            using var response=new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK)
+            {Content=new System.Net.Http.ByteArrayContent(new byte[]{1,2,3,4})};
+            using var output=new MemoryStream();
+            int reports=0;
+            bool completed=false,observed=false;
+            if(cancelBeforeReport)stop.Cancel();
+            try
+            {
+                Task.Run(()=>UpdateDownloadTransfer.CopyAsync(response,output,1,8,stop.Token,p=>
+                {
+                    reports++;
+                    completed|=p.DownloadCompleted;
+                    stop.Cancel();
+                })).GetAwaiter().GetResult();
+            }
+            catch(OperationCanceledException ex){observed=ex.CancellationToken==stop.Token;}
+            Require(observed&&output.Length==0&&!completed&&reports==(cancelBeforeReport?0:1),
+                "REC-OPS-TRANSFER-CANCEL: cancelamento impede dados e conclusão");
+        }
+        using var good=new System.Net.Http.HttpResponseMessage(System.Net.HttpStatusCode.OK)
+        {Content=new System.Net.Http.ByteArrayContent(new byte[]{1,2,3,4})};
+        using var destination=new MemoryStream();
+        int completions=0;
+        Task.Run(()=>UpdateDownloadTransfer.CopyAsync(good,destination,4,4,CancellationToken.None,
+            p=>{if(p.DownloadCompleted)completions++;})).GetAwaiter().GetResult();
+        Require(destination.ToArray().SequenceEqual(new byte[]{1,2,3,4})&&completions==1,
+            "REC-OPS-TRANSFER-CANCEL: transferência válida preservada");
+    }
+
     internal static void Run()
     {
+        VerifyDownloadCancellation();
         var three = Enumerable.Range(1, 3).Select(Target).ToArray();
         var twenty = Enumerable.Range(1, 20).Select(Target).ToArray();
         string preview = AppBatchUpdateRun.Preview(twenty, 25);
