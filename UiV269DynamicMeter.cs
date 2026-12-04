@@ -168,10 +168,12 @@ internal sealed class GfDynamicProgressBar : Control
             _animation.Stop();
             _shownKind = null; // o próximo frame é reapresentado no novo tema
         }
-        if (_animate && Visible && _target.State == GfMeterState.Indeterminate) _animation.Start();
+        if (CanRunAnimation && _target.State == GfMeterState.Indeterminate) _animation.Start();
         // Snap já invalidou a superfície quando as animações foram desligadas.
         if (animate) Invalidate();
     }
+
+    private bool CanRunAnimation => _animate && Visible && IsHandleCreated && !IsDisposed && !Disposing;
 
     internal bool IsAnimationRunning() => _animation.Enabled;
     internal GfMeterFrame CurrentFrame => _target;
@@ -181,29 +183,30 @@ internal sealed class GfDynamicProgressBar : Control
         AccessibleDescription = description;
         if (_target == frame && _shownKind == frame.ScaleKind) return;
         _target = frame;
-        if (!_animate || !Visible || frame.Immediate || frame.Fraction is null ||
+        if (!CanRunAnimation || frame.Immediate || frame.Fraction is null ||
             frame.ScaleKind is null || frame.ScaleKind != _shownKind ||
             frame.ScalePosition is null || _shownPosition is null)
         {
             Snap();
-            if (_animate && Visible && frame.State == GfMeterState.Indeterminate) _animation.Start();
+            if (CanRunAnimation && frame.State == GfMeterState.Indeterminate) _animation.Start();
             return;
         }
         _start = _shown; _startPosition = _shownPosition; _since = Environment.TickCount64;
         _animation.Start(); Invalidate();
     }
 
-    private void Snap()
+    private void Snap(bool invalidate = true)
     {
         _animation.Stop();
         _shown = _target.Fraction ?? 0; _shownColor = _target.Color;
         _shownPosition = _target.ScalePosition; _shownKind = _target.ScaleKind;
-        Invalidate();
+        if (invalidate) Invalidate();
     }
 
     private void Advance()
     {
-        if (!Visible || IsDisposed) { Snap(); return; }
+        if (IsDisposed || Disposing) return;
+        if (!CanRunAnimation) { Snap(invalidate: IsHandleCreated); return; }
         if (_target.State == GfMeterState.Indeterminate) { Invalidate(); return; }
         double t = Math.Clamp((Environment.TickCount64 - _since) / 250d, 0, 1);
         _shown = _start + ((_target.Fraction ?? 0) - _start) * t;
@@ -222,7 +225,20 @@ internal sealed class GfDynamicProgressBar : Control
         base.OnVisibleChanged(e);
         if (IsDisposed || Disposing || _animation is null) return;
         if (!Visible) Snap();
-        else if (_animate && _target.State == GfMeterState.Indeterminate) _animation.Start();
+        else if (CanRunAnimation && _target.State == GfMeterState.Indeterminate) _animation.Start();
+    }
+
+    protected override void OnHandleDestroyed(EventArgs e)
+    {
+        if (_animation is not null && !Disposing && !IsDisposed) Snap(invalidate: false);
+        base.OnHandleDestroyed(e);
+    }
+
+    protected override void OnHandleCreated(EventArgs e)
+    {
+        base.OnHandleCreated(e);
+        if (_animation is not null && CanRunAnimation && _target.State == GfMeterState.Indeterminate)
+            _animation.Start();
     }
 
     protected override void OnPaint(PaintEventArgs e)

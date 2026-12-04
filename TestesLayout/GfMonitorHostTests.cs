@@ -359,9 +359,48 @@ internal static class GfMonitorHostTests
         Console.WriteLine("PASS REC-MON-STOP: cancelamento cooperativo e descarte sintéticos.");
     }
 
+    private static void VerifyCompactLabelPaint()
+    {
+        using var label=new GfMonitorCompactLabel{Text="GPU 70°C",ForeColor=System.Drawing.Color.White};
+        label.SetCaptionColor(System.Drawing.Color.White);
+        const System.Reflection.BindingFlags flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+        var parts=typeof(GfMonitorCompactLabel).GetMethod("Parts",flags)!;
+        var first=((string Caption,string Value))parts.Invoke(label,["GPU 70°C"])!;
+        var repeat=((string Caption,string Value))parts.Invoke(label,["GPU 70°C"])!;
+        Require(ReferenceEquals(first.Caption,repeat.Caption)&&ReferenceEquals(first.Value,repeat.Value),
+            "REC-COMPACT-TEXT: reutiliza partes da mesma legenda");
+        var other=((string Caption,string Value))parts.Invoke(label,["CPU 12%"])!;
+        Require(other.Caption=="CPU"&&other.Value=="12%","REC-COMPACT-TEXT: novo valor não usa legenda antiga");
+        var lone=((string Caption,string Value))parts.Invoke(label,["—"])!;
+        Require(lone.Caption==""&&lone.Value=="—","REC-COMPACT-TEXT: valor sem legenda preservado");
+        foreach(int width in new[]{120,48})
+        {
+            label.Size=new System.Drawing.Size(width,52);
+            using var bitmap=new System.Drawing.Bitmap(180,100);
+            using var graphics=System.Drawing.Graphics.FromImage(bitmap);
+            graphics.Clear(System.Drawing.Color.Magenta);
+            graphics.TranslateTransform(20,12);
+            var dirty=new System.Drawing.Rectangle(0,0,width,52);
+            graphics.SetClip(dirty);
+            using var args=new PaintEventArgs(graphics,dirty);
+            typeof(GfMonitorCompactLabel).GetMethod("OnPaint",flags)!.Invoke(label,[args]);
+            var bounds=new System.Drawing.Rectangle(20,12,width,52);
+            int drawn=0;
+            for(int y=0;y<bitmap.Height;y++)for(int x=0;x<bitmap.Width;x++)
+                if(bitmap.GetPixel(x,y).ToArgb()!=System.Drawing.Color.Magenta.ToArgb())
+                {
+                    Require(bounds.Contains(x,y),"REC-COMPACT-TEXT: recorte/translação preservados");
+                    drawn++;
+                }
+            Require(drawn>0,"REC-COMPACT-TEXT: texto continua visível");
+        }
+        Console.WriteLine("PASS REC-COMPACT-TEXT: partes, atualização e pintura sintética.");
+    }
+
     internal static void Run()
     {
         VerifyStandaloneDisposal();
+        VerifyCompactLabelPaint();
         DateTimeOffset now = DateTimeOffset.UtcNow;
         var key = new WddmGpuKey(1, 2, 0);
         var old = now.AddSeconds(-11);

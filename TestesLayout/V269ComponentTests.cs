@@ -17,6 +17,9 @@ internal static class V269ComponentTests
         VerifyToolbarPressLifetime();
         VerifyAppSortViewportClip(host);
         VerifySearchAppearanceIdempotence(host);
+        VerifyWrappedCleanupCaption();
+        VerifyCleanupGlyphState();
+        VerifyStartupCardMeasure();
         using var update = new V269ActionButton(V269ActionKind.Atualizar);
         using var remove = new V269ActionButton(V269ActionKind.Remover);
         host.Controls.Add(update);
@@ -459,6 +462,117 @@ internal static class V269ComponentTests
             entry.Control.Dispose();
         }
         Console.WriteLine("PASS REC-LASTTABS-FONT: ordem e descarte idempotente sintéticos.");
+    }
+
+    private static void VerifyWrappedCleanupCaption()
+    {
+        using var button=new V269CleanupButton("Consultar detalhes do sistema", "document",wrapCaption:true);
+        const System.Reflection.BindingFlags flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+        var cache=typeof(V269CleanupButton).GetField("_wrappedCaption",flags)!;
+        var measure=typeof(V269CleanupButton).GetMethod("WrappedCaptionHeight",flags)!;
+        const TextFormatFlags format=TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|
+            TextFormatFlags.WordBreak|TextFormatFlags.TextBoxControl;
+        foreach(int scale in new[]{90,100,110})
+        {
+            button.ApplyOptions(V269AppearanceOptions.Default with {TextPercent=scale});
+            foreach(int width in new[]{40,65,95,140})
+            {
+                int expected=TextRenderer.MeasureText(button.Text,button.Font,new Size(width,1000),format).Height;
+                Check((int)measure.Invoke(button,[width])! ==expected,"REC-WRAP-CAPTION: medida original");
+                var saved=cache.GetValue(button);
+                Check((int)measure.Invoke(button,[width])! ==expected&&Equals(saved,cache.GetValue(button)),
+                    "REC-WRAP-CAPTION: repetição preserva cache");
+            }
+        }
+        button.Text="Outra legenda de comprimento diferente";
+        int result=(int)measure.Invoke(button,[95])!;
+        Check(result==TextRenderer.MeasureText(button.Text,button.Font,new Size(95,1000),format).Height,
+            "REC-WRAP-CAPTION: texto atualizado");
+        var font=(Font)typeof(V269CleanupButton).GetField("_font",flags)!.GetValue(button)!;
+        Check(font.GetHeight()>0,"REC-WRAP-CAPTION: fonte válida antes do descarte");
+        bool observed=false;
+        button.Disposed+=(_,_)=>observed=true;
+        button.Dispose();
+        Check(observed&&cache.GetValue(button) is null&&typeof(V269CleanupButton).GetField("_font",flags)!.GetValue(button) is null,
+            "REC-WRAP-CAPTION: cache e fonte liberados após Dispose");
+        Console.WriteLine("PASS REC-WRAP-CAPTION: medidas, fonte e ciclo de vida sintéticos.");
+    }
+
+    private static void VerifyCleanupGlyphState()
+    {
+        foreach(var theme in Enum.GetValues<V269Theme>())
+        foreach(string kind in new[]{"brush","folder","monitor","trash","cpu","power","bolt","memory","clock","cloud","document","apps","lock","download","check","search","shield","refresh","fallback"})
+        {
+            using var a=new Bitmap(64,64);
+            using var b=new Bitmap(64,64);
+            foreach(var bitmap in new[]{a,b})
+            {
+                using var g=Graphics.FromImage(bitmap);
+                g.Clear(Color.Magenta);
+                g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.None;
+                g.TranslateTransform(4,6);
+                g.SetClip(new Rectangle(0,0,40,40));
+                using var before=g.Transform;
+                var clip=g.ClipBounds;
+                V269CleanupGlyph.Draw(g,kind,new Rectangle(2,2,32,32),theme);
+                using var after=g.Transform;
+                Check(before.Elements.SequenceEqual(after.Elements)&&g.ClipBounds==clip&&
+                    g.SmoothingMode==System.Drawing.Drawing2D.SmoothingMode.None,"REC-GLYPH-STATE: contexto restaurado");
+            }
+            int drawn=0;
+            for(int y=0;y<a.Height;y++)for(int x=0;x<a.Width;x++)
+            {
+                var pixel=a.GetPixel(x,y);
+                Check(pixel==b.GetPixel(x,y),"REC-GLYPH-STATE: geometria repetida determinística");
+                if(pixel.ToArgb()!=Color.Magenta.ToArgb())
+                {
+                    Check(new Rectangle(4,6,40,40).Contains(x,y),"REC-GLYPH-STATE: recorte preservado");
+                    drawn++;
+                }
+            }
+            Check(drawn>0,"REC-GLYPH-STATE: glifo visível");
+        }
+        Console.WriteLine("PASS REC-GLYPH-STATE: 19 glifos x 3 temas, estado e desenho repetido.");
+    }
+
+    private static void VerifyStartupCardMeasure()
+    {
+        using var card=new V269StartupCard("Aplicativo de exemplo","Descrição que precisa quebrar em várias linhas",
+            "power","Desativar inicialização",true,null,false);
+        const System.Reflection.BindingFlags flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+        var title=(Label)typeof(V269StartupCard).GetField("_title",flags)!.GetValue(card)!;
+        var hint=(Label)typeof(V269StartupCard).GetField("_hint",flags)!.GetValue(card)!;
+        var titleHeight=typeof(V269StartupCard).GetMethod("TitleHeight",flags)!;
+        var hintHeight=typeof(V269StartupCard).GetMethod("HintHeight",flags)!;
+        var desired=typeof(V269StartupCard).GetProperty("DesiredCommandWidth",flags)!;
+        const TextFormatFlags f=TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix;
+        foreach(int scale in new[]{90,100,110})
+        {
+            card.ApplyOptions(V269AppearanceOptions.Default with {TextPercent=scale,InterfacePercent=scale});
+            int S(int n)=>V269AppTable.Scale(n,scale,card.DeviceDpi);
+            foreach(int width in new[]{160,240,320})
+            {
+                int a=Math.Max(S(25),TextRenderer.MeasureText(title.Text,title.Font,
+                    new Size(Math.Max(1,width-S(12)*2-S(29)),1000),f).Height);
+                int b=Math.Max(hint.Font.Height,TextRenderer.MeasureText(hint.Text,hint.Font,
+                    new Size(Math.Max(1,width-S(12)*2),1000),f).Height)+S(3);
+                int c=Math.Max(((V269CleanupButton)card.Command).RequiredCaptionWidth,
+                    TextRenderer.MeasureText(card.Command.Text,card.Command.Font).Width+S(30));
+                for(int pass=0;pass<2;pass++)
+                    Check((int)titleHeight.Invoke(card,[width])! ==a&&(int)hintHeight.Invoke(card,[width])! ==b&&
+                        (int)desired.GetValue(card)! ==c,"REC-STARTUP-MEASURE: equivalência de medidas");
+            }
+        }
+        title.Text="Título diferente";
+        hint.Text="Outra descrição";
+        card.Command.Text="Abrir";
+        int actual=card.HeightForWidth(200);
+        Check(actual>0&&card.HeightForWidth(200)==actual,"REC-STARTUP-MEASURE: atualização estável");
+        card.Dispose();
+        foreach(string field in new[]{"_titleMeasure","_hintMeasure","_commandMeasure"})
+            Check(typeof(V269StartupCard).GetField(field,flags)!.GetValue(card) is null,
+                "REC-STARTUP-MEASURE: descartar cache "+field);
+        Console.WriteLine("PASS REC-STARTUP-MEASURE: 9 combinações, repetição e descarte sintéticos.");
     }
 
     private static void Check(bool ok, string message)
