@@ -6,6 +6,26 @@ internal static class Work7SafetyTests
 {
     internal static void Run()
     {
+        // Comando propositalmente fora da allowlist: nenhum processo pode
+        // ser iniciado, inclusive se o teste regredir à implementação antiga.
+        using(var cancelled=new CancellationTokenSource())
+        {
+            cancelled.Cancel();
+            bool enumerated=false,observed=false;
+            IEnumerable<string> Arguments()
+            {
+                enumerated=true;
+                yield return "fixture";
+            }
+            try
+            {
+                _=AppServices.RunCommandAsync("GF-SYNTHETIC-NOT-A-SYSTEM-TOOL",Arguments(),
+                    cancellationToken:cancelled.Token).GetAwaiter().GetResult();
+            }
+            catch(OperationCanceledException ex){observed=ex.CancellationToken==cancelled.Token;}
+            if(!observed||enumerated)throw new Exception(
+                "REC-OPS-COMMAND-CANCEL: cancelar antes de resolver ferramenta/argumentos.");
+        }
         string root = Path.Combine(Path.GetTempPath(), "GF-W7-Safety-" + Guid.NewGuid().ToString("N"));
         string profile = Path.Combine(root, "foobar2000-v2");
         Directory.CreateDirectory(profile);
