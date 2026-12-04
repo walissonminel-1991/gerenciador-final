@@ -3243,8 +3243,34 @@ internal static class V269IntegrationTests
         Console.WriteLine("PASS V269-ICONS: somente linhas atuais, fila reposta, offscreen e fallback sem invalidação total.");
     }
 
+    private static void VerifyAppIconOwnerDisposal()
+    {
+        using var owner=new Control();
+        _=owner.Handle;
+        var delayed=new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int reads=0, publications=0;
+        using var cache=new V269AppIconCache(owner,_=>
+        {Interlocked.Increment(ref reads);return delayed.Task;},(_,_)=>publications++);
+        cache.Get(@"C:\GF\owner-one.ico");
+        cache.Get(@"C:\GF\owner-two.ico");
+        var watch=System.Diagnostics.Stopwatch.StartNew();
+        while(Volatile.Read(ref reads)==0&&watch.Elapsed<TimeSpan.FromSeconds(5))
+        {Application.DoEvents();Thread.Sleep(5);}
+        Require(Volatile.Read(ref reads)==1&&cache.PendingCount==2,"REC-ICON-OWNER: leitura ativa e fila");
+        owner.Dispose();
+        Require(cache.PendingCount==0,"REC-ICON-OWNER: descarte do proprietário limpa pendências");
+        delayed.SetResult(null);
+        cache.Get(@"C:\GF\owner-three.ico");
+        Application.DoEvents();
+        Require(cache.PendingCount==0&&Volatile.Read(ref reads)==1&&publications==0,
+            "REC-ICON-OWNER: cache descartado não aceita nem publica leituras");
+        cache.Dispose();
+        Console.WriteLine("PASS REC-ICON-OWNER: descarte idempotente e fila sintética.");
+    }
+
     private static void VerifyAppIconSources()
     {
+        VerifyAppIconOwnerDisposal();
         VerifyAppIconQueueVisibility();
         VerifyAppIconPartialInvalidation();
         Require(V269LocalIconSource.Parse("\"C:\\Program Files\\GF\\app.exe\",-12") is {Index:-12}&&
