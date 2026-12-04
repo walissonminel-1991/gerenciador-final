@@ -92,6 +92,7 @@ internal sealed class V269CleanupButton : Button
     private readonly bool _primary, _wrapCaption;
     private V269AppearanceOptions _options = V269AppearanceOptions.Default;
     private Font? _font;
+    private (string Text, Font Font, int Dpi, int Width)? _captionMeasurement;
     internal V269CleanupButton(string caption, string glyph, bool primary = false, bool wrapCaption = false)
     {
         _glyph = glyph; _primary = primary; _wrapCaption = wrapCaption; Text = caption; AccessibleName = caption;
@@ -116,7 +117,22 @@ internal sealed class V269CleanupButton : Button
         Invalidate();
     }
     private const TextFormatFlags CaptionFlags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
-    private int NaturalCaptionWidth => TextRenderer.MeasureText(Text, Font, Size.Empty, CaptionFlags).Width;
+    internal int NaturalCaptionWidth
+    {
+        get
+        {
+            // A largura natural não depende da geometria atual do cartão.
+            // Texto, fonte e DPI precisam coincidir para reutilizar a medição.
+            string caption = Text;
+            Font font = Font;
+            int dpi = DeviceDpi;
+            if (_captionMeasurement is { } cached && cached.Text == caption &&
+                ReferenceEquals(cached.Font, font) && cached.Dpi == dpi) return cached.Width;
+            int width = TextRenderer.MeasureText(caption, font, Size.Empty, CaptionFlags).Width;
+            _captionMeasurement = (caption, font, dpi, width);
+            return width;
+        }
+    }
     internal int RequiredCaptionWidth => NaturalCaptionWidth + S(5) + S(15) + S(6) + S(3);
     private int CaptionLeft(int width, int measured) => Math.Max(S(5), (width-S(15)-S(6)-measured)/2);
     private int CaptionAvailableWidth(int width, int measured) =>
@@ -257,7 +273,7 @@ internal sealed class V269CleanupDiskCard : Panel
     protected override void OnResize(EventArgs e){base.OnResize(e);if(_command is not null)Arrange();}
     private void Arrange()
     {
-        int pad=S(11),left=pad+S(42),required=TextRenderer.MeasureText(_command.Text,_command.Font,Size.Empty,TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding).Width+S(32);
+        int pad=S(11),left=pad+S(42),required=_command.NaturalCaptionWidth+S(32);
         int buttonWidth=Math.Min(Math.Max(S(92),required),Math.Max(1,Width/3));
         int right=Math.Max(left+1,Width-pad-buttonWidth-S(12)),span=Math.Max(1,right-left);
         bool compact=Width<S(450);int row=Math.Max(S(17),_name.Font.Height+1);

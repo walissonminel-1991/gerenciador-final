@@ -113,7 +113,7 @@ internal class V269ToolCard : Panel
         int pad = CardPad, left = pad + S(31);
         int height = TitleHeight(Width);
         _title.Bounds = new Rectangle(left, pad, Math.Max(1, Width - left - pad), height);
-        int required=TextRenderer.MeasureText(_command.Text,_command.Font,Size.Empty,TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding).Width+S(32);
+        int required=_command.NaturalCaptionWidth+S(32);
         int buttonWidth = Math.Min(Math.Max(1, Width - 2 * pad), Math.Max(S(80),required));
         int buttonHeight = Math.Max(S(30), _command.Font.Height + S(8));
         _command.Bounds = new Rectangle(Math.Max(0, Width - pad - buttonWidth),

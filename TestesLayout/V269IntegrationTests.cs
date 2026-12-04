@@ -2870,6 +2870,27 @@ internal static class V269IntegrationTests
                 "Verificar", "Reparar", "Analisar", "Reparar", "Analisar", "Analisar", "Analisar", "Analisar",
                 "Analisar", "Restaurar", "Criar", "Abrir"
             }), "comandos seguem os verbos do HTML");
+            // Fixture visual independente: nenhuma ação de reparo é invocada.
+            using (var caption = new V269CleanupButton("Analisar", "search"))
+            {
+                void VerifyCaption()
+                {
+                    int expected = TextRenderer.MeasureText(caption.Text, caption.Font, Size.Empty,
+                        TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding).Width;
+                    Require(caption.NaturalCaptionWidth == expected && caption.NaturalCaptionWidth == expected,
+                        "REC-UX-REPAIR-CAPTION: cache equivale à medição nativa");
+                }
+                VerifyCaption();
+                int initial = caption.NaturalCaptionWidth;
+                caption.Size = new Size(160, 40);
+                VerifyCaption();
+                Require(caption.NaturalCaptionWidth == initial, "resize preserva largura natural");
+                caption.Text = "Analisar integridade dos componentes";
+                VerifyCaption();
+                Require(caption.NaturalCaptionWidth > initial, "alterar texto invalida medida anterior");
+                caption.ApplyOptions(V269AppearanceOptions.Default with { TextPercent = 120 });
+                VerifyCaption();
+            }
             repairable.SetValue(form, true); scanned.SetValue(form, DateTimeOffset.UtcNow);
             refresh.Invoke(form, null);
             Require(cards[1].Command.Enabled && !cards[3].Command.Enabled, "somente integridade reparável habilita Reparo Windows");
