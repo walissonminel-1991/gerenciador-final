@@ -354,6 +354,14 @@ internal sealed class V269CleanupDiskCard : Panel
     }
     protected override void Dispose(bool disposing)
     {
+        // Os rótulos descartam a fonte atribuída antes de o cartão emitir Disposed.
+        // Desassocie as fontes próprias para mantê-las válidas até o fim do descarte-base.
+        if(disposing&&!IsDisposed)
+        {
+            _name.Font=null;
+            _usage.Font=null;
+            _free.Font=null;
+        }
         base.Dispose(disposing);
         if(disposing){_nameFont?.Dispose();_dataFont?.Dispose();_nameFont=_dataFont=null;}
     }
