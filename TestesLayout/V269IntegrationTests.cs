@@ -37,6 +37,9 @@ internal static class V269IntegrationTests
         VerifyInventoryOrderingCost();
         VerifyAppTableGeometry();
         VerifyAppIconSources();
+        Timed("REC-UX-ICON-HWND", VerifyAppIconHandleRecovery);
+        Timed("REC-FIS-INVENTORY-CLIP", VerifyInventoryPartialPaint);
+        Timed("REC-INV-SNAPSHOT", VerifyAppInventorySnapshot);
         Require(form.Controls.Find("V269WindowsUpdateHistory", true).OfType<Button>().Single().Text == "Histórico" &&
             form.Controls.Find("V269History", true).OfType<Button>().Single().Text == "Histórico de registro",
             "históricos específicos previstos no HTML, sem botão genérico compartilhado");
