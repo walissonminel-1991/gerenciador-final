@@ -64,6 +64,22 @@ internal static class DriverListIdentityTests
         }
 
         list.SetItems([a, b]);
+        // Uma projeção da coleção própria precisa ser materializada antes
+        // da limpeza. Uma enumeração incompleta não invalida o estado atual.
+        list.SetItems(list.Items.Reverse());
+        if(list.Items.Count!=2||!ReferenceEquals(list.Items[0],b))
+            throw new Exception("REC-INV-SNAPSHOT: projeção da lista Drivers perdida.");
+        IEnumerable<DriverInventoryEntry> Broken()
+        {
+            yield return a;
+            throw new InvalidOperationException("fixture");
+        }
+        bool failed=false;
+        try { list.SetItems(Broken()); }
+        catch(InvalidOperationException) { failed=true; }
+        if(!failed||list.Items.Count!=2||!ReferenceEquals(list.Items[0],b))
+            throw new Exception("REC-INV-SNAPSHOT: enumeração incompleta alterou Drivers.");
+        list.SetItems([a, b]);
         Down();
         Current(a, "seta primeiro item");
         Down();

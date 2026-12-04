@@ -3314,8 +3314,30 @@ internal static class V269IntegrationTests
         }
     }
 
+    private static void VerifyAppInventorySnapshot()
+    {
+        using var list=new DarkProgramList();
+        var a=new ProgramEntry{Name="Fixture A"};
+        var b=new ProgramEntry{Name="Fixture B"};
+        list.SetItems([a,b]);list.SelectedIndex=1;
+        list.SetItems(list.Items.Reverse());
+        Require(list.Items.Count==2&&ReferenceEquals(list.Items[0],b)&&ReferenceEquals(list.SelectedItem,b),
+            "REC-INV-SNAPSHOT: projeção de Aplicativos preserva identidade");
+        IEnumerable<ProgramEntry> Broken()
+        {
+            yield return a;
+            throw new InvalidOperationException("fixture");
+        }
+        bool failed=false;
+        try { list.SetItems(Broken()); }
+        catch(InvalidOperationException) { failed=true; }
+        Require(failed&&list.Items.Count==2&&ReferenceEquals(list.Items[0],b)&&ReferenceEquals(list.SelectedItem,b),
+            "REC-INV-SNAPSHOT: enumeração incompleta não altera Aplicativos");
+    }
+
     private static void VerifyAppTableGeometry()
     {
+        VerifyAppInventorySnapshot();
         using(var bar=new DarkVScrollBar())
         {
             bar.SetAppHorizontalAxis();bar.Size=new Size(240,12);

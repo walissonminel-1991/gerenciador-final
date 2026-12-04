@@ -178,13 +178,16 @@ internal sealed partial class DarkDriverList : Control
 
     internal void SetItems(IEnumerable<DriverInventoryEntry> items)
     {
+        // Preservar a fotografia anterior se a enumeração falhar; inclusive
+        // quando o chamador deriva o filtro da própria coleção Items.
+        var snapshot = items.ToArray();
         DriverInventoryEntry? selected = SelectedItem;
         bool unambiguousBefore = selected is not null &&
             !string.IsNullOrWhiteSpace(selected.DeviceId) &&
             _items.Count(item => string.Equals(item.DeviceId, selected.DeviceId,
                 StringComparison.OrdinalIgnoreCase)) == 1;
         _items.Clear();
-        _items.AddRange(items);
+        _items.AddRange(snapshot);
         _offeredDevices.Clear();
         _offerVersions.Clear();
         _eligibleUpdateDevices.Clear();

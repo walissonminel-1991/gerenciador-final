@@ -599,12 +599,15 @@ internal sealed class DarkProgramList : Control
 
     public void SetItems(IEnumerable<ProgramEntry> entries)
     {
+        // Materializar antes de alterar seleção/coleção: a entrada pode ser
+        // uma consulta preguiçosa sobre Items, ou falhar durante a enumeração.
+        var snapshot=entries.ToArray();
         ResetActionVisuals();
         ProgramEntry? prior = SelectedItem;
         _items.Clear();
         _paintedOperations.Clear();
         _paintedUninstalls.Clear();
-        _items.AddRange(entries);
+        _items.AddRange(snapshot);
         RefreshOperations();
         int oldSelected = _selectedIndex;
         _selectedIndex = prior is null ? -1 : _items.FindIndex(x => ReferenceEquals(x, prior));
