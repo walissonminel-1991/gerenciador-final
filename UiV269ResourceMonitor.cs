@@ -675,6 +675,7 @@ internal sealed class GfMonitorLogoLabel : Label
 internal sealed class GfMonitorCompactLabel : Label
 {
     private Color _captionColor = SystemColors.ControlText;
+    private (string Text, string Caption, string Value)? _parts;
 
     // Aparência exclusivamente em tempo de execução, sem propriedade serializável
     // pelo designer WinForms. Preserva o analisador WFO1000 habilitado.
@@ -692,17 +693,19 @@ internal sealed class GfMonitorCompactLabel : Label
         SetStyle(ControlStyles.UserPaint | ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);
     }
 
-    private (string Caption, string Value) Parts()
+    private (string Caption, string Value) Parts(string text)
     {
-        int split = Text.IndexOf(' ');
-        return split < 0 ? (string.Empty, Text) : (Text[..split], Text[(split + 1)..]);
+        if(_parts is {} cached && cached.Text==text) return (cached.Caption,cached.Value);
+        int split=text.IndexOf(' ');
+        string caption=split<0?string.Empty:text[..split];
+        string value=split<0?text:text[(split+1)..];
+        _parts=(text,caption,value);
+        return (caption,value);
     }
 
     internal bool Fits(string candidate)
     {
-        int split = candidate.IndexOf(' ');
-        string caption = split < 0 ? string.Empty : candidate[..split];
-        string value = split < 0 ? candidate : candidate[(split + 1)..];
+        var (caption,value)=Parts(candidate);
         var a = TextRenderer.MeasureText(caption, Font, Size.Empty, Flags);
         var b = TextRenderer.MeasureText(value, Font, Size.Empty, Flags);
         return (a.Width + b.Width + 3 <= Width && Math.Max(a.Height, b.Height) <= Height) ||
@@ -711,21 +714,22 @@ internal sealed class GfMonitorCompactLabel : Label
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        var (caption, value) = Parts();
+        var (caption, value) = Parts(Text);
+        const TextFormatFlags paintFlags=Flags|TextFormatFlags.PreserveGraphicsClipping|TextFormatFlags.PreserveGraphicsTranslateTransform;
         var a = TextRenderer.MeasureText(e.Graphics, caption, Font, Size.Empty, Flags);
         var b = TextRenderer.MeasureText(e.Graphics, value, Font, Size.Empty, Flags);
         int total = a.Width + b.Width + 3;
         if (total <= Width)
         {
             int x = (Width - total) / 2;
-            TextRenderer.DrawText(e.Graphics, caption, Font, new Rectangle(x, 0, a.Width, Height), _captionColor, Flags);
-            TextRenderer.DrawText(e.Graphics, value, Font, new Rectangle(x + a.Width + 3, 0, b.Width, Height), ForeColor, Flags);
+            TextRenderer.DrawText(e.Graphics, caption, Font, new Rectangle(x, 0, a.Width, Height), _captionColor, paintFlags);
+            TextRenderer.DrawText(e.Graphics, value, Font, new Rectangle(x + a.Width + 3, 0, b.Width, Height), ForeColor, paintFlags);
         }
         else
         {
             int top = Height / 2;
-            TextRenderer.DrawText(e.Graphics, caption, Font, new Rectangle(0, 0, Width, top), _captionColor, Flags);
-            TextRenderer.DrawText(e.Graphics, value, Font, new Rectangle(0, top, Width, Height - top), ForeColor, Flags);
+            TextRenderer.DrawText(e.Graphics, caption, Font, new Rectangle(0, 0, Width, top), _captionColor, paintFlags);
+            TextRenderer.DrawText(e.Graphics, value, Font, new Rectangle(0, top, Width, Height - top), ForeColor, paintFlags);
         }
     }
 }
