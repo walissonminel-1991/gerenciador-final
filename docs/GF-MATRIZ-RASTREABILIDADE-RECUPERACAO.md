@@ -510,3 +510,21 @@ A revisão por hunk não encontrou perda textual ou conflito não resolvido. Iss
 6. Comparação de desempenho somente após liberação pertinente, com variantes instrumentadas equivalentes e mesma sessão/SDK/perfil, sem transferir medições do SHA antigo. Reutilizar provas anteriores apenas quando domínio/dependências/ambiente forem realmente inalterados. Não recompilar nem reexecutar cada etapa cumulativa por rotina: os SHAs I01–I06 servem à localização de regressão se a candidata final falhar.
 
 **Condição de promoção:** autorização explícita para a PR #113 e evidências dos gates pertinentes. Preparação cumulativa não é autorização de merge/publicação. **Rollback de preparação:** abandonar a ref própria ou preparar sucessor isolado preservando esta história; nunca resetar refs alheias ou confiáveis. **Próximo objetivo:** consumir SHAs/tree C17 e eventuais novas candidatas, revalidar identidade/origem e sobreposições; incorporar somente deltas revisados nesta cadeia única. Extensão P1.6R permanece exclusivamente com a supervisão.
+
+
+### GF-INTEGRACAO-20261204-06 — tranche cumulativa C12–C21 (04/12/2026)
+
+Base anterior `32a7ee61b6a667dc8e1726489581abb40e03cf5f`; código cumulativo `34f0ecf10c6e255aa67ca63be4ff47f27c272ada`, tree `dc486ab4254c618b5bf2a704c11b525f3e1b9822`. PR #113 continua fora desta promoção. Handoffs oficiais [7411810261](https://github.com/walissonminel-1991/gf-gemini-bridge/issues/15#issuecomment-7411810261), [7411846142](https://github.com/walissonminel-1991/gf-gemini-bridge/issues/15#issuecomment-7411846142), [7412245880](https://github.com/walissonminel-1991/gf-gemini-bridge/issues/15#issuecomment-7412245880), [7412281581](https://github.com/walissonminel-1991/gf-gemini-bridge/issues/15#issuecomment-7412281581) e [7412400128](https://github.com/walissonminel-1991/gf-gemini-bridge/issues/15#issuecomment-7412400128) fixam SHA/tree/pai e testes preparados de todas as origens. Retenção durável: 34 refs exatas em `preservacao/gf-20261204/<SHA>`; três originais substituídos (C13, C15-01, C15-04) não reaplicados; C11 diagnóstico adicional em HOLD sem necessidade demonstrada.
+
+| Candidatas | Merge de integração | Gate focal ainda NOT_RUN |
+|---|---|---|
+| C20-02/03/04 | 1a11c6d57879f5f92514f9e4cfe696c59cd29f3e | REC-TOOLBAR-PRESS, REC-APP-SORT-CLIP, REC-APP-SEARCH-IDEMPOTENT |
+| C19-03/04 | 6d0e24664468244b77496a589742f5deee53e595 | REC-OPS-TRANSFER-CANCEL, REC-OPS-TERMINAL |
+| C19-02/C20-01/C12 | 5ff71eef22b4e123ba3f08bac666c22c57ef3483 | REC-OPS-COMMAND-CANCEL, REC-UNINSTALL-PRESENTATION, REC-UX-TRAY-DEFERRED |
+| C14/C19-01 | 71039fb63861482c663b25cc4c23b1a2b5eb267b | REC-GDI-LOG-FONT, REC-OPS-PREFLIGHT-CANCEL |
+| C18-02/03/C17-04 | c28433c9e1a7bff7d1fd5a55dfa39ffe8ca03022 | REC-UX-ICON-HWND, REC-UX-SCROLL-DEFERRED, REC-STARTUP-TRAY-LATE |
+| C17-01/02 | d1049fa129b3f15fa7b1b2d1937c3410ca6a90f6 | REC-UX-TOOL-APPEARANCE, REC-UX-SYSTEM-MEASURE |
+| C15-02/03 | 9abe2b305baf6d7d3b1f60acd9474f5dfb825810 | REC-FIS-INVENTORY-CLIP, REC-INV-SNAPSHOT |
+| C21-01/02/03 | 34f0ecf10c6e255aa67ca63be4ff47f27c272ada | REC-DRIVER-FONT, REC-METER-CONFIG, REC-COLUMN-PARITY |
+
+20 origens novas são ancestrais, oito merges, ahead 28/behind 0 contra base deste ciclo; revisão de contexto por hunk, inserções cumulativas preservadas e escopo de cada merge conferido. As correções C18-04/01 e C17-03 anteriores permanecem na base. Comparação não altera sampler FRAMES, workflows, AGENTS, global.json. Não atribuir ganho de CPU/RAM/GDI/latência a código não medido; modelo JS do produtor 288/288 não é C# executado. Build PASS worker-0029 é exclusivamente do SHA histórico 9a424e670318aba8cf23890289442b6293ec23b6/tree 09e290660b06531fa48425213499b49d34643229, 11206ms, SDK 10.0.402; FramesPrepare submetido no SHA histórico via 0f87046e0216710dc06fde6eb6f9305f16df3f1f; não repetir Build ou solicitação. Novo código precisa de grant exato P1.7 e Build próprio, depois FramesPrepare somente se autorizado e necessário. Homologação de regressões/síntese de UI, três temas, clipping, estado/identidade, cancelamento e recibos sintéticos, geometria/DPI, sessão prolongada e comparação física permanecem NOT_RUN; perfis Build/FramesPrepare não executam integralmente tais gates. Nenhuma operação real de manutenção autorizada. Sem promoção PR113, Actions ou Codex adicional. GASTO ZERO.
