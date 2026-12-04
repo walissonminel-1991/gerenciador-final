@@ -269,6 +269,7 @@ internal sealed class V269CleanupDiskCard : Panel
     private bool _selected;
     internal void SetSelected(bool selected){if(_selected==selected)return;_selected=selected;Invalidate(true);}
     private Font? _nameFont,_dataFont;
+    private Font? _nameLabelFont,_usageLabelFont,_freeLabelFont;
     private V269AppearanceOptions _options=V269AppearanceOptions.Default;
     private int _appearanceDpi;
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
@@ -307,8 +308,14 @@ internal sealed class V269CleanupDiskCard : Panel
         if(_nameFont is null||Math.Abs(_nameFont.Size-9*factor)>.01f)
         {
             var oldName=_nameFont;var oldData=_dataFont;
+            var oldNameLabel=_nameLabelFont;var oldUsageLabel=_usageLabelFont;var oldFreeLabel=_freeLabelFont;
             _nameFont=new Font("Segoe UI",9*factor,FontStyle.Bold);_dataFont=new Font("Segoe UI",8.25f*factor);
-            _name.Font=_nameFont;_usage.Font=_free.Font=_dataFont;oldName?.Dispose();oldData?.Dispose();
+            _nameLabelFont=new Font(_nameFont,_nameFont.Style);
+            _usageLabelFont=new Font(_dataFont,_dataFont.Style);
+            _freeLabelFont=new Font(_dataFont,_dataFont.Style);
+            _name.Font=_nameLabelFont;_usage.Font=_usageLabelFont;_free.Font=_freeLabelFont;
+            oldName?.Dispose();oldData?.Dispose();
+            oldNameLabel?.Dispose();oldUsageLabel?.Dispose();oldFreeLabel?.Dispose();
         }
         var palette=V269AppDetailStyle.Palette(_options.Theme);
         _name.ForeColor=palette.Text;_usage.ForeColor=_free.ForeColor=palette.SecondaryText;
@@ -354,8 +361,8 @@ internal sealed class V269CleanupDiskCard : Panel
     }
     protected override void Dispose(bool disposing)
     {
-        // Os rótulos descartam a fonte atribuída antes de o cartão emitir Disposed.
-        // Desassocie as fontes próprias para mantê-las válidas até o fim do descarte-base.
+        // As fontes de medição não são atribuídas aos rótulos; cada um recebe uma instância própria.
+        // Desassocie as instâncias dos rótulos antes do descarte-base e libere todos os recursos depois.
         if(disposing&&!IsDisposed)
         {
             _name.Font=null;
@@ -363,6 +370,11 @@ internal sealed class V269CleanupDiskCard : Panel
             _free.Font=null;
         }
         base.Dispose(disposing);
-        if(disposing){_nameFont?.Dispose();_dataFont?.Dispose();_nameFont=_dataFont=null;}
+        if(disposing)
+        {
+            _nameFont?.Dispose();_dataFont?.Dispose();
+            _nameLabelFont?.Dispose();_usageLabelFont?.Dispose();_freeLabelFont?.Dispose();
+            _nameFont=_dataFont=_nameLabelFont=_usageLabelFont=_freeLabelFont=null;
+        }
     }
 }
