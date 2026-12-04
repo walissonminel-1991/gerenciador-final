@@ -560,3 +560,22 @@ Preparação física REC-FIS-02/03 permanece BLOCKED até identificar e conferir
 
 Não repetir Build C26, Run Actions `47394437043` nem gates automatizados já aprovados. Este registro documental não é aprovação de teste, FRAMES, desempenho ou aceite físico. PR113 permanece Draft e sem promoção; GASTO ZERO.
 
+
+
+### REC-FIS-02/03 — inventário material dos artefatos C26 (04/12/2026)
+
+Inspeção do catálogo oficial de artefatos do Run Actions `47394437043`, SHA efetivo `b0ab18afb9415ca79ba5a6133e87601e87096726`: foram listados sete artefatos; nenhum está identificado como EXE ou ZIP privado de distribuição.
+
+| Artefato | ID | Tamanho | Digest SHA-256 do catálogo |
+|---|---:|---:|---|
+| `Residuos-layout-b0ab18afb9415ca79ba5a6133e87601e87096726` | 15874241716 | 24.490.779 bytes | `7197a7006fa39723017acbc70f561de404996cad27f3cd045119eaed0a9c9135` |
+| `WORK14-cobertura-b0ab18afb9415ca79ba5a6133e87601e87096726` | 15872698834 | 1.001 bytes | `18f3b1c0ca5bcb924fb1213ac53dfd03e09016d3a7e2be0cf773dec72e157c3d` |
+| `WORK18-cobertura-b0ab18afb9415ca79ba5a6133e87601e87096726` | 15872698829 | 887 bytes | `b08e92604339f78e4a03e10a59df4dbc8c4ee7fdafdc322236cb91b68fd88554` |
+| `Drivers-leitura-windows-2025-b0ab18afb9415ca79ba5a6133e87601e87096726` | 15872587319 | 12.387 bytes | `dfeea389ca55b572745ab09084268d4db74f2118941aac7979a34f2191bf46ff` |
+| `WORK16-cobertura-b0ab18afb9415ca79ba5a6133e87601e87096726` | 15871523950 | 729 bytes | `4db0b7403badc854c50430b8de37f912d2e69343be6fa1827fe46c065ae617ba` |
+| `WORK17-cobertura-b0ab18afb9415ca79ba5a6133e87601e87096726` | 15871303986 | 710 bytes | `c2ed6c0b61b84edb5239ef8896726b90aba17d2def951bda15a59027ee405ba2` |
+| `Drivers-leitura-windows-2022-b0ab18afb9415ca79ba5a6133e87601e87096726` | 15871153131 | 12.391 bytes | `d2b08dc1f175030a4455bdadcd59ee489473452c2c6967f2db4ed99547174281` |
+
+O ZIP do artefato `Residuos-layout` foi baixado e inspecionado nesta sessão: 24.490.779 bytes, digest recalculado igual ao digest do catálogo, 422 entradas e 422 arquivos PNG; não contém EXE, DLL, ZIP aninhado ou outro arquivo. Os seis artefatos restantes são identificados pelo catálogo como cobertura WORK e leitura de Drivers. Logo, o Run Actions comprova capturas/relatórios de teste, mas não oferece pacote de distribuição para REC-FIS-02/03.
+
+O resultado nativo Worker-0032 mantém Build PASS e hashes reportados para relatório, archive de fonte e binário, porém sem bytes locais e sem caminho de entrega nesta sessão; esses hashes não são uma verificação independente aqui e o archive de fonte não equivale à distribuição privada. **Próxima dependência material única:** disponibilizar o EXE/ZIP privado já produzido pelo Worker-0032, com seu caminho/referência e hash conferível; então WORK/proprietário pode aplicar o mesmo pacote nos PCs FORTE e FRACO com AVG ativo e coletar o aceite físico dos protocolos REC-FIS-02/03. Até lá, somente essa etapa física fica BLOCKED; evidências automatizadas C26 e demais trabalho independente seguem válidos. Nenhum Build, Actions, grant, workflow, gate ou código foi repetido/alterado.
