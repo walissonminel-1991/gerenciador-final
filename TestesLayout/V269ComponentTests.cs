@@ -10,6 +10,7 @@ internal static class V269ComponentTests
 {
     internal static void Run(Form host, V269Shell shell)
     {
+        VerifyToolCardGraphicsState();
         using var update = new V269ActionButton(V269ActionKind.Atualizar);
         using var remove = new V269ActionButton(V269ActionKind.Remover);
         host.Controls.Add(update);
@@ -189,6 +190,40 @@ internal static class V269ComponentTests
         }
 
         Console.WriteLine("PASS UI-V269-COMPONENTES: 3 temas, pode/não pode, botões, preferências e acessibilidade.");
+    }
+
+    private static void VerifyToolCardGraphicsState()
+    {
+        var paint=typeof(V269ToolCard).GetMethod("OnPaint",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!;
+        foreach(var theme in Enum.GetValues<V269Theme>())
+        {
+            using var card=new V269CleanupCard("Fixture", "Somente desenho", 0) { Size=new Size(200,114) };
+            card.ApplyOptions(V269AppearanceOptions.Default with { Theme=theme });
+            using var bitmap=new Bitmap(300,180);
+            using var graphics=Graphics.FromImage(bitmap);
+            graphics.Clear(Color.Magenta);
+            graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.None;
+            graphics.TranslateTransform(12,18);
+            var dirty=new Rectangle(8,8,150,80);
+            graphics.SetClip(dirty);
+            using var transform=graphics.Transform;
+            var clip=graphics.ClipBounds;
+            using var args=new PaintEventArgs(graphics,dirty);
+            paint.Invoke(card,[args]);
+            using var after=graphics.Transform;
+            Check(graphics.SmoothingMode==System.Drawing.Drawing2D.SmoothingMode.None&&
+                after.Elements.SequenceEqual(transform.Elements)&&graphics.ClipBounds==clip,
+                "REC-TOOL-GDI: pintura não modifica estado do chamador");
+            int changed=0;
+            for(int y=0;y<bitmap.Height;y++)for(int x=0;x<bitmap.Width;x++)
+                if(bitmap.GetPixel(x,y).ToArgb()!=Color.Magenta.ToArgb())
+                {
+                    Check(new Rectangle(20,26,150,80).Contains(x,y),"REC-TOOL-GDI: preservar recorte transladado");
+                    changed++;
+                }
+            Check(changed>0,"REC-TOOL-GDI: cartão continua desenhado");
+        }
+        Console.WriteLine("PASS REC-TOOL-GDI: estado gráfico e recorte nos três temas.");
     }
 
     private static void Check(bool ok, string message)

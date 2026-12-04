@@ -124,16 +124,21 @@ internal class V269ToolCard : Panel
         base.OnPaint(e);
         if (Width < 3 || Height < 3) return;
         var g = e.Graphics;
-        g.SmoothingMode = SmoothingMode.AntiAlias;
-        var (top, bottom, border) = V269VisualTokens.ToolCard(_options.Theme,_selected);
-        var bounds = new Rectangle(0, 0, Width - 1, Height - 1);
-        using var path = ModernButton.RoundRect(bounds, S(9));
-        using var fill = new LinearGradientBrush(bounds, H(top), H(bottom), LinearGradientMode.Vertical);
-        using var line = new Pen(H(border));
-        g.FillPath(fill, path);
-        g.DrawPath(line, path);
-        DrawSymbol(g);
-        if(Focused&&ShowFocusCues&&Width>8&&Height>8)ControlPaint.DrawFocusRectangle(g,new Rectangle(4,4,Width-8,Height-8));
+        var state = g.Save();
+        try
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            var (top, bottom, border) = V269VisualTokens.ToolCard(_options.Theme,_selected);
+            var bounds = new Rectangle(0, 0, Width - 1, Height - 1);
+            using var path = ModernButton.RoundRect(bounds, S(9));
+            using var fill = new LinearGradientBrush(bounds, H(top), H(bottom), LinearGradientMode.Vertical);
+            using var line = new Pen(H(border));
+            g.FillPath(fill, path);
+            g.DrawPath(line, path);
+            DrawSymbol(g);
+            if(Focused&&ShowFocusCues&&Width>8&&Height>8)ControlPaint.DrawFocusRectangle(g,new Rectangle(4,4,Width-8,Height-8));
+        }
+        finally { g.Restore(state); }
     }
     protected override void OnMouseDown(MouseEventArgs e){if(e.Button==MouseButtons.Left)Focus();base.OnMouseDown(e);}
     private void DrawSymbol(Graphics g)
@@ -145,49 +150,52 @@ internal class V269ToolCard : Panel
             return;
         }
         var save = g.Save();
-        float unit = S(21) / 24f;
-        g.TranslateTransform(CardPad, CardPad + Math.Max(0, (_title.Height - S(21)) / 2));
-        g.ScaleTransform(unit, unit);
-        string blue = _options.Theme == V269Theme.Claro ? "#167bbb" : _options.Theme == V269Theme.Dark ? "#65b8ef" : "#75c4ed";
-        string teal = _options.Theme == V269Theme.Claro ? "#087d82" : _options.Theme == V269Theme.Dark ? "#55cbb5" : "#6bd6b2";
-        string rose = _options.Theme == V269Theme.Claro ? "#ba4a5e" : _options.Theme == V269Theme.Dark ? "#eb8293" : "#d8919f";
-        string orange = _options.Theme == V269Theme.Claro ? "#bc592b" : _options.Theme == V269Theme.Dark ? "#ee9d68" : "#e8a784";
-        using var p = new Pen(H(_kind == 0 && _options.Theme == V269Theme.Dark ? "#c6cdd3" : _kind == 3 ? rose : _kind == 4 ? teal : _kind == 5 ? orange : blue), 2.05f)
-            { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
-        switch (_kind)
+        try
         {
-            case 0:
-                g.DrawPolygon(p, new Point[] { new(3, 6), new(10, 6), new(12, 8), new(21, 8), new(21, 20), new(3, 20) });
-                break;
-            case 1:
-                g.DrawRectangle(p, 3, 4, 18, 14); g.DrawLine(p, 12, 18, 12, 22); g.DrawLine(p, 8, 22, 16, 22);
-                break;
-            case 2:
-                g.DrawArc(p, 4, 4, 16, 16, 195, 150); g.DrawArc(p, 4, 4, 16, 16, 15, 150);
-                g.DrawLines(p, new Point[] { new(3, 3), new(3, 9), new(9, 9) });
-                g.DrawLines(p, new Point[] { new(21, 21), new(21, 15), new(15, 15) });
-                break;
-            case 3:
-                g.DrawLine(p, 3, 6, 21, 6); g.DrawPolygon(p, new Point[] { new(5, 6), new(19, 6), new(18, 21), new(6, 21) });
-                g.DrawLines(p, new Point[] { new(9, 6), new(9, 3), new(15, 3), new(15, 6) });
-                g.DrawLine(p, 10, 10, 10, 17); g.DrawLine(p, 14, 10, 14, 17);
-                break;
-            case 4:
-                g.DrawLine(p, 12, 2, 12, 14);
-                g.DrawPolygon(p, new Point[] { new(7, 14), new(17, 14), new(20, 22), new(4, 22) });
-                g.DrawLine(p, 5, 19, 19, 19);
-                foreach (int x in new[] { 8, 12, 16 }) g.DrawLine(p, x, 18, x, 22);
-                break;
-            default:
-                g.DrawRectangle(p, 6, 6, 12, 12); g.DrawRectangle(p, 9, 9, 6, 6);
-                foreach (int x in new[] { 9, 15 })
-                {
-                    g.DrawLine(p, x, 2, x, 6); g.DrawLine(p, x, 18, x, 22);
-                    g.DrawLine(p, 2, x, 6, x); g.DrawLine(p, 18, x, 22, x);
-                }
-                break;
+            float unit = S(21) / 24f;
+            g.TranslateTransform(CardPad, CardPad + Math.Max(0, (_title.Height - S(21)) / 2));
+            g.ScaleTransform(unit, unit);
+            string blue = _options.Theme == V269Theme.Claro ? "#167bbb" : _options.Theme == V269Theme.Dark ? "#65b8ef" : "#75c4ed";
+            string teal = _options.Theme == V269Theme.Claro ? "#087d82" : _options.Theme == V269Theme.Dark ? "#55cbb5" : "#6bd6b2";
+            string rose = _options.Theme == V269Theme.Claro ? "#ba4a5e" : _options.Theme == V269Theme.Dark ? "#eb8293" : "#d8919f";
+            string orange = _options.Theme == V269Theme.Claro ? "#bc592b" : _options.Theme == V269Theme.Dark ? "#ee9d68" : "#e8a784";
+            using var p = new Pen(H(_kind == 0 && _options.Theme == V269Theme.Dark ? "#c6cdd3" : _kind == 3 ? rose : _kind == 4 ? teal : _kind == 5 ? orange : blue), 2.05f)
+                { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round };
+            switch (_kind)
+            {
+                case 0:
+                    g.DrawPolygon(p, new Point[] { new(3, 6), new(10, 6), new(12, 8), new(21, 8), new(21, 20), new(3, 20) });
+                    break;
+                case 1:
+                    g.DrawRectangle(p, 3, 4, 18, 14); g.DrawLine(p, 12, 18, 12, 22); g.DrawLine(p, 8, 22, 16, 22);
+                    break;
+                case 2:
+                    g.DrawArc(p, 4, 4, 16, 16, 195, 150); g.DrawArc(p, 4, 4, 16, 16, 15, 150);
+                    g.DrawLines(p, new Point[] { new(3, 3), new(3, 9), new(9, 9) });
+                    g.DrawLines(p, new Point[] { new(21, 21), new(21, 15), new(15, 15) });
+                    break;
+                case 3:
+                    g.DrawLine(p, 3, 6, 21, 6); g.DrawPolygon(p, new Point[] { new(5, 6), new(19, 6), new(18, 21), new(6, 21) });
+                    g.DrawLines(p, new Point[] { new(9, 6), new(9, 3), new(15, 3), new(15, 6) });
+                    g.DrawLine(p, 10, 10, 10, 17); g.DrawLine(p, 14, 10, 14, 17);
+                    break;
+                case 4:
+                    g.DrawLine(p, 12, 2, 12, 14);
+                    g.DrawPolygon(p, new Point[] { new(7, 14), new(17, 14), new(20, 22), new(4, 22) });
+                    g.DrawLine(p, 5, 19, 19, 19);
+                    foreach (int x in new[] { 8, 12, 16 }) g.DrawLine(p, x, 18, x, 22);
+                    break;
+                default:
+                    g.DrawRectangle(p, 6, 6, 12, 12); g.DrawRectangle(p, 9, 9, 6, 6);
+                    foreach (int x in new[] { 9, 15 })
+                    {
+                        g.DrawLine(p, x, 2, x, 6); g.DrawLine(p, x, 18, x, 22);
+                        g.DrawLine(p, 2, x, 6, x); g.DrawLine(p, 18, x, 22, x);
+                    }
+                    break;
+            }
         }
-        g.Restore(save);
+        finally { g.Restore(save); }
     }
     protected override void Dispose(bool disposing)
     {
