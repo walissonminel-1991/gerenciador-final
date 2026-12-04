@@ -10,6 +10,9 @@ internal static class V269ComponentTests
 {
     internal static void Run(Form host, V269Shell shell)
     {
+        VerifyToolbarPressLifetime();
+        VerifyAppSortViewportClip(host);
+        VerifySearchAppearanceIdempotence(host);
         using var update = new V269ActionButton(V269ActionKind.Atualizar);
         using var remove = new V269ActionButton(V269ActionKind.Remover);
         host.Controls.Add(update);
@@ -189,6 +192,123 @@ internal static class V269ComponentTests
         }
 
         Console.WriteLine("PASS UI-V269-COMPONENTES: 3 temas, pode/não pode, botões, preferências e acessibilidade.");
+    }
+
+    // Eventos sintéticos do próprio controle; não simulam input físico nem
+    // conectam a barra a qualquer operação de manutenção.
+    private static void VerifyToolbarPressLifetime()
+    {
+        using var button = new V269AppToolbarButton("Verificar", true);
+        var type = typeof(V269AppToolbarButton);
+        const System.Reflection.BindingFlags flags =
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        bool Pressed() => (bool)type.GetField("_pressed", flags)!.GetValue(button)!;
+        void Mouse(string method, MouseButtons which) =>
+            type.GetMethod(method, flags)!.Invoke(button, [new MouseEventArgs(which, 1, 5, 5, 0)]);
+        foreach (var theme in Enum.GetValues<V269Theme>())
+        {
+            button.ApplyOptions(V269AppearanceOptions.Default with { Theme = theme });
+            Mouse("OnMouseDown", MouseButtons.Right);
+            Check(!Pressed(), "REC-TOOLBAR-PRESS: botão direito não pressiona ação");
+            Mouse("OnMouseDown", MouseButtons.Left);
+            Check(Pressed(), "REC-TOOLBAR-PRESS: botão esquerdo inicia estado visual");
+            Mouse("OnMouseUp", MouseButtons.Right);
+            Check(Pressed(), "REC-TOOLBAR-PRESS: soltar direito não encerra esquerdo");
+            Mouse("OnMouseUp", MouseButtons.Left);
+            Check(!Pressed(), "REC-TOOLBAR-PRESS: soltar esquerdo limpa estado");
+            Mouse("OnMouseDown", MouseButtons.Left);
+            button.Capture = false;
+            type.GetMethod("OnMouseCaptureChanged", flags)!.Invoke(button, [EventArgs.Empty]);
+            Check(!Pressed(), "REC-TOOLBAR-PRESS: perda de captura limpa estado");
+            Mouse("OnMouseDown", MouseButtons.Left);
+            button.Enabled = false;
+            Check(!Pressed(), "REC-TOOLBAR-PRESS: desabilitação limpa estado");
+            Mouse("OnMouseDown", MouseButtons.Left);
+            Check(!Pressed(), "REC-TOOLBAR-PRESS: desabilitado não assume estado pressionado");
+            button.Enabled = true;
+            Check(!Pressed(), "REC-TOOLBAR-PRESS: reabilitação não restaura pressão antiga");
+        }
+        Console.WriteLine("PASS REC-TOOLBAR-PRESS: estado sintético nos três temas.");
+    }
+
+    private static void VerifyAppSortViewportClip(Form host)
+    {
+        using var viewport = new Panel { Bounds = new Rectangle(0, 0, 100, 50) };
+        using var combo = new V269AppSortCombo { Bounds = new Rectangle(70, 0, 100, 24) };
+        combo.Items.AddRange(["Nome", "Instalados recentemente"]);
+        combo.SelectedIndex = 1;
+        host.Controls.Add(viewport);
+        viewport.Controls.Add(combo);
+        try
+        {
+            _ = combo.Handle;
+            var paint = typeof(V269AppSortCombo).GetMethod("PaintClosed",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            foreach (var theme in Enum.GetValues<V269Theme>())
+            {
+                combo.ApplyOptions(V269AppearanceOptions.Default with { Theme = theme });
+                var visible = combo.VisibleAppSortBounds();
+                Check(visible.X == 0 && visible.Width == 30 && visible.Height > 0,
+                    "REC-APP-SORT-CLIP: respeitar a borda do viewport");
+                using var image = new Bitmap(combo.Width, combo.Height);
+                using (var graphics = Graphics.FromImage(image))
+                {
+                    graphics.Clear(Color.Magenta);
+                    // Um clip anterior mais restrito não pode ser ampliado.
+                    graphics.SetClip(new Rectangle(0, 0, 20, combo.Height));
+                    paint.Invoke(combo, [graphics]);
+                }
+                Check(image.GetPixel(10, combo.Height / 2).ToArgb() != Color.Magenta.ToArgb(),
+                    "REC-APP-SORT-CLIP: região visível continua pintada");
+                for (int x = 20; x < image.Width; x++)
+                    for (int y = 0; y < image.Height; y++)
+                        Check(image.GetPixel(x, y).ToArgb() == Color.Magenta.ToArgb(),
+                            "REC-APP-SORT-CLIP: não pintar fora do clip original");
+                Check(combo.SelectedIndex == 1 && combo.DropDownStyle == ComboBoxStyle.DropDownList,
+                    "REC-APP-SORT-CLIP: preservar seleção e controle nativo");
+            }
+            combo.Left = viewport.Width + 1;
+            Check(combo.VisibleAppSortBounds().IsEmpty,
+                "REC-APP-SORT-CLIP: seletor inteiramente fora do viewport");
+        }
+        finally { host.Controls.Remove(viewport); }
+        Console.WriteLine("PASS REC-APP-SORT-CLIP: recorte sintético nos três temas.");
+    }
+
+    private static void VerifySearchAppearanceIdempotence(Form host)
+    {
+        using var editor = new V269AppSearchEditor { Text = "sintético" };
+        using var frame = new V269AppSearchBox(editor) { Dock = DockStyle.None, Bounds = new Rectangle(0, 0, 250, 42) };
+        host.Controls.Add(frame);
+        try
+        {
+            _ = frame.Handle; _ = editor.Handle;
+            var initial = V269AppearanceOptions.Default;
+            frame.ApplyOptions(initial);
+            editor.Select(1, 3);
+            var originalFont = editor.Font;
+            float originalFontSize = originalFont.Size;
+            var originalBounds = editor.Bounds;
+            int frameInvalidations = 0, editorInvalidations = 0;
+            frame.Invalidated += (_, _) => frameInvalidations++;
+            editor.Invalidated += (_, _) => editorInvalidations++;
+            frame.ApplyOptions(initial);
+            Check(frameInvalidations == 0 && editorInvalidations == 0 &&
+                ReferenceEquals(originalFont, editor.Font) && originalBounds == editor.Bounds,
+                "REC-APP-SEARCH-IDEMPOTENT: opções equivalentes não repintam nem recriam fonte");
+            var alternate = initial with { Theme = V269Theme.Dark, TextPercent = 110 };
+            frame.ApplyOptions(alternate);
+            Check(frameInvalidations > 0 && editorInvalidations > 0 && editor.Font.Size > originalFontSize,
+                "REC-APP-SEARCH-IDEMPOTENT: mudança real conserva atualização de aparência");
+            Check(editor.Text == "sintético" && editor.SelectionStart == 1 && editor.SelectionLength == 3,
+                "REC-APP-SEARCH-IDEMPOTENT: preservar texto e seleção nativos");
+            frameInvalidations = editorInvalidations = 0;
+            frame.ApplyOptions(alternate);
+            Check(frameInvalidations == 0 && editorInvalidations == 0,
+                "REC-APP-SEARCH-IDEMPOTENT: segundo tema também é idempotente");
+        }
+        finally { host.Controls.Remove(frame); }
+        Console.WriteLine("PASS REC-APP-SEARCH-IDEMPOTENT: invalidação sintética.");
     }
 
     private static void Check(bool ok, string message)

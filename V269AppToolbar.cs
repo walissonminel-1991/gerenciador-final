@@ -30,6 +30,7 @@ internal sealed class V269AppSearchBox : Panel
     private readonly V269AppSearchEditor _editor;
     private V269AppearanceOptions _options=V269AppearanceOptions.Default;
     private Font? _font;
+    private int _lastAppliedDpi;
     internal V269AppSearchBox(V269AppSearchEditor editor)
     {
         Name="V269AppsSearchFrame";_editor=editor;
@@ -46,20 +47,37 @@ internal sealed class V269AppSearchBox : Panel
     private (Color Surface,Color Border,Color Ink) Colors()=> V269VisualTokens.InventorySearch(_options.Theme);
     internal void ApplyOptions(V269AppearanceOptions options)
     {
+        var previous=_options;
         _options=options.Normalize();var palette=Colors();
+        bool visualChanged=previous.Theme!=_options.Theme||
+            previous.InterfacePercent!=_options.InterfacePercent||
+            previous.TextPercent!=_options.TextPercent||_lastAppliedDpi!=DeviceDpi;
+        _lastAppliedDpi=DeviceDpi;
         float size=9f*_options.TextPercent/100f;
         if(_font is null||Math.Abs(_font.Size-size)>.01f)
-        {var old=_font;_font=new Font("Segoe UI",size);_editor.Font=_font;old?.Dispose();}
-        _editor.BackColor=palette.Surface;_editor.ForeColor=palette.Ink;
-        _editor.CueInk=V269AppTable.H(_options.Theme switch
+        {
+            var old=_font;_font=new Font("Segoe UI",size);_editor.Font=_font;old?.Dispose();
+            visualChanged=true;
+        }
+        else if(!ReferenceEquals(_editor.Font,_font))
+        {_editor.Font=_font;visualChanged=true;}
+        if(_editor.BackColor!=palette.Surface){_editor.BackColor=palette.Surface;visualChanged=true;}
+        if(_editor.ForeColor!=palette.Ink){_editor.ForeColor=palette.Ink;visualChanged=true;}
+        var cue=V269AppTable.H(_options.Theme switch
         {V269Theme.Claro=>"#4c6475",V269Theme.Dark=>"#9fa8b0",_=>"#9ab0c2"});
-        ArrangeEditor();_editor.Invalidate();Invalidate();
+        if(_editor.CueInk!=cue){_editor.CueInk=cue;visualChanged=true;}
+        if(ArrangeEditor())visualChanged=true;
+        if(visualChanged){_editor.Invalidate();Invalidate();}
     }
-    private void ArrangeEditor()
+    private bool ArrangeEditor()
     {
         int x=S(12)+V269AppTable.Scale(18,100,DeviceDpi)+V269AppTable.Scale(8,100,DeviceDpi);
-        _editor.Bounds=new Rectangle(x,Math.Max(1,(Height-_editor.PreferredHeight)/2),
-            Math.Max(1,Width-x-S(12)),_editor.PreferredHeight);
+        int height=_editor.PreferredHeight;
+        var bounds=new Rectangle(x,Math.Max(1,(Height-height)/2),
+            Math.Max(1,Width-x-S(12)),height);
+        if(_editor.Bounds==bounds)return false;
+        _editor.Bounds=bounds;
+        return true;
     }
     protected override void OnPaint(PaintEventArgs e)
     {
@@ -131,8 +149,31 @@ internal sealed class V269AppToolbarButton:Button
     }
     protected override void OnMouseEnter(EventArgs e){base.OnMouseEnter(e);_hover=true;Invalidate();}
     protected override void OnMouseLeave(EventArgs e){base.OnMouseLeave(e);_hover=_pressed=false;Invalidate();}
-    protected override void OnMouseDown(MouseEventArgs e){base.OnMouseDown(e);_pressed=true;Invalidate();}
-    protected override void OnMouseUp(MouseEventArgs e){base.OnMouseUp(e);_pressed=false;Invalidate();}
+    private void SetPressed(bool value)
+    {
+        if(_pressed==value)return;
+        _pressed=value;Invalidate();
+    }
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if(e.Button==MouseButtons.Left&&Enabled)SetPressed(true);
+    }
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        base.OnMouseUp(e);
+        if(e.Button==MouseButtons.Left)SetPressed(false);
+    }
+    protected override void OnMouseCaptureChanged(EventArgs e)
+    {
+        base.OnMouseCaptureChanged(e);
+        if(!Capture)SetPressed(false);
+    }
+    protected override void OnEnabledChanged(EventArgs e)
+    {
+        base.OnEnabledChanged(e);
+        if(!Enabled){_hover=false;SetPressed(false);}
+    }
     protected override void Dispose(bool disposing){if(disposing)_font?.Dispose();base.Dispose(disposing);}
 }
 
@@ -168,13 +209,27 @@ internal sealed class V269AppSortCombo:ComboBox
             TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding);
         if((e.State&DrawItemState.Focus)!=0)e.DrawFocusRectangle();
     }
+    // WM_PRINT/FromHdc may not retain the ancestor viewport clipping.
+    // The native dropdown list is a separate window and is not clipped here.
+    internal Rectangle VisibleAppSortBounds()
+    {
+        Rectangle visible=ClientRectangle;
+        for(Control? parent=Parent;parent is not null;parent=parent.Parent)
+        {
+            visible.Intersect(RectangleToClient(parent.RectangleToScreen(parent.ClientRectangle)));
+            if(visible.Width<=0||visible.Height<=0)return Rectangle.Empty;
+        }
+        return visible;
+    }
     private void PaintClosed(Graphics g)
     {
         if(Width<3||Height<3)return;
+        Rectangle visible=VisibleAppSortBounds();
+        if(visible.Width<=0||visible.Height<=0)return;
         var saved=g.Save();
         try
         {
-            g.SetClip(ClientRectangle,CombineMode.Intersect);
+            g.SetClip(visible,CombineMode.Intersect);
             var c=Colors();var bounds=new Rectangle(0,0,Width-1,Height-1);
             using var fill=new LinearGradientBrush(bounds,c.Top,c.Bottom,LinearGradientMode.Vertical);
             g.FillRectangle(fill,ClientRectangle);
@@ -187,7 +242,8 @@ internal sealed class V269AppSortCombo:ComboBox
             g.DrawLines(arrow,new Point[]{new(x-S(4),y-S(2)),new(x,y+S(2)),new(x+S(4),y-S(2))});
             TextRenderer.DrawText(g,Text,Font,new Rectangle(S(10),0,Math.Max(1,Width-S(32)),Height),c.Ink,
                 TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.EndEllipsis|
-                TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding|TextFormatFlags.PreserveGraphicsClipping);
+                TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding|TextFormatFlags.PreserveGraphicsClipping|
+                TextFormatFlags.PreserveGraphicsTranslateTransform);
             if(Focused&&ShowFocusCues&&Width>6&&Height>6)
                 ControlPaint.DrawFocusRectangle(g,new Rectangle(3,3,Width-6,Height-6));
         }
