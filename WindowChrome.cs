@@ -142,9 +142,17 @@ internal sealed partial class MainForm
         // centenas de controles em cascata, parecendo fechar e abrir sozinho.
         Resize += (_, _) =>
         {
-            if (!IsDisposed && IsHandleCreated && !_trayTransitioning &&
+            if (!IsDisposed && !Disposing && IsHandleCreated && !_trayTransitioning &&
                 WindowState == FormWindowState.Minimized && _v269General.MinimizeToTray)
-                BeginInvoke((Action)MinimizeToTray);
+                BeginInvoke((Action)(() =>
+                {
+                    // A restauração ou mudança de preferência pode ocorrer
+                    // entre Resize e o despacho do callback. Só ocultar se
+                    // o pedido de minimização nativa ainda estiver vigente.
+                    if (!IsDisposed && !Disposing && IsHandleCreated && !_trayTransitioning &&
+                        WindowState == FormWindowState.Minimized && _v269General.MinimizeToTray)
+                        MinimizeToTray();
+                }));
         };
     }
 

@@ -249,6 +249,7 @@ internal static class AppServices
 
     public static async Task<CommandResult> RunCommandAsync(string fileName, IEnumerable<string> arguments, Action<string>? onLine = null, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         Encoding commandEncoding = GetCommandEncoding();
         var psi = new ProcessStartInfo
         {
@@ -261,6 +262,7 @@ internal static class AppServices
             StandardErrorEncoding = commandEncoding
         };
         foreach (string argument in arguments) psi.ArgumentList.Add(argument);
+        cancellationToken.ThrowIfCancellationRequested();
 
         using var process = new Process { StartInfo = psi, EnableRaisingEvents = true };
         var stdout = new StringBuilder();
@@ -282,6 +284,9 @@ internal static class AppServices
 
         try
         {
+            // A resolução e a enumeração dos argumentos não autorizam
+            // iniciar um comando cujo token já foi cancelado.
+            cancellationToken.ThrowIfCancellationRequested();
             if (!process.Start()) throw new InvalidOperationException("O Windows não conseguiu iniciar o comando.");
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
@@ -2828,7 +2833,7 @@ internal sealed partial class MainForm : Form
             ? "https://docs.chocolatey.org/en-us/choco/commands/" : "https://scoop.sh/";
         Log(EcosystemInventory.Describe(entry));
         Status("Gerencie este pacote na ferramenta original; o GF abriu as orientações oficiais.");
-        try { Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true }); }
+        try { Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true })?.Dispose(); }
         catch (Exception ex) when (ex is Win32Exception or InvalidOperationException)
         { Log("Orientações do gerenciador indisponíveis: " + ex.GetType().Name); }
     }
@@ -2870,7 +2875,7 @@ internal sealed partial class MainForm : Form
             Process.Start(new ProcessStartInfo
             {
                 FileName = "ms-settings:appsfeatures", UseShellExecute = true
-            });
+            })?.Dispose();
             Status("Configurações abertas. Selecione o aplicativo; o Windows decidirá se pode removê-lo.");
             Log("Gerenciamento manual solicitado para " + entry.Name +
                 ". O GF não executou desinstalador.");
@@ -2965,7 +2970,7 @@ internal sealed partial class MainForm : Form
         {
             // URI oficial fixa; nunca interpolar PackageFamilyName nem argumentos.
             // O usuário precisa escolher o aplicativo dentro das Configurações.
-            Process.Start(new ProcessStartInfo { FileName = "ms-settings:appsfeatures", UseShellExecute = true });
+            Process.Start(new ProcessStartInfo { FileName = "ms-settings:appsfeatures", UseShellExecute = true })?.Dispose();
             Log("Configurações > Aplicativos instalados aberta para gerenciamento manual de MSIX. O GF não executou desinstalação.");
             Status("Localize o aplicativo nas Configurações do Windows e escolha se deseja removê-lo.");
         }
@@ -2983,7 +2988,7 @@ internal sealed partial class MainForm : Form
         if (destination is null) return;
         try
         {
-            Process.Start(new ProcessStartInfo { FileName = destination.AbsoluteUri, UseShellExecute = true });
+            Process.Start(new ProcessStartInfo { FileName = destination.AbsoluteUri, UseShellExecute = true })?.Dispose();
             bool gameInput = entry.Name.Equals("Microsoft GameInput", StringComparison.OrdinalIgnoreCase);
             Log(gameInput
                 ? "Microsoft Store aberta em Atualizações e downloads. Clique em Verificar se há atualizações. O GameInput pode ser atualizado pelo Windows."
@@ -2999,13 +3004,13 @@ internal sealed partial class MainForm : Form
             {
                 if (fallback is null)
                 {
-                    Process.Start(new ProcessStartInfo { FileName = "ms-settings:windowsupdate", UseShellExecute = true });
+                    Process.Start(new ProcessStartInfo { FileName = "ms-settings:windowsupdate", UseShellExecute = true })?.Dispose();
                     Log("Microsoft Store indisponível; abrindo Windows Update para componentes do sistema.");
                     Status("Microsoft Store indisponível. Verifique as atualizações do Windows.");
                 }
                 else
                 {
-                    Process.Start(new ProcessStartInfo { FileName = fallback, UseShellExecute = true });
+                    Process.Start(new ProcessStartInfo { FileName = fallback, UseShellExecute = true })?.Dispose();
                     Log("Link web oficial da Microsoft Store aberto como alternativa.");
                     Status("Página oficial da Microsoft Store aberta no navegador.");
                 }
@@ -3026,7 +3031,7 @@ internal sealed partial class MainForm : Form
         try
         {
             // Endereço é estático no código e não vem de catálogos externos.
-            Process.Start(new ProcessStartInfo { FileName = address, UseShellExecute = true });
+            Process.Start(new ProcessStartInfo { FileName = address, UseShellExecute = true })?.Dispose();
             Log("Página oficial do fabricante aberta a pedido do usuário; nenhuma instalação iniciada.");
         }
         catch (Exception ex)
@@ -3601,13 +3606,11 @@ internal sealed partial class MainForm : Form
             foreach (var outcome in outcomes.Where(o => o.State == UninstallState.RegistrationAbsent))
             {
                 string appId = ResidualAppIdentity.From(outcome.Request.Original).TechnicalId;
-                var inspection = cleanup?.Inspections?.SingleOrDefault(p => p.Context.App.TechnicalId == appId);
-                var cleaned = cleanup?.Results.SingleOrDefault(r => r.AppId == appId);
                 bundleObservations.TryGetValue(outcome.Request.Original.InventoryId,
                     out var bundleObservation);
                 SetUninstallProgress(outcome.Request.Original, cleanup?.Cancelled == true ? "cancelled" :
                     bundleObservation?.MustShowPartialResult == true ||
-                    inspection is null || !inspection.Conclusive || cleaned is { Verified: false } && cleanup?.Declined != true ? "partial" : "finished",
+                    UninstallResultSummary.IsResidualPartial(cleanup,appId) ? "partial" : "finished",
                     UninstallResultSummary.Describe([outcome], cleanup) +
                     (bundleObservation is null ? "" :
                         Environment.NewLine + "Componentes OEM: " + bundleObservation.Message));
