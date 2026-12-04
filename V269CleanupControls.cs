@@ -92,6 +92,7 @@ internal sealed class V269CleanupButton : Button
     private readonly bool _primary, _wrapCaption;
     private V269AppearanceOptions _options = V269AppearanceOptions.Default;
     private Font? _font;
+    private (string Text, Font Font, int Dpi, int Available, int Height)? _wrappedCaption;
     internal V269CleanupButton(string caption, string glyph, bool primary = false, bool wrapCaption = false)
     {
         _glyph = glyph; _primary = primary; _wrapCaption = wrapCaption; Text = caption; AccessibleName = caption;
@@ -121,12 +122,21 @@ internal sealed class V269CleanupButton : Button
     private int CaptionLeft(int width, int measured) => Math.Max(S(5), (width-S(15)-S(6)-measured)/2);
     private int CaptionAvailableWidth(int width, int measured) =>
         Math.Max(1, width-CaptionLeft(width,measured)-S(15)-S(6)-S(3));
+    private int WrappedCaptionHeight(int available)
+    {
+        string text=Text; Font font=Font; int dpi=DeviceDpi;
+        if(_wrappedCaption is {} cached && cached.Text==text && ReferenceEquals(cached.Font,font) &&
+            cached.Dpi==dpi && cached.Available==available) return cached.Height;
+        int height=TextRenderer.MeasureText(text,font,new Size(available,1000),
+            CaptionFlags|TextFormatFlags.WordBreak|TextFormatFlags.TextBoxControl).Height;
+        _wrappedCaption=(text,font,dpi,available,height);
+        return height;
+    }
     internal int CaptionHeightForWidth(int width)
     {
         int natural=NaturalCaptionWidth, available=CaptionAvailableWidth(width,natural);
         int textHeight=_wrapCaption && natural>available
-            ? TextRenderer.MeasureText(Text,Font,new Size(available,1000),
-                CaptionFlags|TextFormatFlags.WordBreak|TextFormatFlags.TextBoxControl).Height
+            ? WrappedCaptionHeight(available)
             : Font.Height;
         return Math.Max(S(30),textHeight+S(8));
     }
@@ -163,8 +173,7 @@ internal sealed class V269CleanupButton : Button
         if(wrap)
         {
             textFlags|=TextFormatFlags.WordBreak|TextFormatFlags.TextBoxControl;
-            int textHeight=TextRenderer.MeasureText(Text,Font,new Size(available,1000),
-                CaptionFlags|TextFormatFlags.WordBreak|TextFormatFlags.TextBoxControl).Height;
+            int textHeight=WrappedCaptionHeight(available);
             textBounds.Y=Math.Max(0,(Height-textHeight)/2);
             textBounds.Height=Math.Max(1,Math.Min(textHeight,Height-textBounds.Y));
         }
@@ -173,7 +182,11 @@ internal sealed class V269CleanupButton : Button
             Enabled?H(text):V269VisualTokens.ForTheme(_options.Theme).SecondaryText,textFlags);
         if(Focused&&ShowFocusCues)ControlPaint.DrawFocusRectangle(g,new Rectangle(3,3,Math.Max(1,Width-6),Math.Max(1,Height-6)));
     }
-    protected override void Dispose(bool disposing){if(disposing)_font?.Dispose();base.Dispose(disposing);}
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if(disposing){_wrappedCaption=null;_font?.Dispose();_font=null;}
+    }
 }
 
 internal sealed class V269CleanupSection : TableLayoutPanel

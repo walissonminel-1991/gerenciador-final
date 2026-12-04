@@ -10,6 +10,7 @@ internal static class V269ComponentTests
 {
     internal static void Run(Form host, V269Shell shell)
     {
+        VerifyWrappedCleanupCaption();
         using var update = new V269ActionButton(V269ActionKind.Atualizar);
         using var remove = new V269ActionButton(V269ActionKind.Remover);
         host.Controls.Add(update);
@@ -189,6 +190,38 @@ internal static class V269ComponentTests
         }
 
         Console.WriteLine("PASS UI-V269-COMPONENTES: 3 temas, pode/não pode, botões, preferências e acessibilidade.");
+    }
+
+    private static void VerifyWrappedCleanupCaption()
+    {
+        using var button=new V269CleanupButton("Consultar detalhes do sistema", "document",wrapCaption:true);
+        const System.Reflection.BindingFlags flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+        var cache=typeof(V269CleanupButton).GetField("_wrappedCaption",flags)!;
+        var measure=typeof(V269CleanupButton).GetMethod("WrappedCaptionHeight",flags)!;
+        const TextFormatFlags format=TextFormatFlags.NoPadding|TextFormatFlags.NoPrefix|
+            TextFormatFlags.WordBreak|TextFormatFlags.TextBoxControl;
+        foreach(int scale in new[]{90,100,110})
+        {
+            button.ApplyOptions(V269AppearanceOptions.Default with {TextPercent=scale});
+            foreach(int width in new[]{40,65,95,140})
+            {
+                int expected=TextRenderer.MeasureText(button.Text,button.Font,new Size(width,1000),format).Height;
+                Check((int)measure.Invoke(button,[width])! ==expected,"REC-WRAP-CAPTION: medida original");
+                var saved=cache.GetValue(button);
+                Check((int)measure.Invoke(button,[width])! ==expected&&Equals(saved,cache.GetValue(button)),
+                    "REC-WRAP-CAPTION: repetição preserva cache");
+            }
+        }
+        button.Text="Outra legenda de comprimento diferente";
+        int result=(int)measure.Invoke(button,[95])!;
+        Check(result==TextRenderer.MeasureText(button.Text,button.Font,new Size(95,1000),format).Height,
+            "REC-WRAP-CAPTION: texto atualizado");
+        var font=(Font)typeof(V269CleanupButton).GetField("_font",flags)!.GetValue(button)!;
+        bool observed=false;
+        button.Disposed+=(_,_)=>{Check(font.GetHeight()>0,"REC-WRAP-CAPTION: fonte válida durante descarte");observed=true;};
+        button.Dispose();
+        Check(observed&&cache.GetValue(button) is null,"REC-WRAP-CAPTION: cache liberado");
+        Console.WriteLine("PASS REC-WRAP-CAPTION: medidas, fonte e ciclo de vida sintéticos.");
     }
 
     private static void Check(bool ok, string message)
