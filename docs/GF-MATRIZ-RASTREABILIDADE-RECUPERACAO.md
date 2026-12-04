@@ -434,3 +434,79 @@ Completar identity.txt com hardware, resolução, DPI, tema, sessão local/RDP, 
 Aceite: PASS exige guardas e negativo de tamanho aprovados e origem/destino válidos nos três temas; suíte integral aprovada; identidade/estado/rolagem íntegros; comparação equivalente das três abas lentas; arrastes reais nos quatro cantos com limites/âncora/cancelamento/DPI; Monitor compacto/expandido em fundos claros/escuros e três temas, sem regressão de opacidade e clique. Só comparar aparência das mudanças intencionais por revisão explícita; não exigir igualdade de pixels do contorno que se pretende corrigir. Compile PASS não implica desempenho PASS. Ausência de amostras suficientes = INCONCLUSIVE; teste não iniciado = NOT_RUN; ambiente indisponível = BLOCKED; guarda/teste reprovado = FAIL.
 
 Estado deste incremento: revisão estática e preservação do bloco FRAMES verificáveis em Linux; compilação e execução Windows BLOCKED, ganho de latência/FPS NOT_RUN, homologação visual BLOCKED. Ambiente desta sessão Linux sem dotnet/pwsh; nenhuma execução de Actions, nenhuma referência movida, nenhuma publicação em fila. Responsável pelo desbloqueio: frente de integração Windows, preservada; condição: executor Windows autorizado ao repositório GF e desktop interativo disponível. Próximo passo seguro: validar este SHA com os projetos e comandos existentes nesse ambiente, priorizando Sistema/Limpeza/Reparo.
+
+
+#### GF-INTEGRACAO-20261204-01 — composição isolada, sem promoção ou homologação
+
+Ordem direta do proprietário de 04/12/2026: inventariar, preservar e preparar integração incremental das candidatas da PR #113, sem assumir correções da outra IA. Origem oficial: [supervisão 7410882164](https://github.com/walissonminel-1991/gerenciador-final/pull/113#issuecomment-7410882164). Coordenação: [ACK GF-Bridge #15/7411133296](https://github.com/walissonminel-1991/gf-gemini-bridge/issues/15#issuecomment-7411133296). Nenhuma alteração no Studio, P1.6R, Lab, refs confiáveis, workflows ou PR #113. GASTO ZERO.
+
+Base protegida observada: `59a6a0de74d1a9e1eba03bbe413daf2e894f135d`, tree `95233e70ef48fdd55dde561388106a10531a347d`. Referência própria de composição: `integracao/gf-incremental-20261204`. Os sete tips originais continuam sob `preservacao/gf-20261204/<SHA completo>`; nenhuma retenção foi duplicada. Os seis commits de composição abaixo ficam alcançáveis pela única referência nova, sem criar uma branch por etapa. Cada merge preserva ambos os pais; não substitui o histórico por cherry-picks.
+
+**Estado:** composição de código `59d23ad8c11f4628b4eee1c539322c128fbf1347`, tree `4cb4ed09401db93823474be0eed8d10c461eb2f6`. Revisão estática e reconciliação Git PASS no sentido limitado descrito abaixo; compilação C# NOT_RUN (SDK dotnet ausente neste Linux), testes WinForms NOT_RUN, desempenho NOT_RUN, homologação física NOT_RUN. A atualização documental posterior não altera o código dessa composição. Nenhuma evidência histórica é promovida a resultado desta candidata.
+
+##### Inventário recuperado e dependências
+
+Quinze commits originais únicos alcançáveis pelas sete referências. A cadeia até e653e9d contém nove; 30db83e é irmão do primeiro incremento 45a01d9; as cinco candidatas C16 partem diretamente de 59a6a0d. Os quatro rótulos GF-C17-01 a 04 citados pela supervisão não fornecem SHA/tree recuperável no registro oficial: inventário permanece aberto para esses quatro, sem inventar identidade ou assumir que sejam as cinco C16. A frente produtora foi informada pelo ACK; disponibilizar SHA/tree/origem é suficiente, sem pedir nova execução.
+
+| SHA original | Tree | Pai(s) | Origem / assunto |
+|---|---|---|---|
+| `45a01d9e81be9b5f732e9cc747bbb6032a6eb20b` | `193be8ae7242e8ffaaf3982d82375676f69980a7` | `59a6a0de74d1a9e1eba03bbe413daf2e894f135d` | perf(ui): batch slow view layout and stage bounded resizing and monitor outline |
+| `30db83ec0ff180cf39ba065116b4ebd024638b90` | `6e79ef2927e2fce45fbb8930984ab6e8dcbb55f1` | `45a01d9e81be9b5f732e9cc747bbb6032a6eb20b` | test(ui): preserve raw navigation timings and document authorized local validation |
+| `fe1b711f0cb43cfd6558fbda2113dc0b83ed32a6` | `272d978accd382df41e961511d299d8caba72789` | `45a01d9e81be9b5f732e9cc747bbb6032a6eb20b` | perf(ui): skip inactive tool measurement and unchanged heading repaint |
+| `f12d73f7441b1038e27247dadffa51253a62364f` | `e2e6d0f44aae80996c0996bcbbe1b0aa832a446a` | `fe1b711f0cb43cfd6558fbda2113dc0b83ed32a6` | perf(system): retain update rows, coalesce read requests and prevent recursive row fitting |
+| `76805c4172588a52d43b85fac673428ec356e164` | `115b48ac41f3d6d400f7142a8e4197e2f3b6556f` | `f12d73f7441b1038e27247dadffa51253a62364f` | test(system): prove energy request coalescing and fresh hibernation verification |
+| `7ad67bdab0b4edb1e409f486ec9a8852b2e24809` | `1f66ca2dc21927461ed5e8ab5c2308f43e85f71c` | `76805c4172588a52d43b85fac673428ec356e164` | perf(cleanup): avoid repeated disk appearance and intermediate refresh layout |
+| `82abfcb0e12dd2ac8e97d43ed6b1a443cc73ee81` | `3e54c5626b9f8c5fc046c3be88cd99884dd5ddf6` | `7ad67bdab0b4edb1e409f486ec9a8852b2e24809` | perf(repair): reuse natural command caption measurements across paint and resize |
+| `5d1f77819273b9170cef4f644d2d5ad957b5a556` | `7deee2f2fb724f5b0b0f1d8a0f7cb3ded56b0766` | `82abfcb0e12dd2ac8e97d43ed6b1a443cc73ee81` | perf(scroll): avoid redundant themed scrollbar invalidation during layout |
+| `245b9b99a586ccf2c4ae7b594e970ad30bfaa63e` | `788c32d8092c13ff11746efa110f0296ac059c39` | `5d1f77819273b9170cef4f644d2d5ad957b5a556` | perf(pane): reuse wrapped text measurements and stable flow button appearance |
+| `e653e9dd7204cb762ceb91cfbd01b63320ecbf82` | `8626d0c6ddff11456bb618cdb485c3560cb9ea85` | `245b9b99a586ccf2c4ae7b594e970ad30bfaa63e` | fix(pane): preserve equivalent history fonts and refine shell fixtures |
+| `9ef28de732d408094e056fb7d6874d669c2af1ff` | `64dfc56d8c52603b074bd218db4b1fcd4d58e760` | `59a6a0de74d1a9e1eba03bbe413daf2e894f135d` | fix(hardware): retain request ownership through publication and cancel on direct dispose |
+| `d5bb9768178827a47e3a4eff84a7f3b6e851bd24` | `299efef6c8a39e0fc1ac46253431ee0be5d170df` | `59a6a0de74d1a9e1eba03bbe413daf2e894f135d` | fix(settings): release appearance debounce timer on direct disposal |
+| `7043f2b6ba211ce86c671ee630a2e285c7802f75` | `4990dc21e2d9a9d0b84567b3cc658b9fdd7be841` | `59a6a0de74d1a9e1eba03bbe413daf2e894f135d` | perf(monitor): suspend freshness timer when no snapshot can expire |
+| `c088384e80c614a7a9c145ca8edd6375cadedef5` | `e77c2dcd8fa57e68d9e84cc9e4182874e94adf35` | `59a6a0de74d1a9e1eba03bbe413daf2e894f135d` | fix(monitor): clear expired GPU display name in freshness fast path |
+| `f1380b3a142fd6cd81b8548aeafd4277882e6eaa` | `381180186cd2d0bb6c96c701dcaa5caa8b9eba74` | `59a6a0de74d1a9e1eba03bbe413daf2e894f135d` | fix(apps): dispose owned legacy and table fonts after control teardown |
+
+##### Etapas cumulativas recuperáveis
+
+| Etapa | SHA cumulativo | Tree | Origem incorporada | Patch-id do delta |
+|---|---|---|---|---|
+| I01 | `fabb161c7fc69fb6559817f506a0871d7452deb9` | `aca2816c08bb29104f444c00a96862c2b84c6dfb` | `30db83ec0ff180cf39ba065116b4ebd024638b90` | `64f1086e0b56083ee95c6be1238990bf42c50500` |
+| I02 | `54f1546a01bf1997c4bbc7817d082659dc51809b` | `2da9920711e9f6006696971bb2ca401a127a8798` | `9ef28de732d408094e056fb7d6874d669c2af1ff` | `cef63b2f00aa193b2d98208d62e5ecbec8f8688b` |
+| I03 | `55c6f215b73c0a1a400b228d8dac818dfb49fdaa` | `ec4d98581f4e8ca36db24f3176f2ad359f0045bc` | `d5bb9768178827a47e3a4eff84a7f3b6e851bd24` | `b986e120e4aa1adbd9917dd4b98ddae21e50e85a` |
+| I04 | `30e351b23a9126c016da6116cfdc84c94d0b8ee8` | `5152595baa13aa100067f295a56c5cf5951c16f8` | `7043f2b6ba211ce86c671ee630a2e285c7802f75` | `f99687142049b92d382cb85368bacb456879b98f` |
+| I05 | `f54f8d3c9d22e96d72e2f58d6dbd3db0cce6c0f4` | `eedcc015c01738a115e3b5662efd864e8ccbe595` | `c088384e80c614a7a9c145ca8edd6375cadedef5` | `a212269242ad3e9bdc32e2d62709215e9658c578` |
+| I06 | `59d23ad8c11f4628b4eee1c539322c128fbf1347` | `4cb4ed09401db93823474be0eed8d10c461eb2f6` | `f1380b3a142fd6cd81b8548aeafd4277882e6eaa` | `90972a62fac5d1f1eecff702a628c4afb00fbde6` |
+
+##### Reconciliação por impacto
+
+| Origem | Sobreposição / dependência | Decisão e validação necessária |
+|---|---|---|
+| e653e9d + 30db83e | Base comum 45a01d9; 8 commits contra 1. Mesmo V269IntegrationTests.cs, mas métodos/hunks distintos; matriz aditiva | I01 conserva as mudanças visuais e as amostras brutas V269-NAV-SAMPLE. Identidade das views reforçada, I/O depois do circuito. FRAMES não foi substituído. |
+| 9ef28de | Program.cs também contém sizing/layout; UiV269MainForm mantém query registrada durante publicação; teste compartilha VerifyDirectDisposeLifetime | I02 preserva cancelamento no Dispose e limpeza somente do token proprietário; revisar publicação/reentrância/cancelamento em navegação e descarte. O teste novo cobre cancelamento direto, não toda a concorrência. |
+| d5bb976 | Mesmo UiV269MainForm e mesmo teste de descarte, em hunks diferentes | I03 mantém timer vinculado à view/form, liberação idempotente e FormClosing existente; provar fechar/cancelar fechamento/Dispose sem gravação inesperada. |
+| 7043f2b | UiV269ResourceMonitor também recebe contorno de 45a01d9; Configure/ClearReadings compartilham ciclo | I04 conserva contorno e timer sob demanda. Timer inicializado antes de Configure/ClearReadings no construtor. Provar Show/Hide, reset, leitura vencida e retomada com snapshot novo. |
+| c088384 | Expiração de identidade compartilhada com sanitização usada pelo Monitor de I04 | I05 conserva CPU/RAM válidas, remove nome GPU obsoleto e mantém fast path. Prova existente é sintética, pendente de execução neste SHA. |
+| f1380b3 | DarkControls também contém scrollbar e aplicação de fontes; V269IntegrationTests contém outras novas asserções | I06 mantém cache de tema de scrollbar e ownership de fontes da lista. Provar fonte própria liberada, emprestada viva, descarte repetido e janela real. |
+
+A revisão por hunk não encontrou perda textual ou conflito não resolvido. Isso não prova ausência de regressão em execução. Riscos de integração concentram-se em duração de recursos/eventos, callbacks de hardware, cache/eligibilidade de Windows Update, leitura pós-mutação de energia, fonte/medição/DPI e sizing/Monitor. Nenhum desses riscos foi convertido em correção especulativa; correções novas permanecem com a frente produtora.
+
+##### Verificações executadas nesta composição
+
+- Git merge-base: sete tips originais são ancestrais de I06; as seis composições usam dois pais, sem reescrever originais.
+- `git patch-id --stable`: delta de cada merge contra seu primeiro pai é igual ao delta do respectivo commit original contra seu pai, 6/6. Evidência de transporte fiel dos hunks, não de comportamento.
+- Blobs/tree idênticos à base para AGENTS.md, autoridade do produto, global.json, `.github/workflows` e `TestesLayout/RecFis02FrameSampler.cs`.
+- Bloco entre `private sealed class FrameLoopContext` e `private static void MeasureNavigationPainting` em V269IntegrationTests.cs idêntico byte a byte à base. SHA-256 do conteúdo depois do primeiro marcador e antes do segundo: `05cec24ad6914609c5f5bb14d3b55cf1fa71ad2eb02ecfdefe49f50eb6f1435f`. Inclui contexto, guardas e loop FRAMES. Nenhum orçamento, foco, negativo, timeout, input ou sampler relaxado.
+- As mensagens REC adicionadas pelos sete tips nos testes continuam presentes. `git diff --check 59a6a0d HEAD` PASS antes da atualização documental; nenhum marcador de conflito deixado pelo merge.
+- Histórico e evidências da matriz preservados integralmente antes deste apêndice. Backup local conferido por SHA-256 antes da escrita; o estado anterior também é recuperável pelo commit I06.
+- Não executadas suítes antigas de política/telemetria/motores sem impacto. Não foram acionados Actions ou Lab. A consulta inicial Actions registrou 4157 execuções; confirmação final pertence ao checkpoint GF-Bridge.
+
+##### Sequência proporcional de homologação — preparada, não executada
+
+1. Após autorização exata da supervisão no protocolo existente, fixar SHA/tree da candidata, ambiente/SDK/perfil, hashes do binário e desktop interativo. Não usar a ref confiável para contornar a autorização; não falsificar GITHUB_ACTIONS. A candidata isolada continua fora do contrato P1.6R atual.
+2. Compilar TestesLayout uma vez no SHA autorizado. As rotas existentes `--ui-v269`, `--monitor-gf` e `--ui-v269-frames` permitem diagnóstico focal, mas não são perfis novos do Lab. Preferir uma execução integral do TestesLayout para a composição final, pois mudanças abrangem shell, startup, sistema, monitor e lifecycle; ela já inclui testes dos domínios e FRAMES. Não executar todas as rotas e depois o integral por rotina. Se houver falha, preservar logs e usar somente a rota relevante; repetir após mudança causal, não como tentativa cega.
+3. Para I01, priorizar identidade/visibilidade das oito views, REC-UX-INACTIVE, startup com leitura antiga/nova, linhas update retidas/invalidadas, energia compartilhada/pós-mutação/indisponível, scrollbar, medidas de texto/fonte e histórico. Para I02–I06, exercitar os contratos de descarte, cancelamento, expiração e ownership listados acima. Operações reais de manutenção continuam proibidas.
+4. FRAMES: três temas, referências e negativo de tamanho, origem/destino, identidade/foco/geometria; falta de amostras é inconclusiva. Guardar PNG/log/hash. NATIVE/NOBLOCK e amostras brutas de navegação continuam disponíveis. Ausência de quadros intermediários não prova fluidez ou FPS.
+5. Interação Windows autorizada: navegação contínua, temas/DPI, fontes e rolagem; quatro cantos/âncoras/clamps/cancelamento do arraste e Monitor compacto/expandido/opacidade/clique. Capturas estáticas não substituem interação. Aceite físico permanece com WORK/proprietário; não declarar atualização dos PCs sem recibo.
+6. Comparação de desempenho somente após liberação pertinente, com variantes instrumentadas equivalentes e mesma sessão/SDK/perfil, sem transferir medições do SHA antigo. Reutilizar provas anteriores apenas quando domínio/dependências/ambiente forem realmente inalterados. Não recompilar nem reexecutar cada etapa cumulativa por rotina: os SHAs I01–I06 servem à localização de regressão se a candidata final falhar.
+
+**Condição de promoção:** autorização explícita para a PR #113 e evidências dos gates pertinentes. Preparação cumulativa não é autorização de merge/publicação. **Rollback de preparação:** abandonar a ref própria ou preparar sucessor isolado preservando esta história; nunca resetar refs alheias ou confiáveis. **Próximo objetivo:** consumir SHAs/tree C17 e eventuais novas candidatas, revalidar identidade/origem e sobreposições; incorporar somente deltas revisados nesta cadeia única. Extensão P1.6R permanece exclusivamente com a supervisão.
