@@ -528,3 +528,24 @@ Base anterior `32a7ee61b6a667dc8e1726489581abb40e03cf5f`; código cumulativo `34
 | C21-01/02/03 | 34f0ecf10c6e255aa67ca63be4ff47f27c272ada | REC-DRIVER-FONT, REC-METER-CONFIG, REC-COLUMN-PARITY |
 
 20 origens novas são ancestrais, oito merges, ahead 28/behind 0 contra base deste ciclo; revisão de contexto por hunk, inserções cumulativas preservadas e escopo de cada merge conferido. As correções C18-04/01 e C17-03 anteriores permanecem na base. Comparação não altera sampler FRAMES, workflows, AGENTS, global.json. Não atribuir ganho de CPU/RAM/GDI/latência a código não medido; modelo JS do produtor 288/288 não é C# executado. Build PASS worker-0029 é exclusivamente do SHA histórico 9a424e670318aba8cf23890289442b6293ec23b6/tree 09e290660b06531fa48425213499b49d34643229, 11206ms, SDK 10.0.402; FramesPrepare submetido no SHA histórico via 0f87046e0216710dc06fde6eb6f9305f16df3f1f; não repetir Build ou solicitação. Novo código precisa de grant exato P1.7 e Build próprio, depois FramesPrepare somente se autorizado e necessário. Homologação de regressões/síntese de UI, três temas, clipping, estado/identidade, cancelamento e recibos sintéticos, geometria/DPI, sessão prolongada e comparação física permanecem NOT_RUN; perfis Build/FramesPrepare não executam integralmente tais gates. Nenhuma operação real de manutenção autorizada. Sem promoção PR113, Actions ou Codex adicional. GASTO ZERO.
+
+### GF-INTEGRACAO-20261204-C26 — gates C12–C21 reconciliados (04/12/2026)
+
+C26 acrescentou somente chamadas para três verificações de regressão existentes em `TestesLayout/V269IntegrationTests.cs`; não alterou assertions de produto, workflow, timeout ou cobertura. Candidato testado: `b0ab18afb9415ca79ba5a6133e87601e87096726`, tree `a26b7ffa08c01517999cc467baf0cabef30bdfa4`, pai C25 `8d1aa88f07f8bc83df9cfd01b9c231e4c89f8763`.
+
+A solicitação ActionsWindows foi anexada à Inbox oficial por CAS no commit `542508955a3a2a1db258f25dd33fff74e64a4668`, pai `196f5238997fcd150d94f274c639b6032ea9c4c5`, JSON `infra/windows-lab/orchestrator/inbox/actions/b0ab18afb9415ca79ba5a6133e87601e87096726.json`. O Orchestrator/P1.7 executou automaticamente; nenhum dispatch manual foi feito.
+
+**Run terminal:** `47394437043`, attempt 1, evento `workflow_dispatch`, branch `integracao/gf-incremental-20261204`, SHA efetivo `b0ab18afb9415ca79ba5a6133e87601e87096726`, conclusão SUCCESS.
+
+| Job | ID | Resultado |
+|---|---:|---|
+| Regressões Windows | 145256084126 | SUCCESS |
+| Consentimento BETA antecipado | 145256084621 | SUCCESS |
+| Drivers somente leitura Windows 2022 | 145256084656 | SUCCESS |
+| Drivers somente leitura Windows 2025 | 145256084989 | SUCCESS |
+
+No log do job de regressões, o passo 38 `Testes layout e RAM` terminou SUCCESS. As chamadas `REC-UX-ICON-HWND`, `REC-FIS-INVENTORY-CLIP` e `REC-INV-SNAPSHOT` retornaram no mesmo passo; os marcadores `V269-BEGIN/V269-END` registram 6 ms, 59 ms e 0 ms arredondado, respectivamente. Cada método falha por assertion/exception se o contrato não for satisfeito; o encerramento SUCCESS do passo confirma que nenhuma falhou.
+
+A reconciliação cumulativa é **20/20 gates focais automatizados**: 17 foram executados no Run C25 `47384811554` (`REC-TOOLBAR-PRESS`, `REC-APP-SORT-CLIP`, `REC-APP-SEARCH-IDEMPOTENT`, `REC-OPS-TRANSFER-CANCEL`, `REC-OPS-TERMINAL`, `REC-OPS-COMMAND-CANCEL`, `REC-UNINSTALL-PRESENTATION`, `REC-UX-TRAY-DEFERRED`, `REC-GDI-LOG-FONT`, `REC-OPS-PREFLIGHT-CANCEL`, `REC-UX-SCROLL-DEFERRED`, `REC-STARTUP-TRAY-LATE`, `REC-UX-TOOL-APPEARANCE`, `REC-UX-SYSTEM-MEASURE`, `REC-DRIVER-FONT`, `REC-METER-CONFIG`, `REC-COLUMN-PARITY`); os três restantes foram executados e passaram no C26, acima.
+
+Esta evidência é de testes automatizados em runner GitHub Windows. **Não equivale a homologação física** nos PCs nem encerra os gates físicos/visuais de REC-FIS-02/03. Testes locais com SDK .NET: NOT_RUN, SDK ausente neste executor. Os registros históricos NOT_RUN foram preservados; esta seção registra a reconciliação posterior com runs e SHA próprios.
