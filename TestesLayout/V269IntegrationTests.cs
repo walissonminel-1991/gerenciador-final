@@ -3539,6 +3539,22 @@ internal static class V269IntegrationTests
 
     private static void VerifyDirectDisposeLifetime()
     {
+        foreach(bool disposeForm in new[]{true,false})
+        {
+            using var form=new Form();
+            using var view=new Panel();
+            using var saveTimer=new System.Windows.Forms.Timer{Interval=250};
+            int releases=0,disposals=0;
+            saveTimer.Disposed+=(_,_)=>disposals++;
+            MainForm.BindV269AppearanceTimerLifetime(form,view,saveTimer,()=>releases++);
+            saveTimer.Start();
+            if(disposeForm)form.Dispose();else view.Dispose();
+            Require(releases==1&&disposals==1,
+                "REC-SETTINGS-TIMER: descarte direto de qualquer endpoint libera timer");
+            if(disposeForm)view.Dispose();else form.Dispose();
+            Require(releases==1&&disposals==1,
+                "REC-SETTINGS-TIMER: liberação idempotente sem gravação de preferências");
+        }
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         using var fixture = new MainForm(startServices: false);
         var watcher = typeof(MainForm).GetField("_releaseDisplayWatcher", flags)!;
