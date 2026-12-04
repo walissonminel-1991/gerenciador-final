@@ -3243,9 +3243,41 @@ internal static class V269IntegrationTests
         Console.WriteLine("PASS V269-ICONS: somente linhas atuais, fila reposta, offscreen e fallback sem invalidação total.");
     }
 
+    private static void VerifyAppIconFailureRecovery()
+    {
+        using var owner=new Control();
+        _=owner.Handle;
+        using var fixture=new Bitmap(32,32);
+        using var buffer=new MemoryStream();
+        fixture.Save(buffer,System.Drawing.Imaging.ImageFormat.Png);
+        byte[] valid=buffer.ToArray();
+        var first=new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int reads=0;
+        using var cache=new V269AppIconCache(owner,_=>Interlocked.Increment(ref reads) switch
+        {
+            1=>first.Task,
+            2=>Task.FromResult<byte[]?>(new byte[]{1,2,3}),
+            _=>Task.FromResult<byte[]?>(valid)
+        });
+        const string bad=@"C:\GF\failure.ico", malformed=@"C:\GF\malformed.ico", good=@"C:\GF\valid.ico";
+        cache.Get(bad);cache.Get(malformed);cache.Get(good);
+        Require(cache.PendingCount==3,"REC-UX-ICON-FAULT: uma leitura e duas pendências");
+        first.SetException(new InvalidOperationException("Leitura sintética interrompida"));
+        var watch=System.Diagnostics.Stopwatch.StartNew();
+        while(cache.PendingCount!=0&&watch.Elapsed<TimeSpan.FromSeconds(5))
+        { Application.DoEvents();Thread.Sleep(5); }
+        Require(cache.PendingCount==0&&Volatile.Read(ref reads)==3,
+            "REC-UX-ICON-FAULT: exceção não abandona a fila");
+        Require(cache.Get(bad) is null&&cache.Get(malformed) is null&&cache.Get(good)?.Size==new Size(32,32),
+            "REC-UX-ICON-FAULT: falhas preservam fallback e ícone posterior é publicado");
+        Require(cache.PendingCount==0&&Volatile.Read(ref reads)==3,
+            "REC-UX-ICON-FAULT: falha conhecida não é reenfileirada a cada pintura");
+    }
+
     private static void VerifyAppIconSources()
     {
         VerifyAppIconQueueVisibility();
+        VerifyAppIconFailureRecovery();
         VerifyAppIconPartialInvalidation();
         Require(V269LocalIconSource.Parse("\"C:\\Program Files\\GF\\app.exe\",-12") is {Index:-12}&&
             V269LocalIconSource.Parse("C:\\GF\\app.ico") is {Index:0},"ícones locais com índice documentado");

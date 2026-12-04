@@ -124,7 +124,13 @@ internal sealed class V269AppIconCache : IDisposable
         _running=true;var source=_queue.Dequeue();
         _=Task.Run(async ()=>
         {
-            byte[]? bytes=await _read(source);
+            byte[]? bytes=null;
+            // Uma fonte indisponível não pode abandonar _running e _pending
+            // antes da entrega à UI. Preservar o fallback e avançar a fila.
+            try { bytes=await _read(source); }
+            catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or
+                ArgumentException or InvalidOperationException or NotSupportedException or
+                ExternalException or OperationCanceledException or System.Security.SecurityException) { }
             try
             {
                 if(!owner.IsDisposed&&owner.IsHandleCreated)
@@ -141,7 +147,7 @@ internal sealed class V269AppIconCache : IDisposable
         if(bytes is not null)
         {
             try{using var stream=new MemoryStream(bytes);using var decoded=new Bitmap(stream);image=new Bitmap(decoded);}
-            catch(ArgumentException){ }
+            catch(Exception ex) when(ex is ArgumentException or ExternalException or IOException){ }
         }
         V269IconRequest? evicted=null;
         while(_items.Count>=192&&_order.TryDequeue(out var first))
