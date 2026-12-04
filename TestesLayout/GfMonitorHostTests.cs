@@ -231,14 +231,17 @@ internal static class GfMonitorHostTests
             "sobreposição explícita sem outra janela");
         Require(host.Apply(host.Preferences() with { Fixed=false, MonitorTheme=V269Theme.Claro, OpacityPercent=75 },now),
             "desbloquear sem mudar sobreposição");
-        Require((GfMonitorNativePresentation.Styles(window.Handle)&GfMonitorNativePresentation.Transparent)==0 &&
-            window.TopMost && window.BackColor==V269VisualTokens.ForTheme(V269Theme.Claro).Accent,
-            "desbloqueio nativo e tema próprio");
+        Require((GfMonitorNativePresentation.Styles(window.Handle)&GfMonitorNativePresentation.Transparent)==0,
+            "desbloqueio remove transparência nativa sem afetar fixação");
+        Require(window.TopMost,"tema/fixação mantém sobreposição explícita");
+        Require(window.BackColor==V269VisualTokens.ForTheme(V269Theme.Claro).Card,
+            "tema próprio preenche o cartão; o destaque permanece no contorno interno");
         expand.PerformClick();
         Require(window.Expanded,"desfixar devolve interação");
         window.SetExpanded(false);
         host.Configure(V269Theme.Dark,false);
-        Require(window.BackColor==V269VisualTokens.ForTheme(V269Theme.Claro).Accent,"tema global não substitui monitor");
+        Require(window.BackColor==V269VisualTokens.ForTheme(V269Theme.Claro).Card,
+            "tema global não substitui cartão do monitor; destaque segue no contorno interno");
         Require(host.Apply(host.Preferences() with { ScalePercent=125 },now) &&
             host.PlacementAvailable()==true && host.EffectiveScalePercent()==window.EffectiveScalePercent &&
             window.ClientSize.Width==Math.Max(1,(int)Math.Round(552*window.DeviceDpi*window.EffectiveScalePercent/9600d)),
