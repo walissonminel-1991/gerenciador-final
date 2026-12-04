@@ -579,3 +579,24 @@ Inspeção do catálogo oficial de artefatos do Run Actions `47394437043`, SHA e
 O ZIP do artefato `Residuos-layout` foi baixado e inspecionado nesta sessão: 24.490.779 bytes, digest recalculado igual ao digest do catálogo, 422 entradas e 422 arquivos PNG; não contém EXE, DLL, ZIP aninhado ou outro arquivo. Os seis artefatos restantes são identificados pelo catálogo como cobertura WORK e leitura de Drivers. Logo, o Run Actions comprova capturas/relatórios de teste, mas não oferece pacote de distribuição para REC-FIS-02/03.
 
 O resultado nativo Worker-0032 mantém Build PASS e hashes reportados para relatório, archive de fonte e binário, porém sem bytes locais e sem caminho de entrega nesta sessão; esses hashes não são uma verificação independente aqui e o archive de fonte não equivale à distribuição privada. **Próxima dependência material única:** disponibilizar o EXE/ZIP privado já produzido pelo Worker-0032, com seu caminho/referência e hash conferível; então WORK/proprietário pode aplicar o mesmo pacote nos PCs FORTE e FRACO com AVG ativo e coletar o aceite físico dos protocolos REC-FIS-02/03. Até lá, somente essa etapa física fica BLOCKED; evidências automatizadas C26 e demais trabalho independente seguem válidos. Nenhum Build, Actions, grant, workflow, gate ou código foi repetido/alterado.
+
+
+### Reconciliação das 48 refs de preservação (04/12/2026)
+
+Consulta GitHub concluída sobre o namespace `preservacao/gf-20261204/*`: 48 refs encontradas, todas com o SHA exato no nome. Compare de cada tip contra `integracao/gf-incremental-20261204`, depois do checkpoint documental `7d115bfdc94739de6fdb70694328ab63131a8d87`: 39 tips são ancestrais diretas da cumulativa (ahead/behind do ancestral para a cumulativa entre 73–81/0).
+
+As nove exceções à ancestralidade foram identificadas por commit e reconciliadas assim:
+
+| Origem preservada | Classe final | Prova/decisão |
+|---|---|---|
+| C25-01 `e723a54f384446fc3efac3e3472ba72147d0b176` | integrada via lote C25 corrigido | Handoff C25-01–05 #7413092991; lote cumulativo C25 foi homologado no Run `47384811554`, SHA `8d1aa88f07f8bc83df9cfd01b9c231e4c89f8763`; evidência de C25 encerrada em #7419235421. |
+| C25-02 `dcf31882c0a5a138bf3344d1aab27e9893e4f4ae` | integrada via lote C25 corrigido | Mesmo lote e prova; dependência de C25-05 respeitada. |
+| C25-03 `c4b8c92ed6ae1f351a9d6a1d040620b972362400` | integrada via lote C25 corrigido | Mesmo lote e prova; classe distinta do botão, embora compartilhe arquivo. |
+| C25-04 `412ae053d2d6c90b77f0e938bf45341aa7054305` | integrada via lote C25 corrigido | Mesmo lote e prova; alterações cumulativas do Monitor preservadas. |
+| C25-05 `5ad409e3e20942c308c90aebc8ec024fa421c44c` | integrada com correção de descarte pós-base | Mesmo lote e prova. A nulificação dos caches foi mantida após `base.Dispose`, conforme C24-03/#7414645589; não se restaurou o descarte prematuro de fontes. |
+| C11 `57f68ede479e69a84b24f321411dcbd40c1fd5c3` | diagnóstico preservado, sem promoção de código | Inventário/handoff #7411810261 classifica como diagnóstico de frames; não é implementação de produção a integrar. |
+| C13 `2dd9eb0a08e98441cd52c4952087a82e3fcbf9de` | substituída por C18-03 | Mapeamento exato #7411810261; C18-03 `d6c107fc1d9c2bd228449fddd2c25d3546131bfc` é ancestral da cumulativa. Gate REC-UX-SCROLL-DEFERRED aprovado no Run C26. |
+| C15-01 `e1b2db7643ba30b763310de812537a190490fafc` | substituída por C18-02 | Mapeamento exato #7411810261; C18-02 `2bfccb208704fa0b962f6d834204e0c19246b329f` é ancestral da cumulativa. REC-UX-ICON-HWND aprovado no Run C26. |
+| C15-04 `2b71abe73197a60ef6c3390d9fef91bb3682b8dd` | substituída por C18-01 | Handoff #7411810261 registra o erro CS0136 e a substituta C18-01 `79dc34dc7f48d2d55c377be79617c520fee3f4be`, ancestral da cumulativa. |
+
+Os resultados de compare provam ancestralidade, não equivalência funcional por si sós. Para os cinco C25 não ancestrais, a classificação usa o handoff/reconciliação do lote e o run terminal, não identidade de commit. Para C13/C15-01/C15-04, a substituição está explicitamente mapeada e os commits substitutos estão na cadeia; C11 permanece somente evidência diagnóstica. Assim, todas as 48 refs têm destino documentado: 39 ancestrais, cinco incorporadas via lote homologado e quatro diagnósticas/substituídas. Nenhuma ref foi movida ou apagada. A cobertura focal automatizada C12–C21 continua 20/20; REC-FIS-02/03 permanece pendente apenas pelo pacote privado e aceite físico já descritos.
