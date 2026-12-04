@@ -84,18 +84,16 @@ internal sealed partial class MainForm
             _v269LastHomeModels = V269HomeModels(snapshot);
             _v269Home?.SetModels(_v269LastHomeModels);
             _v269HardwareLoaded = true;
-            _v269HardwareQuery = null;
             _v269HardwareStatus.Text = "Inventário consultado às " + snapshot.CapturedAtUtc.ToLocalTime().ToString("HH:mm:ss");
-            PresentV269Details("Fontes do monitoramento", HardwareMonitoringDiagnosticReport.Format(snapshot));
+            if (!request.IsCancellationRequested && _nav.SelectedPage == V269Page.Inicio)
+                PresentV269Details("Fontes do monitoramento", HardwareMonitoringDiagnosticReport.Format(snapshot));
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
         {
-            _v269HardwareQuery = null;
             if (!IsDisposed && !Disposing) _v269HardwareStatus.Text = "Consulta cancelada.";
         }
         catch (Exception ex) when (ex is not OutOfMemoryException)
         {
-            _v269HardwareQuery = null;
             LocalDiagnosticReport.Session.RecordFailure("HARDWARE.CONSULTA_FALHA",ex);
             if (!IsDisposed && !Disposing)
             {
@@ -106,9 +104,17 @@ internal sealed partial class MainForm
         finally
         {
             if (ownsGate) _v269CaptureGate.Release();
-            _v269HardwareQuery = null;
-            if (publish is not null && !request.IsCancellationRequested && V269CollectionAllowed())
-                PublishV269Monitor(publish);
+            // Manter a consulta registrada durante toda a publicação e
+            // nunca apagar o token de outra consulta reentrante.
+            try
+            {
+                if (publish is not null && !request.IsCancellationRequested && V269CollectionAllowed())
+                    PublishV269Monitor(publish);
+            }
+            finally
+            {
+                if (ReferenceEquals(_v269HardwareQuery, request)) _v269HardwareQuery = null;
+            }
         }
     }
 

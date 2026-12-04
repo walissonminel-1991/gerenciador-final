@@ -1012,7 +1012,13 @@ internal sealed partial class MainForm : Form
             _releaseDisplayWatcher = null;
         };
         SystemEvents.DisplaySettingsChanged += monitorChanged;
-        Disposed += (_, _) => _releaseDisplayWatcher?.Invoke();
+        Disposed += (_, _) =>
+        {
+            _releaseDisplayWatcher?.Invoke();
+            // Dispose direto não dispara FormClosed. O token pertence à
+            // consulta em andamento e será descartado por sua própria finally.
+            _v269HardwareQuery?.Cancel();
+        };
         FormClosed += (_, _) =>
         {
             _releaseDisplayWatcher?.Invoke();
