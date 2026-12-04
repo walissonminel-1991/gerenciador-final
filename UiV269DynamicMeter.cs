@@ -237,10 +237,7 @@ internal sealed class GfDynamicProgressBar : Control
     protected override void OnHandleCreated(EventArgs e)
     {
         base.OnHandleCreated(e);
-        // This callback itself is the proof that the HWND now exists; avoid rereading
-        // IsHandleCreated while Control is still completing handle creation.
-        if (_animation is not null && _animate && Visible && !IsDisposed && !Disposing &&
-            _target.State == GfMeterState.Indeterminate)
+        if (_animation is not null && CanRunAnimation && _target.State == GfMeterState.Indeterminate)
             _animation.Start();
     }
 

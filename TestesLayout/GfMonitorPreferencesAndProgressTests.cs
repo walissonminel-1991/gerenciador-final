@@ -90,18 +90,15 @@ internal static class GfMonitorPreferencesAndProgressTests
         bar.Show(); Require(bar.IsAnimationRunning(), "barra visível restaura animação");
         const System.Reflection.BindingFlags handleFlags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
         var destroy = typeof(Control).GetMethod("DestroyHandle",handleFlags)!;
-        var create = typeof(Control).GetMethod("CreateHandle",handleFlags)!;
-        destroy.Invoke(bar,[]);
-        Require(!bar.IsHandleCreated && !bar.IsAnimationRunning(),"REC-METER-HWND: sem handle não anima");
-        bar.Present(frame,"fixture sem handle");
-        Require(!bar.IsAnimationRunning(),"REC-METER-HWND: reapresentar sem handle não reinicia timer");
-        create.Invoke(bar,[]);
-        Require(bar.IsHandleCreated,"REC-METER-HWND: HWND recriado");
-        Require(bar.Visible,"REC-METER-HWND: controle continua visível");
+        var recreate = typeof(Control).GetMethod("RecreateHandle",handleFlags)!;
+        recreate.Invoke(bar,[]);
+        Require(bar.IsHandleCreated,"REC-METER-HWND: HWND recriado pelo ciclo WinForms");
+        Require(bar.Visible,"REC-METER-HWND: visibilidade preservada pelo ciclo WinForms");
         Require(bar.IsAnimationRunning(),"REC-METER-HWND: indeterminado retoma na recriação");
         bar.Configure(V269Theme.Dark,false);
-        destroy.Invoke(bar,[]);create.Invoke(bar,[]);
-        Require(!bar.IsAnimationRunning(),"REC-METER-HWND: preferência sem animação preservada");
+        recreate.Invoke(bar,[]);
+        Require(bar.IsHandleCreated && bar.Visible && !bar.IsAnimationRunning(),
+            "REC-METER-HWND: preferência sem animação preservada na recriação");
         bar.Configure(V269Theme.Dark,true);
         bar.Present(GfMeterScale.Frame(GfMeterKind.Progress, null, V269Theme.Dark, state: GfMeterState.Success), "concluído");
         Require(!bar.IsAnimationRunning(), "conclusão confirmada encerra timer");
@@ -128,6 +125,10 @@ internal static class GfMonitorPreferencesAndProgressTests
         bar.Configure(V269Theme.Claro, true);
         Require(invalidations == 0 && bar.IsAnimationRunning(),
             "REC-METER-CONFIG: configuração equivalente conserva animação ativa");
+        destroy.Invoke(bar,[]);
+        Require(!bar.IsHandleCreated && !bar.IsAnimationRunning(),"REC-METER-HWND: sem HWND animação parada");
+        bar.Present(frame,"fixture sem handle");
+        Require(!bar.IsAnimationRunning(),"REC-METER-HWND: reapresentar sem HWND não reinicia timer");
         Console.WriteLine("PASS REC-METER-CONFIG: invalidação e estados sintéticos.");
         host.Close();
     }
