@@ -23,8 +23,43 @@ internal static class UninstallCleanupTests
             [new("d0", @"C:\Fixture", [])], [new("k0", RegistryHive.LocalMachine, RegistryView.Registry32,
                 @"Software\AplicativoDeTeste", new string('A', 64), 1)], 4, true, []);
     }
+    private static void VerifyResidualPresentation()
+    {
+        var plan=Plan("Fixture de recibo");
+        var app=plan.Context.App;
+        var outcome=new UninstallOutcome(new UninstallRequest(app.Entry(),new ParsedUninstallCommand("fixture","",null)),
+            UninstallState.RegistrationAbsent);
+        var result=new IntegratedCleanupResult(app.TechnicalId,[],0,false,true,[]);
+        var missing=new ResidualBatchResult([],1,false,false,0,Inspections:[plan]);
+        void Partial(ResidualBatchResult batch,string name)
+        {
+            Require(UninstallResultSummary.IsResidualPartial(batch,app.TechnicalId)&&
+                UninstallResultSummary.Status([outcome],batch,true).Contains("parcial",StringComparison.Ordinal),
+                "REC-UNINSTALL-PRESENTATION: resumo e cartão parciais "+name);
+        }
+        Partial(missing,"recibo ausente");
+        Require(UninstallResultSummary.Describe([outcome],missing).Contains("Não há recibo",StringComparison.Ordinal),
+            "REC-UNINSTALL-PRESENTATION: não presumir que limpeza não ocorreu");
+        foreach(var duplicate in new[]{missing with {Results=[result,result]},
+            missing with {Inspections=[plan,plan],Results=[result]}})
+        {
+            Partial(duplicate,"evidência duplicada");
+            Require(UninstallResultSummary.Describe([outcome],duplicate).Contains("ambíguas",StringComparison.Ordinal),
+                "REC-UNINSTALL-PRESENTATION: não escolher evidência duplicada");
+        }
+        var complete=missing with{Results=[result]};
+        Require(!UninstallResultSummary.IsResidualPartial(complete,app.TechnicalId)&&
+            UninstallResultSummary.Status([outcome],complete,true).StartsWith("Desinstalação finalizada",StringComparison.Ordinal),
+            "REC-UNINSTALL-PRESENTATION: recibo único confirmado");
+        var declined=missing with{Declined=true};
+        Require(!UninstallResultSummary.IsResidualPartial(declined,app.TechnicalId)&&
+            UninstallResultSummary.Status([outcome],declined,true).Contains("sua escolha",StringComparison.Ordinal),
+            "REC-UNINSTALL-PRESENTATION: recusa preservada");
+    }
+
     internal static void Run()
     {
+        VerifyResidualPresentation();
         var plans = new[] { Plan("Primeiro aplicativo", 160), Plan("Segundo aplicativo", 20) };
         foreach (var size in new[] { new Size(1280, 720), new Size(1366, 768), new Size(1440, 900),
             new Size(1600, 900), new Size(1920, 1080), new Size(2560, 1440), new Size(3840, 2160),

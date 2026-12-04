@@ -3552,13 +3552,11 @@ internal sealed partial class MainForm : Form
             foreach (var outcome in outcomes.Where(o => o.State == UninstallState.RegistrationAbsent))
             {
                 string appId = ResidualAppIdentity.From(outcome.Request.Original).TechnicalId;
-                var inspection = cleanup?.Inspections?.SingleOrDefault(p => p.Context.App.TechnicalId == appId);
-                var cleaned = cleanup?.Results.SingleOrDefault(r => r.AppId == appId);
                 bundleObservations.TryGetValue(outcome.Request.Original.InventoryId,
                     out var bundleObservation);
                 SetUninstallProgress(outcome.Request.Original, cleanup?.Cancelled == true ? "cancelled" :
                     bundleObservation?.MustShowPartialResult == true ||
-                    inspection is null || !inspection.Conclusive || cleaned is { Verified: false } && cleanup?.Declined != true ? "partial" : "finished",
+                    UninstallResultSummary.IsResidualPartial(cleanup,appId) ? "partial" : "finished",
                     UninstallResultSummary.Describe([outcome], cleanup) +
                     (bundleObservation is null ? "" :
                         Environment.NewLine + "Componentes OEM: " + bundleObservation.Message));

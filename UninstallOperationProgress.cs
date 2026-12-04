@@ -58,6 +58,26 @@ internal sealed class UninstallOperationStore
 
 internal static class UninstallResultSummary
 {
+    // Apenas apresentação: nunca escolher arbitrariamente um recibo
+    // duplicado nem usar esta classificação para autorizar limpeza.
+    private static (IntegratedResidualPlan? Plan,IntegratedCleanupResult? Result,bool Ambiguous)
+        EvidenceFor(ResidualBatchResult? batch,string appId)
+    {
+        var plans=batch?.Inspections?.Where(p=>p.Context.App.TechnicalId==appId).Take(2).ToArray()??[];
+        var results=batch?.Results.Where(r=>r.AppId==appId).Take(2).ToArray()??[];
+        bool ambiguous=plans.Length>1||results.Length>1;
+        return ambiguous?(null,null,true):(plans.SingleOrDefault(),results.SingleOrDefault(),false);
+    }
+
+    internal static bool IsResidualPartial(ResidualBatchResult? batch,string appId)
+    {
+        var evidence=EvidenceFor(batch,appId);
+        return evidence.Ambiguous||evidence.Plan is null||!evidence.Plan.Conclusive||
+            (batch?.Declined!=true&&(evidence.Result is {Verified:false}||
+                evidence.Result is {Cancelled:true}||
+                (evidence.Plan.Eligible>0&&evidence.Result is null)));
+    }
+
     internal static string Status(IReadOnlyList<UninstallOutcome> outcomes, ResidualBatchResult? cleanup, bool consent)
     {
         if (!consent) return "Operação cancelada — confira o resumo.";
@@ -70,8 +90,8 @@ internal static class UninstallResultSummary
                 ? "Operação parcialmente concluída — confira o resumo."
                 : "Desinstalação não concluída — confira o resumo.";
         if (cleanup is null || cleanup.Unavailable > 0 || cleanup.Inspections is null ||
-            outcomes.Any(o => cleanup.Inspections.Count(p => p.Context.App.TechnicalId ==
-                ResidualAppIdentity.From(o.Request.Original).TechnicalId) != 1) ||
+            outcomes.Any(o => IsResidualPartial(cleanup,ResidualAppIdentity.From(o.Request.Original).TechnicalId)) ||
+            cleanup.Results.GroupBy(r=>r.AppId,StringComparer.Ordinal).Any(g=>g.Count()>1) ||
             cleanup.Inspections.Any(p => !p.Conclusive) ||
             !cleanup.Declined && (cleanup.Results.Any(r => !r.Verified) || cleanup.Inspections.Any(p => p.Eligible > 0 &&
                 !cleanup.Results.Any(r => r.AppId == p.Context.App.TechnicalId))))
@@ -121,8 +141,14 @@ internal static class UninstallResultSummary
                 lines.Add(""); continue;
             }
             lines.Add("Desinstalação confirmada.");
-            var plan = batch?.Inspections?.SingleOrDefault(p => p.Context.App.TechnicalId == app.TechnicalId);
-            var result = batch?.Results.SingleOrDefault(r => r.AppId == app.TechnicalId);
+            var evidence=EvidenceFor(batch,app.TechnicalId);
+            if(evidence.Ambiguous)
+            {
+                lines.Add("Evidências de resíduos ambíguas: não foi possível confirmar um resultado único. Verificação parcial.");
+                lines.Add("");continue;
+            }
+            var plan=evidence.Plan;
+            var result=evidence.Result;
             if (result is not null)
             {
                 lines.Add(batch!.Declined ? "Você escolheu NÃO. Os resíduos foram preservados."
@@ -141,7 +167,9 @@ internal static class UninstallResultSummary
                 else if (plan.Assessment == ResidualAssessment.None) lines.Add("Nenhum resíduo encontrado nos locais verificados.");
                 else if (result is null && plan.Assessment == ResidualAssessment.Preserved)
                     lines.Add($"Resíduos encontrados e preservados por segurança: {plan.Preserved}.");
-                else if (result is null) lines.Add($"Resíduos removíveis encontrados: {plan.Eligible}. Limpeza não executada.");
+                else if (result is null) lines.Add(batch?.Declined==true
+                    ? $"Resíduos removíveis encontrados: {plan.Eligible}. Limpeza não autorizada."
+                    : $"Resíduos removíveis encontrados: {plan.Eligible}. Não há recibo que confirme a limpeza.");
                 lines.AddRange(plan.Problems.Select(Problem).Distinct());
             }
             lines.Add("");
