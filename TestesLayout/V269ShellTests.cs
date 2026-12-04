@@ -54,36 +54,36 @@ internal static class V269ShellTests
         Application.DoEvents();
 
         // Usa o mesmo HWND de teste já aberto, sem outro executor.
-        using (var bar = new DarkVScrollBar { Size = new Size(14, 120) })
+        using (var scrollFixture = new DarkVScrollBar { Size = new Size(14, 120) })
         {
-            host.Controls.Add(bar);
-            bar.BringToFront();
-            bar.SetMetrics(300, 100);
-            bar.Value = 80;
+            host.Controls.Add(scrollFixture);
+            scrollFixture.BringToFront();
+            scrollFixture.SetMetrics(300, 100);
+            scrollFixture.Value = 80;
             foreach (var theme in Enum.GetValues<V269Theme>())
             {
-                bar.ApplyAppScrollTheme(theme);
+                scrollFixture.ApplyAppScrollTheme(theme);
                 var palette = V269AppTable.ScrollColors(theme);
-                Check(bar.BackColor == palette.Track && bar.Width == 12 &&
-                    bar.AccessibleRole == AccessibleRole.ScrollBar && bar.Value == 80 &&
-                    bar.MaximumValue == 200,
+                Check(scrollFixture.BackColor == palette.Track && scrollFixture.Width == 12 &&
+                    scrollFixture.AccessibleRole == AccessibleRole.ScrollBar && scrollFixture.Value == 80 &&
+                    scrollFixture.MaximumValue == 200,
                     "REC-UX-SCROLL-THEME: tema preserva geometria, posição e acessibilidade.");
                 int invalidations = 0;
                 void CountInvalidation(object? sender, InvalidateEventArgs args) => invalidations++;
-                bar.Invalidated += CountInvalidation;
+                scrollFixture.Invalidated += CountInvalidation;
                 try
                 {
-                    for (int repeat = 0; repeat < 3; repeat++) bar.ApplyAppScrollTheme(theme);
+                    for (int repeat = 0; repeat < 3; repeat++) scrollFixture.ApplyAppScrollTheme(theme);
                     Check(invalidations == 0,
                         "REC-UX-SCROLL-THEME: reaplicar tema idêntico não invalida a barra.");
-                    bar.Width = 14;
-                    bar.ApplyAppScrollTheme(theme);
-                    Check(bar.Width == 12 && bar.Value == 80,
+                    scrollFixture.Width = 14;
+                    scrollFixture.ApplyAppScrollTheme(theme);
+                    Check(scrollFixture.Width == 12 && scrollFixture.Value == 80,
                         "REC-UX-SCROLL-THEME: restaura espessura modificada sem perder posição.");
                 }
-                finally { bar.Invalidated -= CountInvalidation; }
+                finally { scrollFixture.Invalidated -= CountInvalidation; }
             }
-            host.Controls.Remove(bar);
+            host.Controls.Remove(scrollFixture);
         }
 
         // Mesmo oráculo nativo dos painéis: alternar larguras sem perder
@@ -122,12 +122,34 @@ internal static class V269ShellTests
                         flowButton.BackColor==V269AppDetailStyle.Palette(theme).RightPanel,
                         "REC-UX-PANE-BUTTON: estilo estável não invalida.");
                     flowButton.ApplyAppStyle(false,theme,100);
-                    Check(flowButton.FlatStyle==FlatStyle.Standard&&flowButton.UseVisualStyleBackColor,
+                    Check(flowButton.FlatStyle==FlatStyle.Standard&&flowButton.BackColor==SystemColors.Control&&
+                        flowButton.FlatAppearance.BorderSize==1,
                         "REC-UX-PANE-BUTTON: retorno ao estilo nativo preservado.");
                 }
                 finally{flowButton.Invalidated-=CountFlowInvalidation;}
             }
             host.Controls.Remove(flowButton);
+        }
+
+        using (var historyRow=new V269AppHistoryRow(new V269AppPreviousResult(Guid.NewGuid(),
+            "Resultado de teste","Apenas apresentação.",true),null,false))
+        {
+            var button=historyRow.Controls.OfType<Button>().Single();
+            using var initialFont=new Font("Segoe UI",10f,FontStyle.Regular);
+            using var equivalentDerivedFont=new Font("Segoe UI",10f,FontStyle.Bold);
+            historyRow.Font=initialFont;
+            historyRow.ApplyMetrics(100,250);
+            var retainedFont=button.Font;
+            historyRow.Font=equivalentDerivedFont;
+            historyRow.ApplyMetrics(100,250);
+            Check(ReferenceEquals(retainedFont,button.Font)&&TextRenderer.MeasureText(button.Text,button.Font).Width>0,
+                "REC-UX-HISTORY-FONT: fonte derivada equivalente permanece viva.");
+            using var largerFont=new Font("Segoe UI",12f);
+            historyRow.Font=largerFont;
+            historyRow.ApplyMetrics(100,250);
+            Check(!ReferenceEquals(retainedFont,button.Font)&&TextRenderer.MeasureText(button.Text,button.Font).Width>0,
+                "REC-UX-HISTORY-FONT: mudança real atualiza a fonte e a medição.");
+            historyRow.Font=Control.DefaultFont;
         }
 
         Check(shell.Theme == V269Theme.AzulGf && shell.SelectedPage == V269Page.Inicio,

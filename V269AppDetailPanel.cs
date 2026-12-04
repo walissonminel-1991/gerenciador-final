@@ -65,7 +65,7 @@ internal sealed class V269AppFlowButton : Button
         var flat=active?FlatStyle.Flat:FlatStyle.Standard;
         var background=active?V269AppDetailStyle.Palette(theme).RightPanel:SystemColors.Control;
         int border=active?0:1;
-        if(_styleDpi==DeviceDpi&&_appStyle==active&&_theme==theme&&_percent==percent&&
+        if(active&&_styleDpi==DeviceDpi&&_appStyle==active&&_theme==theme&&_percent==percent&&
             FlatStyle==flat&&UseVisualStyleBackColor==!active&&FlatAppearance.BorderSize==border&&
             BackColor==background&&GetStyle(ControlStyles.UserPaint)==active&&
             GetStyle(ControlStyles.OptimizedDoubleBuffer)==active&&GetStyle(ControlStyles.ResizeRedraw)==active)return;
@@ -332,6 +332,7 @@ internal sealed class V269AppHistoryRow : TableLayoutPanel
     private readonly V269AppFlowButton _dismiss=new(false,true){Name="V269AppDismissResult",Text="Dispensar",FlatStyle=FlatStyle.Flat,
         AutoSize=false,UseVisualStyleBackColor=false,Anchor=AnchorStyles.Top|AnchorStyles.Right,Margin=Padding.Empty};
     private Font? _headingFont,_messageFont;
+    private (string Text,Font Font,int Dpi,int Width)? _dismissMeasurement;
     private Color _line;
     private int _percent=100;
     private V269Theme _theme=V269Theme.AzulGf;
@@ -357,18 +358,41 @@ internal sealed class V269AppHistoryRow : TableLayoutPanel
     private void ApplyFonts()
     {
         if(IsDisposed||Disposing)return;
-        var h=_headingFont;var m=_messageFont;
-        _headingFont=new Font(Font.FontFamily,Math.Max(1f,Font.SizeInPoints*11f/12f),FontStyle.Bold);
-        _messageFont=new Font(Font.FontFamily,Math.Max(1f,Font.SizeInPoints*10f/12f));
-        _heading.Font=_headingFont;_message.Font=_dismiss.Font=_messageFont;
-        h?.Dispose();m?.Dispose();
+        // Se o WinForms conservar a referência de uma fonte equivalente,
+        // descartar a antiga deixaria o Label/Button com fonte já liberada.
+        float headingSize=Math.Max(1f,Font.SizeInPoints*11f/12f);
+        float messageSize=Math.Max(1f,Font.SizeInPoints*10f/12f);
+        if(_headingFont is null||!_headingFont.FontFamily.Equals(Font.FontFamily)||_headingFont.SizeInPoints!=headingSize)
+        {
+            var next=new Font(Font.FontFamily,headingSize,FontStyle.Bold);
+            if(Equals(_headingFont,next))next.Dispose();
+            else
+            {
+                var old=_headingFont;_headingFont=next;_heading.Font=next;old?.Dispose();
+            }
+        }
+        if(_messageFont is null||!_messageFont.FontFamily.Equals(Font.FontFamily)||_messageFont.SizeInPoints!=messageSize)
+        {
+            var next=new Font(Font.FontFamily,messageSize);
+            if(Equals(_messageFont,next))next.Dispose();
+            else
+            {
+                var old=_messageFont;_messageFont=next;_message.Font=_dismiss.Font=next;
+                _dismissMeasurement=null;old?.Dispose();
+            }
+        }
     }
     internal void ApplyMetrics(int percent,int width)
     {
         int S(int n)=>V269AppTable.Scale(n,percent,DeviceDpi);
         _percent=percent;_dismiss.ApplyAppStyle(true,_theme,percent);
         Margin=Padding.Empty;Padding=new Padding(0,S(8),0,S(8));
-        int symbol=S(23),button=Math.Max(S(65),TextRenderer.MeasureText(_dismiss.Text,_dismiss.Font).Width+S(12));
+        var font=_dismiss.Font;
+        string text=_dismiss.Text;
+        if(_dismissMeasurement is not {} cached||cached.Text!=text||
+            !ReferenceEquals(cached.Font,font)||cached.Dpi!=_dismiss.DeviceDpi)
+            _dismissMeasurement=(text,font,_dismiss.DeviceDpi,TextRenderer.MeasureText(text,font).Width);
+        int symbol=S(23),button=Math.Max(S(65),_dismissMeasurement.Value.Width+S(12));
         ColumnStyles[0].Width=symbol;ColumnStyles[2].Width=button;
         MaximumSize=new Size(Math.Max(1,width),0);
         _heading.MaximumSize=_message.MaximumSize=new Size(Math.Max(1,width-symbol-button-S(7)),0);
