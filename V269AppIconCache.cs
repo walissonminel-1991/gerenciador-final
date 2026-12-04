@@ -85,6 +85,7 @@ internal sealed class V269AppIconCache : IDisposable
         _completed=completed;
         owner.VisibleChanged+=OwnerVisibilityChanged;
         owner.HandleCreated+=OwnerHandleCreated;
+        owner.Disposed+=OwnerDisposed;
     }
 
     private static async Task<byte[]?> ReadAsync(V269IconRequest source) =>
@@ -286,9 +287,13 @@ internal sealed class V269AppIconCache : IDisposable
             NotSupportedException or ExternalException or System.Security.SecurityException){return null;}
         finally{if(small!=IntPtr.Zero)DestroyIcon(small);}
     }
+    private void OwnerDisposed(object? sender,EventArgs e)=>Dispose();
+
     public void Dispose()
     {
+        if(_disposed)return;
         _disposed=true;
+        owner.Disposed-=OwnerDisposed;
         owner.VisibleChanged-=OwnerVisibilityChanged;
         owner.HandleCreated-=OwnerHandleCreated;
         _activeRead=null;_activeSource=null;

@@ -32,6 +32,7 @@ internal sealed class V269TextScrollHost : Panel
         _editor.TextChanged += (_, _) => Reflow();
         _editor.FontChanged += (_, _) => Reflow();
         _editor.HandleCreated += (_, _) => Reflow();
+        _editor.HandleDestroyed += (_, _) => CancelScheduledPosition();
         _editor.MouseWheel += (_, _) => SchedulePosition();
         _editor.KeyUp += (_, _) => SchedulePosition();
         _editor.MouseUp += (_, _) => SchedulePosition();
@@ -49,6 +50,7 @@ internal sealed class V269TextScrollHost : Panel
         if (_ownScroll != ownScroll)
         {
             _ownScroll = ownScroll;
+            CancelScheduledPosition();
             Reflow();
         }
     }
@@ -95,12 +97,17 @@ internal sealed class V269TextScrollHost : Panel
         !_editor.IsDisposed && !_editor.Disposing && _editor.IsHandleCreated &&
         _editor.Visible && !_arranging;
 
+    private void CancelScheduledPosition()
+    {
+        _scheduleGeneration++;
+        _scheduled=false;
+    }
+
     protected override void OnHandleDestroyed(EventArgs e)
     {
         // Uma mensagem enviada ao HWND antigo pode nunca ser despachada.
         // Invalidar sua identidade sem interferir na próxima solicitação.
-        _scheduleGeneration++;
-        _scheduled=false;
+        CancelScheduledPosition();
         base.OnHandleDestroyed(e);
     }
 
@@ -111,22 +118,23 @@ internal sealed class V269TextScrollHost : Panel
         _scheduled = true;
         try
         {
-            BeginInvoke((Action)(() =>
-            {
-                if(generation!=_scheduleGeneration)return;
-                _scheduled = false;
-                // O painel pode ter sido ocultado ou transferido para a
-                // rolagem externa enquanto a mensagem aguardava despacho.
-                if (!CanSynchronizePosition()) return;
-                _arranging = true;
-                try { _scroll.Value = Query(EM_GETFIRSTVISIBLELINE); }
-                finally { _arranging = false; }
-            }));
+            BeginInvoke((Action)(() => ApplyScheduledPosition(generation)));
         }
         catch (InvalidOperationException)
         {
             if(generation==_scheduleGeneration)_scheduled=false;
         }
+    }
+
+    private void ApplyScheduledPosition(long generation)
+    {
+        // Uma entrega antiga não pode consumir a reserva de outra geração.
+        if(generation!=_scheduleGeneration)return;
+        _scheduled = false;
+        if (!CanSynchronizePosition()) return;
+        _arranging = true;
+        try { _scroll.Value = Query(EM_GETFIRSTVISIBLELINE); }
+        finally { _arranging = false; }
     }
 }
 

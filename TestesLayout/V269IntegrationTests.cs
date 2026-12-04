@@ -760,6 +760,24 @@ internal static class V269IntegrationTests
         Application.DoEvents();
         Require(!Pending()&&CanSync()&&scroll.Visible,
             "REC-UX-SCROLL-HWND: nova entrega encerra pendência");
+        // Uma entrega enfileirada antes de mudar o dono da rolagem não
+        // pode consumir a reserva da geração posterior.
+        var apply = typeof(V269TextScrollHost).GetMethod("ApplyScheduledPosition",BindingFlags.Instance|BindingFlags.NonPublic)!;
+        schedule.Invoke(host,[]);
+        Require((bool)scheduled.GetValue(host)!,"REC-SCROLL-POSITION: entrega inicial reservada");
+        long oldGeneration=(long)generation.GetValue(host)!;
+        host.Configure(V269Theme.Claro,false);
+        Require(!(bool)scheduled.GetValue(host)! && !scroll.Visible,
+            "REC-SCROLL-POSITION: trocar ownership cancela entrega antiga");
+        host.Configure(V269Theme.Claro,true);
+        schedule.Invoke(host,[]);
+        Require((bool)scheduled.GetValue(host)!,"REC-SCROLL-POSITION: nova geração aceita entrega");
+        apply.Invoke(host,[oldGeneration]);
+        Require((bool)scheduled.GetValue(host)!,
+            "REC-SCROLL-POSITION: callback antigo não consome reserva nova");
+        Application.DoEvents();
+        Require(!(bool)scheduled.GetValue(host)! && scroll.Visible,
+            "REC-SCROLL-POSITION: callback atual conclui e conserva barra");
         window.Close();
         using var reviewWindow = new Form { ClientSize = new Size(300,160), ShowInTaskbar = false };
         var reviewContent = new Panel();
@@ -3630,8 +3648,34 @@ internal static class V269IntegrationTests
             "REC-UX-ICON-FAULT: falha conhecida não é reenfileirada a cada pintura");
     }
 
+    private static void VerifyAppIconOwnerDisposal()
+    {
+        using var owner=new Control();
+        _=owner.Handle;
+        var delayed=new TaskCompletionSource<byte[]?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        int reads=0, publications=0;
+        using var cache=new V269AppIconCache(owner,_=>
+        {Interlocked.Increment(ref reads);return delayed.Task;},(_,_)=>publications++);
+        cache.Get(@"C:\GF\owner-one.ico");
+        cache.Get(@"C:\GF\owner-two.ico");
+        var watch=System.Diagnostics.Stopwatch.StartNew();
+        while(Volatile.Read(ref reads)==0&&watch.Elapsed<TimeSpan.FromSeconds(5))
+        {Application.DoEvents();Thread.Sleep(5);}
+        Require(Volatile.Read(ref reads)==1&&cache.PendingCount==2,"REC-ICON-OWNER: leitura ativa e fila");
+        owner.Dispose();
+        Require(cache.PendingCount==0,"REC-ICON-OWNER: descarte do proprietário limpa pendências");
+        delayed.SetResult(null);
+        cache.Get(@"C:\GF\owner-three.ico");
+        Application.DoEvents();
+        Require(cache.PendingCount==0&&Volatile.Read(ref reads)==1&&publications==0,
+            "REC-ICON-OWNER: cache descartado não aceita nem publica leituras");
+        cache.Dispose();
+        Console.WriteLine("PASS REC-ICON-OWNER: descarte idempotente e fila sintética.");
+    }
+
     private static void VerifyAppIconSources()
     {
+        VerifyAppIconOwnerDisposal();
         VerifyAppIconQueueVisibility();
         VerifyAppIconFailureRecovery();
         VerifyAppIconHandleRecovery();
