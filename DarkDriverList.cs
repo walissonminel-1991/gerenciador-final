@@ -178,13 +178,16 @@ internal sealed partial class DarkDriverList : Control
 
     internal void SetItems(IEnumerable<DriverInventoryEntry> items)
     {
+        // Preservar a fotografia anterior se a enumeração falhar; inclusive
+        // quando o chamador deriva o filtro da própria coleção Items.
+        var snapshot = items.ToArray();
         DriverInventoryEntry? selected = SelectedItem;
         bool unambiguousBefore = selected is not null &&
             !string.IsNullOrWhiteSpace(selected.DeviceId) &&
             _items.Count(item => string.Equals(item.DeviceId, selected.DeviceId,
                 StringComparison.OrdinalIgnoreCase)) == 1;
         _items.Clear();
-        _items.AddRange(items);
+        _items.AddRange(snapshot);
         _offeredDevices.Clear();
         _offerVersions.Clear();
         _eligibleUpdateDevices.Clear();
@@ -308,19 +311,22 @@ internal sealed partial class DarkDriverList : Control
             DrawTable(e.Graphics, e.ClipRectangle);
             return;
         }
-        e.Graphics.Clear(BackColor);
+        using (var background = new SolidBrush(BackColor))
+            e.Graphics.FillRectangle(background, e.ClipRectangle);
         int width = ContentWidth;
-        using Region previousClip = e.Graphics.Clip;
-        e.Graphics.SetClip(new Rectangle(0, 0, width, ClientSize.Height));
+        var dirtyRows = Rectangle.Intersect(e.ClipRectangle, new Rectangle(0, 0, width, ClientSize.Height));
+        if (dirtyRows.IsEmpty) return;
+        var saved = e.Graphics.Save();
+        e.Graphics.SetClip(dirtyRows, CombineMode.Intersect);
         try
         {
-            int first = Math.Max(0, _scrollOffset / RowHeight);
-            int last = Math.Min(_items.Count - 1, (_scrollOffset + ClientSize.Height) / RowHeight);
+            int first = Math.Max(0, (_scrollOffset + dirtyRows.Top) / RowHeight);
+            int last = Math.Min(_items.Count - 1, (_scrollOffset + dirtyRows.Bottom - 1) / RowHeight);
             for (int index = first; index <= last; index++)
                 DrawCard(e.Graphics, new Rectangle(0, index * RowHeight - _scrollOffset,
                     width, RowHeight), _items[index], index == _selectedIndex);
         }
-        finally { e.Graphics.Clip = previousClip; }
+        finally { e.Graphics.Restore(saved); }
     }
 
     private void DrawCard(Graphics canvas, Rectangle bounds, DriverInventoryEntry item,
@@ -353,10 +359,10 @@ internal sealed partial class DarkDriverList : Control
         string initial = string.IsNullOrWhiteSpace(item.DeviceName) && deviceName == DriverHardwareCatalog.UnknownName
             ? "?" : deviceName[0].ToString().ToUpperInvariant();
         TextRenderer.DrawText(canvas, initial, _markFont, emblem, ForeColor,
-            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
+            TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.PreserveGraphicsClipping);
         Color muted = selected ? Color.White : palette.SecondaryText;
         const TextFormatFlags textFlags = TextFormatFlags.SingleLine |
-            TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter;
+            TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter | TextFormatFlags.PreserveGraphicsClipping;
         TextRenderer.DrawText(canvas, deviceName,
             _titleFont, DriverRowGeometry.Text(bounds, dpi, 4, 19),
             selected ? Color.White : palette.Text, textFlags);
@@ -389,7 +395,7 @@ internal sealed partial class DarkDriverList : Control
                 new Rectangle(status.Left + Scale(12), status.Top,
                     Math.Max(1, status.Width - Scale(12)), status.Height),
                 dot, TextFormatFlags.NoPrefix | TextFormatFlags.VerticalCenter |
-                TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis);
+                TextFormatFlags.SingleLine | TextFormatFlags.EndEllipsis | TextFormatFlags.PreserveGraphicsClipping);
 
         DrawAction(canvas, DriverRowGeometry.Update(bounds, dpi, _actionFont),
             "Atualizar", V269ActionKind.Atualizar, eligible);
@@ -409,7 +415,7 @@ internal sealed partial class DarkDriverList : Control
         canvas.DrawPath(border, shape);
         TextRenderer.DrawText(canvas, text, _actionFont, bounds, color,
             TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter |
-            TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
+            TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.PreserveGraphicsClipping);
     }
 
     private (int Index, DriverCardAction? Action) HitTest(Point position)

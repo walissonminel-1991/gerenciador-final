@@ -620,12 +620,15 @@ internal sealed class DarkProgramList : Control
 
     public void SetItems(IEnumerable<ProgramEntry> entries)
     {
+        // Materializar antes de alterar seleção/coleção: a entrada pode ser
+        // uma consulta preguiçosa sobre Items, ou falhar durante a enumeração.
+        var snapshot=entries.ToArray();
         ResetActionVisuals();
         ProgramEntry? prior = SelectedItem;
         _items.Clear();
         _paintedOperations.Clear();
         _paintedUninstalls.Clear();
-        _items.AddRange(entries);
+        _items.AddRange(snapshot);
         RefreshOperations();
         int oldSelected = _selectedIndex;
         _selectedIndex = prior is null ? -1 : _items.FindIndex(x => ReferenceEquals(x, prior));
@@ -679,18 +682,25 @@ internal sealed class DarkProgramList : Control
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        e.Graphics.Clear(BackColor);
+        using(var background=new SolidBrush(BackColor))
+            e.Graphics.FillRectangle(background,e.ClipRectangle);
         int contentWidth=ContentWidth;
-        var original=e.Graphics.Clip;
-        if(_tableMode)
+        using var original=e.Graphics.Clip;
+        var header=new Rectangle(0,0,contentWidth,TableHeaderHeight);
+        if(_tableMode&&e.ClipRectangle.IntersectsWith(header))
         {
-            e.Graphics.SetClip(new Rectangle(0,0,contentWidth,TableHeaderHeight),CombineMode.Intersect);
-            using var headerFont=new Font(Font,FontStyle.Bold);
-            V269AppTable.DrawHeader(e.Graphics,new Rectangle(-HorizontalOffset,0,LogicalWidth,TableHeaderHeight),
-                _tableOptions,headerFont,DeviceDpi,TableCompact);
-            e.Graphics.Clip=original;
+            try
+            {
+                e.Graphics.SetClip(header,CombineMode.Intersect);
+                using var headerFont=new Font(Font,FontStyle.Bold);
+                V269AppTable.DrawHeader(e.Graphics,new Rectangle(-HorizontalOffset,0,LogicalWidth,TableHeaderHeight),
+                    _tableOptions,headerFont,DeviceDpi,TableCompact);
+            }
+            finally { e.Graphics.Clip=original; }
         }
-        e.Graphics.SetClip(new Rectangle(0,TableHeaderHeight,contentWidth,RowsHeight),CombineMode.Intersect);
+        var dirtyRows=Rectangle.Intersect(e.ClipRectangle,new Rectangle(0,TableHeaderHeight,contentWidth,RowsHeight));
+        if(dirtyRows.IsEmpty)return;
+        e.Graphics.SetClip(dirtyRows,CombineMode.Intersect);
         try
         {
             if (_itemHeight <= 0 || ClientSize.Height <= 0) return;
@@ -700,8 +710,8 @@ internal sealed class DarkProgramList : Control
                     V269AppTable.Colors(_tableOptions.Theme).Ink,TextFormatFlags.WordBreak|TextFormatFlags.HorizontalCenter|TextFormatFlags.VerticalCenter|TextFormatFlags.NoPrefix|TextFormatFlags.PreserveGraphicsClipping);
                 return;
             }
-            int first = Math.Max(0, _scrollOffset / _itemHeight);
-            int last = Math.Min(_items.Count - 1, (_scrollOffset + RowsHeight) / _itemHeight);
+            int first = Math.Max(0, (_scrollOffset + dirtyRows.Top - TableHeaderHeight) / _itemHeight);
+            int last = Math.Min(_items.Count - 1, (_scrollOffset + dirtyRows.Bottom - 1 - TableHeaderHeight) / _itemHeight);
             for (int i = first; i <= last; i++)
             {
                 var rect=RowBounds(i);
@@ -710,7 +720,7 @@ internal sealed class DarkProgramList : Control
                     i == _selectedIndex ? DrawItemState.Selected : DrawItemState.Default));
             }
         }
-        finally { e.Graphics.Clip = original; original.Dispose(); }
+        finally { e.Graphics.Clip = original; }
     }
 
     // A mudanca de hover altera apenas os botoes da linha anterior/atual.
