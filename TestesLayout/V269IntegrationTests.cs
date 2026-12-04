@@ -3399,7 +3399,14 @@ internal static class V269IntegrationTests
         trayMenu.Disposed += (_, _) => trayMenuReleased = true;
         Require(watcher.GetValue(fixture) is Action && !(bool)reliabilityDisposed.GetValue(reliability)!,
             "recursos registrados antes do descarte direto");
+        // Token sintético de espera; nenhum reparo ou consulta real.
+        var repairWait=typeof(MainForm).GetField("_v269RepairWait",flags)!;
+        using var wait=new CancellationTokenSource();
+        repairWait.SetValue(fixture,wait);
         fixture.Dispose();
+        Require(wait.IsCancellationRequested,
+            "REC-REPAIR-DISPOSE: descarte da página cancela somente a espera");
+        repairWait.SetValue(fixture,null);
         Require(watcher.GetValue(fixture) is null && timerReleased &&
             (bool)reliabilityDisposed.GetValue(reliability)! &&
             trayReleased && trayMenuReleased && trayField.GetValue(fixture) is null &&
