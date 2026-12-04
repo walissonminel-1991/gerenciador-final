@@ -161,22 +161,41 @@ internal sealed class V269SystemSwitch : Button
         // ButtonBase é Opaque por padrão. Nosso OnPaint não cobre o fundo inteiro.
         SetStyle(ControlStyles.Opaque, false);
     }
-    internal void ApplyOptions(V269AppearanceOptions options){_options=options.Normalize();Invalidate();}
-    internal void SetState(bool? state){State=state;AccessibleDescription=state is true?"Ativada":state is false?"Desativada":"Indisponível";Invalidate();}
+    internal void ApplyOptions(V269AppearanceOptions options)
+    {
+        var next=options.Normalize();
+        bool changed=_options.Theme!=next.Theme;
+        _options=next;
+        if(changed)Invalidate();
+    }
+    internal void SetState(bool? state)
+    {
+        bool changed=State!=state;
+        State=state;
+        string description=state is true?"Ativada":state is false?"Desativada":"Indisponível";
+        if(AccessibleDescription!=description)AccessibleDescription=description;
+        if(changed)Invalidate();
+    }
     protected override void OnPaint(PaintEventArgs e)
     {
         if(Width<6||Height<6)return;
-        var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
-        var p=V269VisualTokens.ForTheme(_options.Theme);
-        var rect=new Rectangle(1,1,Width-3,Height-3);
-        using var shape=V269Shell.Rounded(rect,rect.Height/2);
-        Color fill=State==true?p.Accent:p.Border;
-        using var b=new SolidBrush(fill);using var line=new Pen(p.SecondaryText);
-        g.FillPath(b,shape);g.DrawPath(line,shape);
-        int n=Math.Max(1,Height-8),x=State==true?Width-n-4:4;
-        using var knob=new SolidBrush(State is null? p.SecondaryText:Color.White);
-        g.FillEllipse(knob,x,(Height-n)/2,n,n);
-        if(Focused&&ShowFocusCues)ControlPaint.DrawFocusRectangle(g,ClientRectangle);
+        var g=e.Graphics;
+        var saved=g.Save();
+        try
+        {
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            var p=V269VisualTokens.ForTheme(_options.Theme);
+            var rect=new Rectangle(1,1,Width-3,Height-3);
+            using var shape=V269Shell.Rounded(rect,rect.Height/2);
+            Color fill=State==true?p.Accent:p.Border;
+            using var b=new SolidBrush(fill);using var line=new Pen(p.SecondaryText);
+            g.FillPath(b,shape);g.DrawPath(line,shape);
+            int n=Math.Max(1,Height-8),x=State==true?Width-n-4:4;
+            using var knob=new SolidBrush(State is null? p.SecondaryText:Color.White);
+            g.FillEllipse(knob,x,(Height-n)/2,n,n);
+            if(Focused&&ShowFocusCues)ControlPaint.DrawFocusRectangle(g,ClientRectangle);
+        }
+        finally { g.Restore(saved); }
     }
 }
 

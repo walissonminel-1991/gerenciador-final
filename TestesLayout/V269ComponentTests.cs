@@ -10,6 +10,7 @@ internal static class V269ComponentTests
 {
     internal static void Run(Form host, V269Shell shell)
     {
+        VerifySystemSwitchPresentation(host);
         using var update = new V269ActionButton(V269ActionKind.Atualizar);
         using var remove = new V269ActionButton(V269ActionKind.Remover);
         host.Controls.Add(update);
@@ -189,6 +190,52 @@ internal static class V269ComponentTests
         }
 
         Console.WriteLine("PASS UI-V269-COMPONENTES: 3 temas, pode/não pode, botões, preferências e acessibilidade.");
+    }
+
+    private static void VerifySystemSwitchPresentation(Form host)
+    {
+        using var toggle=new V269SystemSwitch("FixtureSwitch","Somente visual"){Size=new Size(60,28)};
+        host.Controls.Add(toggle);
+        try
+        {
+            _=toggle.Handle;
+            var options=V269AppearanceOptions.Default;
+            toggle.ApplyOptions(options);
+            toggle.SetState(null);
+            int invalidations=0,clicks=0;
+            toggle.Invalidated+=(_,_)=>invalidations++;
+            toggle.Click+=(_,_)=>clicks++;
+            toggle.ApplyOptions(options);toggle.SetState(null);
+            Check(invalidations==0&&toggle.AccessibleDescription=="Indisponível",
+                "REC-SWITCH-IDEMPOTENT: repetição conserva estado sem pintura");
+            toggle.SetState(true);
+            Check(invalidations>0&&toggle.State==true&&toggle.AccessibleDescription=="Ativada",
+                "REC-SWITCH-IDEMPOTENT: alteração real repinta e anuncia");
+            invalidations=0;toggle.SetState(true);
+            Check(invalidations==0,"REC-SWITCH-IDEMPOTENT: estado ativo repetido não repinta");
+            toggle.SetState(false);
+            Check(invalidations>0&&toggle.AccessibleDescription=="Desativada"&&clicks==0,
+                "REC-SWITCH-IDEMPOTENT: mudança de apresentação não aciona comando");
+            invalidations=0;
+            toggle.ApplyOptions(options with { Theme=V269Theme.Dark });
+            Check(invalidations>0,"REC-SWITCH-IDEMPOTENT: tema diferente repinta");
+            using var bitmap=new Bitmap(100,60);
+            using var graphics=Graphics.FromImage(bitmap);
+            graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.None;
+            graphics.TranslateTransform(5,7);
+            graphics.SetClip(new Rectangle(0,0,40,28));
+            using var before=graphics.Transform;
+            var clip=graphics.ClipBounds;
+            using var args=new PaintEventArgs(graphics,new Rectangle(0,0,40,28));
+            typeof(V269SystemSwitch).GetMethod("OnPaint",System.Reflection.BindingFlags.Instance|
+                System.Reflection.BindingFlags.NonPublic)!.Invoke(toggle,[args]);
+            using var after=graphics.Transform;
+            Check(graphics.SmoothingMode==System.Drawing.Drawing2D.SmoothingMode.None&&
+                before.Elements.SequenceEqual(after.Elements)&&graphics.ClipBounds==clip,
+                "REC-SWITCH-IDEMPOTENT: estado GDI do chamador preservado");
+        }
+        finally {host.Controls.Remove(toggle);}
+        Console.WriteLine("PASS REC-SWITCH-IDEMPOTENT: estado, tema e GDI sintéticos.");
     }
 
     private static void Check(bool ok, string message)
