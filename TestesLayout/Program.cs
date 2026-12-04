@@ -301,6 +301,34 @@ internal static class LayoutTests
             DarkLogView.NormalizeWindowsLineBreaks("um\r\n\r\ndois") != "um\r\n\r\ndois" ||
             DarkLogView.NormalizeWindowsLineBreaks("um\rdois") != "um\r\ndois")
             throw new Exception("Normalizacao de paragrafo WinForms falhou.");
+        // Fonte criada pelo log deve ser liberada; a fonte explicativa
+        // emprestada continua utilizável pelo chamador após o descarte.
+        using (var readableFont = new Font("Segoe UI", 10f))
+        {
+            var view = new DarkLogView();
+            var ownedField = typeof(DarkLogView).GetField("_ownedEditorFont",
+                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+            var owned = (Font)ownedField.GetValue(view)!;
+            try
+            {
+                if (owned.GetHeight(96f) <= 0)
+                    throw new Exception("REC-GDI-LOG-FONT: fonte original inválida.");
+                view.UseReadableFont(readableFont);
+                view.AppendText("Texto sintético pendente.");
+                view.Dispose();
+                if (ownedField.GetValue(view) is not null)
+                    throw new Exception("REC-GDI-LOG-FONT: propriedade da fonte não liberada.");
+                bool released = false;
+                try { _ = owned.GetHeight(96f); }
+                catch (ArgumentException) { released = true; }
+                catch (ObjectDisposedException) { released = true; }
+                if (!released || readableFont.GetHeight(96f) <= 0)
+                    throw new Exception("REC-GDI-LOG-FONT: descarte da fonte própria ou da emprestada incorreto.");
+                view.FlushPending();
+                view.AppendText("Após descarte.");
+            }
+            finally { view.Dispose(); }
+        }
         // Permite experimentar a contribuicao sem gravar dados ou autorizar coleta.
         string dryRunFolder = Path.Combine(Path.GetTempPath(),
             "GF-Preview-Only-" + Guid.NewGuid().ToString("N"));

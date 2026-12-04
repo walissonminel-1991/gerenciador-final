@@ -886,6 +886,8 @@ internal sealed class DarkLogView : UserControl
     private static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
 
     private readonly TextBox _editor = new();
+    // A fonte padrão pertence ao log; UseReadableFont recebe fonte emprestada.
+    private Font? _ownedEditorFont;
     private readonly DarkVScrollBar _scroll = new();
     private readonly System.Windows.Forms.Timer _renderTimer = new() { Interval = 85 };
     private readonly BoundedLogText _pending = new();
@@ -911,7 +913,8 @@ internal sealed class DarkLogView : UserControl
         _editor.BorderStyle = BorderStyle.None;
         _editor.BackColor = BackColor;
         _editor.ForeColor = Color.FromArgb(237, 243, 250);
-        _editor.Font = new Font("Consolas", 8.5F);
+        _ownedEditorFont = new Font("Consolas", 8.5F);
+        _editor.Font = _ownedEditorFont;
         _editor.Dock = DockStyle.Fill;
         _editor.Margin = Padding.Empty;
         _scroll.Dock = DockStyle.Right;
@@ -963,7 +966,7 @@ internal sealed class DarkLogView : UserControl
     // A fila existe so em memoria; nao interfere no arquivo DiagnosticTrace.
     public void AppendText(string text)
     {
-        if (IsDisposed || string.IsNullOrEmpty(text)) return;
+        if (IsDisposed || Disposing || string.IsNullOrEmpty(text)) return;
         _pending.Append(text);
         if (!_renderTimer.Enabled) _renderTimer.Start();
     }
@@ -1000,8 +1003,9 @@ internal sealed class DarkLogView : UserControl
 
     internal void FlushPending()
     {
+        if (IsDisposed || Disposing || _editor.IsDisposed || _editor.Disposing) return;
         _renderTimer.Stop();
-        if (IsDisposed || _editor.IsDisposed || _pending.Length == 0) return;
+        if (_pending.Length == 0) return;
         string batch = _pending.ToString();
         bool truncated = _pending.Truncated;
         _pending.Clear();
@@ -1021,14 +1025,14 @@ internal sealed class DarkLogView : UserControl
 
     private void ScheduleSync()
     {
-        if (IsDisposed || !IsHandleCreated || _syncScheduled) return;
+        if (IsDisposed || Disposing || !IsHandleCreated || _syncScheduled) return;
         _syncScheduled = true;
         try
         {
             BeginInvoke((Action)(() =>
             {
                 _syncScheduled = false;
-                if (!IsDisposed && !_renderTimer.Enabled) SyncMetrics();
+                if (!IsDisposed && !Disposing && !_renderTimer.Enabled) SyncMetrics();
             }));
         }
         catch (InvalidOperationException) { _syncScheduled = false; }
@@ -1036,7 +1040,8 @@ internal sealed class DarkLogView : UserControl
 
     private void SyncMetrics()
     {
-        if (IsDisposed || !_editor.IsHandleCreated || _syncing) return;
+        if (IsDisposed || Disposing || _editor.IsDisposed || _editor.Disposing ||
+            !_editor.IsHandleCreated || _syncing) return;
         _syncing = true;
         try
         {
@@ -1059,12 +1064,20 @@ internal sealed class DarkLogView : UserControl
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing)
+        if (disposing && !IsDisposed && !Disposing)
         {
             _renderTimer.Stop();
             _renderTimer.Dispose();
+            _pending.Clear();
         }
+        // Primeiro liberar o editor e seus recursos nativos; nunca descartar
+        // a fonte fornecida por um chamador ou herdada do contêiner.
         base.Dispose(disposing);
+        if (disposing && IsDisposed)
+        {
+            _ownedEditorFont?.Dispose();
+            _ownedEditorFont = null;
+        }
     }
 }
 
