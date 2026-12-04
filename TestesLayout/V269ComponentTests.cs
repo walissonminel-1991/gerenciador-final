@@ -10,6 +10,8 @@ internal static class V269ComponentTests
 {
     internal static void Run(Form host, V269Shell shell)
     {
+        VerifyLastTabsFontLifetime();
+        VerifySystemSwitchPresentation(host);
         VerifyToolCardGraphicsState();
         VerifyMemoryChartSnapshot(host);
         VerifyToolbarPressLifetime();
@@ -390,6 +392,78 @@ internal static class V269ComponentTests
             Check(changed>0,"REC-TOOL-GDI: cartão continua desenhado");
         }
         Console.WriteLine("PASS REC-TOOL-GDI: estado gráfico e recorte nos três temas.");
+    }
+
+    private static void VerifySystemSwitchPresentation(Form host)
+    {
+        using var toggle=new V269SystemSwitch("FixtureSwitch","Somente visual"){Size=new Size(60,28)};
+        host.Controls.Add(toggle);
+        try
+        {
+            _=toggle.Handle;
+            var options=V269AppearanceOptions.Default;
+            toggle.ApplyOptions(options);
+            toggle.SetState(null);
+            int invalidations=0,clicks=0;
+            toggle.Invalidated+=(_,_)=>invalidations++;
+            toggle.Click+=(_,_)=>clicks++;
+            toggle.ApplyOptions(options);toggle.SetState(null);
+            Check(invalidations==0&&toggle.AccessibleDescription=="Indisponível",
+                "REC-SWITCH-IDEMPOTENT: repetição conserva estado sem pintura");
+            toggle.SetState(true);
+            Check(invalidations>0&&toggle.State==true&&toggle.AccessibleDescription=="Ativada",
+                "REC-SWITCH-IDEMPOTENT: alteração real repinta e anuncia");
+            invalidations=0;toggle.SetState(true);
+            Check(invalidations==0,"REC-SWITCH-IDEMPOTENT: estado ativo repetido não repinta");
+            toggle.SetState(false);
+            Check(invalidations>0&&toggle.AccessibleDescription=="Desativada"&&clicks==0,
+                "REC-SWITCH-IDEMPOTENT: mudança de apresentação não aciona comando");
+            invalidations=0;
+            toggle.ApplyOptions(options with { Theme=V269Theme.Dark });
+            Check(invalidations>0,"REC-SWITCH-IDEMPOTENT: tema diferente repinta");
+            using var bitmap=new Bitmap(100,60);
+            using var graphics=Graphics.FromImage(bitmap);
+            graphics.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.None;
+            graphics.TranslateTransform(5,7);
+            graphics.SetClip(new Rectangle(0,0,40,28));
+            using var before=graphics.Transform;
+            var clip=graphics.ClipBounds;
+            using var args=new PaintEventArgs(graphics,new Rectangle(0,0,40,28));
+            typeof(V269SystemSwitch).GetMethod("OnPaint",System.Reflection.BindingFlags.Instance|
+                System.Reflection.BindingFlags.NonPublic)!.Invoke(toggle,[args]);
+            using var after=graphics.Transform;
+            Check(graphics.SmoothingMode==System.Drawing.Drawing2D.SmoothingMode.None&&
+                before.Elements.SequenceEqual(after.Elements)&&graphics.ClipBounds==clip,
+                "REC-SWITCH-IDEMPOTENT: estado GDI do chamador preservado");
+        }
+        finally {host.Controls.Remove(toggle);}
+        Console.WriteLine("PASS REC-SWITCH-IDEMPOTENT: estado, tema e GDI sintéticos.");
+    }
+
+    private static void VerifyLastTabsFontLifetime()
+    {
+        const System.Reflection.BindingFlags flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+        using var card=new V269StartupCard("Fixture","Descrição","power","Consultar",false,null,false);
+        using var heading=new V269ModuleHeading("Fixture","memory");
+        foreach(var entry in new[]{(Control:(Control)card, Fields:new[]{"_titleFont","_hintFont"}),
+            (Control:(Control)heading, Fields:new[]{"_ownedFont"})})
+        {
+            var fields=entry.Fields.Select(name=>entry.Control.GetType().GetField(name,flags)!).ToArray();
+            var fonts=fields.Select(field=>(Font)field.GetValue(entry.Control)!).ToArray();
+            Check(fonts.All(font=>font.GetHeight()>0),"REC-LASTTABS-FONT: fontes válidas antes do descarte");
+            bool observed=false;
+            entry.Control.Disposed+=(_,_) =>
+            {
+                Check(fonts.All(font=>font.GetHeight()>0),
+                    "REC-LASTTABS-FONT: fontes permanecem válidas durante descarte nativo");
+                observed=true;
+            };
+            entry.Control.Dispose();
+            Check(observed&&fields.All(field=>field.GetValue(entry.Control) is null),
+                "REC-LASTTABS-FONT: referências liberadas após Dispose");
+            entry.Control.Dispose();
+        }
+        Console.WriteLine("PASS REC-LASTTABS-FONT: ordem e descarte idempotente sintéticos.");
     }
 
     private static void Check(bool ok, string message)

@@ -112,7 +112,7 @@ internal sealed class GfMonitorStandalone : ApplicationContext
     private LiveHardwareMonitor? _collector;
     private CancellationTokenSource? _activeRead;
     private EventWaitHandle? _launch;
-    private bool _initialLaunch = true;
+    private bool _initialLaunch = true, _disposed;
     private HardwareSensorPortfolio? _snapshot;
     private long _nextCpu, _nextGpu, _generation;
     private WddmGpuKey? _selectedGpu;
@@ -135,6 +135,7 @@ internal sealed class GfMonitorStandalone : ApplicationContext
 
     private async void OnTick(object? sender, EventArgs e)
     {
+        if (_disposed) return;
         if (GfMonitorSessionLease.IsPresent(GfMonitorSessionLease.Shell))
         {
             if (_initialLaunch && _launch is null)
@@ -142,7 +143,10 @@ internal sealed class GfMonitorStandalone : ApplicationContext
                 try { _launch = GfMonitorSessionLease.RequestLaunch(); }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
             }
-            if (_activeRead is { } read) read.Cancel();
+            if (_activeRead is { } read)
+            {
+                if (!read.IsCancellationRequested) read.Cancel();
+            }
             else ReleaseMonitor();
             return;
         }
@@ -199,8 +203,8 @@ internal sealed class GfMonitorStandalone : ApplicationContext
         finally
         {
             _activeRead = null;
-            if (GfMonitorSessionLease.IsPresent(GfMonitorSessionLease.Shell)) ReleaseMonitor();
-            else if (_host is { } host && snapshot is not null && !token.IsCancellationRequested)
+            if (!_disposed && GfMonitorSessionLease.IsPresent(GfMonitorSessionLease.Shell)) ReleaseMonitor();
+            else if (!_disposed && _host is { } host && snapshot is not null && !token.IsCancellationRequested)
             {
                 var now = DateTimeOffset.UtcNow;
                 var gpu = GfMonitorSampling.SelectGpu(snapshot, _selectedGpu, now);
@@ -228,11 +232,15 @@ internal sealed class GfMonitorStandalone : ApplicationContext
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing)
+        if (disposing && !_disposed)
         {
+            _disposed = true;
+            _timer.Stop();
+            _timer.Tick -= OnTick;
             _timer.Dispose();
-            _activeRead?.Cancel();
+            if (_activeRead is { IsCancellationRequested: false } read) read.Cancel();
             _launch?.Dispose();
+            _launch = null;
             ReleaseMonitor();
         }
         base.Dispose(disposing);

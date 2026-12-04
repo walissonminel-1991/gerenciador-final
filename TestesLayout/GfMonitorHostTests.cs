@@ -333,8 +333,32 @@ internal static class GfMonitorHostTests
         Require(host.Apply(host.Preferences() with { Enabled=false },DateTimeOffset.UtcNow),"limpar fixture");
     }
 
+    private static void VerifyStandaloneDisposal()
+    {
+        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        // Sem message pump antes do descarte: nenhum tick nativo/coleta.
+        using var context = (GfMonitorStandalone)Activator.CreateInstance(typeof(GfMonitorStandalone), nonPublic:true)!;
+        var active = typeof(GfMonitorStandalone).GetField("_activeRead",flags)!;
+        var timer = (System.Windows.Forms.Timer)typeof(GfMonitorStandalone).GetField("_timer",flags)!.GetValue(context)!;
+        using var pending = new CancellationTokenSource();
+        int cancellations=0;
+        using var registration=pending.Token.Register(()=>cancellations++);
+        active.SetValue(context,pending);
+        Require(timer.Enabled && !pending.IsCancellationRequested,"REC-MON-STOP: fixture ativa");
+        context.Dispose();
+        Require(!timer.Enabled && pending.IsCancellationRequested && cancellations==1,
+            "REC-MON-STOP: cancelar leitura e parar timer");
+        context.Dispose();
+        typeof(GfMonitorStandalone).GetMethod("OnTick",flags)!.Invoke(context,[null,EventArgs.Empty]);
+        Require(cancellations==1 && typeof(GfMonitorStandalone).GetField("_host",flags)!.GetValue(context) is null,
+            "REC-MON-STOP: tick tardio não reabre nem repete cancelamento");
+        active.SetValue(context,null);
+        Console.WriteLine("PASS REC-MON-STOP: cancelamento cooperativo e descarte sintéticos.");
+    }
+
     internal static void Run()
     {
+        VerifyStandaloneDisposal();
         DateTimeOffset now = DateTimeOffset.UtcNow;
         var key = new WddmGpuKey(1, 2, 0);
         var old = now.AddSeconds(-11);
