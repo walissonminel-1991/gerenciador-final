@@ -90,6 +90,30 @@ internal static class GfMonitorPreferencesAndProgressTests
         bar.Show(); Require(bar.IsAnimationRunning(), "barra visível restaura animação");
         bar.Present(GfMeterScale.Frame(GfMeterKind.Progress, null, V269Theme.Dark, state: GfMeterState.Success), "concluído");
         Require(!bar.IsAnimationRunning(), "conclusão confirmada encerra timer");
+        int invalidations = 0;
+        bar.Invalidated += (_, _) => invalidations++;
+        bar.Configure(V269Theme.Dark, true);
+        Require(invalidations == 0 && !bar.IsAnimationRunning(),
+            "REC-METER-CONFIG: configuração equivalente não repinta nem reinicia timer");
+        bar.Configure(V269Theme.Dark, false);
+        Require(invalidations > 0 && !bar.IsAnimationRunning(),
+            "REC-METER-CONFIG: alteração real desliga e reapresenta");
+        invalidations = 0;
+        bar.Configure(V269Theme.Dark, false);
+        Require(invalidations == 0 && !bar.IsAnimationRunning(),
+            "REC-METER-CONFIG: repetir animação desligada não repinta");
+        bar.Configure(V269Theme.Claro, false);
+        Require(invalidations > 0 && bar.CurrentFrame.State == GfMeterState.Success,
+            "REC-METER-CONFIG: tema novo repinta sem mudar resultado confirmado");
+        bar.Configure(V269Theme.Claro, true);
+        bar.Present(GfMeterScale.Frame(GfMeterKind.Progress, null, V269Theme.Claro,
+            state: GfMeterState.Indeterminate), "consulta");
+        Require(bar.IsAnimationRunning(), "REC-METER-CONFIG: indeterminado continua animado");
+        invalidations = 0;
+        bar.Configure(V269Theme.Claro, true);
+        Require(invalidations == 0 && bar.IsAnimationRunning(),
+            "REC-METER-CONFIG: configuração equivalente conserva animação ativa");
+        Console.WriteLine("PASS REC-METER-CONFIG: invalidação e estados sintéticos.");
         host.Close();
     }
 }
