@@ -256,6 +256,7 @@ internal sealed class GfMonitorHost : IDisposable
             window.Configure(_preferences.MonitorTheme, _animate);
             window.ApplyPreferences(_preferences);
             window.FormClosed += OnClosed;
+            window.Disposed += OnWindowDisposed;
             window.ModeChanged += OnModeChanged;
             // ApplyPreferences cria o HWND sem exibi-lo; não piscar sobre apps
             // ao habilitar o modo desktop. A janela escondida também aceita replay.
@@ -265,7 +266,7 @@ internal sealed class GfMonitorHost : IDisposable
         catch
         {
             _visibilityTimer.Stop();
-            window.FormClosed -= OnClosed; window.ModeChanged -= OnModeChanged;
+            window.FormClosed -= OnClosed; window.Disposed -= OnWindowDisposed; window.ModeChanged -= OnModeChanged;
             _binding?.Dispose(); _binding = null; _window = null;
             window.Dispose();
             throw;
@@ -283,11 +284,28 @@ internal sealed class GfMonitorHost : IDisposable
         _visibilityTimer.Stop();
         var captured = window.CapturePreferences(_preferences.Enabled);
         _preferences = PreferencesAfterClose(_preferences,captured,_closingForHost,e.CloseReason);
-        window.FormClosed -= OnClosed; window.ModeChanged -= OnModeChanged;
+        window.FormClosed -= OnClosed; window.Disposed -= OnWindowDisposed; window.ModeChanged -= OnModeChanged;
         _binding?.Dispose(); _binding = null; _window = null;
         if (!_closingForHost && !_disposed) Save();
         NotifyNativeState();
         NotifyPlacementState();
+    }
+
+    // Dispose direto não emite FormClosed. Não inventar UserClosing nem
+    // consultar geometria de uma janela já descartada.
+    private void OnWindowDisposed(object? sender, EventArgs e)
+    {
+        if (sender is not GfResourceMonitorForm window || !ReferenceEquals(_window, window)) return;
+        _visibilityTimer.Stop();
+        window.FormClosed -= OnClosed;
+        window.Disposed -= OnWindowDisposed;
+        window.ModeChanged -= OnModeChanged;
+        _binding?.Dispose(); _binding = null; _window = null;
+        if (!_disposed)
+        {
+            NotifyNativeState();
+            NotifyPlacementState();
+        }
     }
 
     // Somente fechamento de usuário desabilita; Application.Exit, logoff e
@@ -310,7 +328,7 @@ internal sealed class GfMonitorHost : IDisposable
             _closingForHost = false;
             if (ReferenceEquals(_window, window))
             {
-                window.FormClosed -= OnClosed; window.ModeChanged -= OnModeChanged;
+                window.FormClosed -= OnClosed; window.Disposed -= OnWindowDisposed; window.ModeChanged -= OnModeChanged;
                 _binding?.Dispose(); _binding = null; _window = null;
                 window.Dispose();
                 NotifyNativeState();

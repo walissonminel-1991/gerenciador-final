@@ -176,6 +176,29 @@ internal static class GfMonitorHostTests
         Require(!Application.OpenForms.OfType<GfResourceMonitorForm>().Any(), "nenhuma janela residual");
     }
 
+    private static void VerifyDirectWindowDisposal(string path)
+    {
+        var now = DateTimeOffset.UtcNow;
+        var enabled = GfResourceMonitorPreferences.Default with { Enabled = true };
+        using var host = new GfMonitorHost(path, () => true, (_,_,_) => true);
+        Require(host.Apply(enabled, now), "REC-MON-DIRECT: abrir janela sintética");
+        const System.Reflection.BindingFlags flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var field = typeof(GfMonitorHost).GetField("_window", flags)!;
+        var timer = (System.Windows.Forms.Timer)typeof(GfMonitorHost).GetField("_visibilityTimer", flags)!.GetValue(host)!;
+        var window = (GfResourceMonitorForm)field.GetValue(host)!;
+        Require(timer.Enabled, "REC-MON-DIRECT: timer ativo antes do descarte");
+        window.Dispose();
+        Require(field.GetValue(host) is null && !timer.Enabled && !host.WantsCollection(false,true) &&
+            host.Preferences().Enabled && host.NativePresentationAvailable() is null,
+            "REC-MON-DIRECT: liberar janela/timer sem simular fechamento do usuário");
+        Require(host.Apply(enabled, now) && field.GetValue(host) is GfResourceMonitorForm next &&
+            !ReferenceEquals(window,next) && !next.IsDisposed && timer.Enabled,
+            "REC-MON-DIRECT: reabertura com nova janela e assinatura");
+        Require(host.Apply(enabled with { Enabled = false },now) && !timer.Enabled,
+            "REC-MON-DIRECT: desativação normal continua liberando timer");
+        Console.WriteLine("PASS REC-MON-DIRECT: descarte e reabertura sintéticos.");
+    }
+
     private static IEnumerable<Control> Descendants(Control root)
     {
         yield return root;
@@ -376,6 +399,7 @@ internal static class GfMonitorHostTests
             }
             Require(!GfResourceMonitorPreferencesStore.Load(path).Enabled, "desativação persistida");
             VerifyWindowLifecycle(path, key);
+            VerifyDirectWindowDisposal(path);
             VerifyPresentation(path);
             VerifyAuditCorrections(path);
             VerifyHostPlacement(path);
