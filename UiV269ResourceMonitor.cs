@@ -175,7 +175,7 @@ internal sealed class GfResourceMonitorForm : Form
                     var fresh = GfMonitorMetricTimes.FreshAt(snapshot, DateTimeOffset.UtcNow);
                     _last = fresh; Render(fresh, updateFilters: true);
                 }
-                _freshness.Start();
+                if (_last is not null) _freshness.Start();
             }
             else _freshness.Stop();
         };
@@ -509,7 +509,12 @@ internal sealed class GfResourceMonitorForm : Form
         _arrivedTick = Environment.TickCount64 - (long)Math.Max(0, (now - snapshot.CapturedAtUtc).TotalMilliseconds);
         // Oculto: conservar relógios e snapshot, sem atualizar controles.
         // O próximo Show reapresenta o cache sanitizado.
-        if (Visible) Render(snapshot, updateFilters: true);
+        if (Visible)
+        {
+            Render(snapshot, updateFilters: true);
+            if (_last is not null && !IsDisposed && !Disposing && Visible)
+                _freshness.Start();
+        }
     }
 
     private readonly double?[] _smoothed = new double?[6];
@@ -561,6 +566,9 @@ internal sealed class GfResourceMonitorForm : Form
 
     private void ClearReadings()
     {
+        // Não manter um timer de 1 s ativo enquanto não existe leitura
+        // para expirar. Present/VisibleChanged o retomam sob demanda.
+        _freshness.Stop();
         _gpuThermal.Reset();
         _arrivedTick = null; _last = null;
         _expandedTitle.Text = "Monitor GF";

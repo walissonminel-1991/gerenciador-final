@@ -406,6 +406,33 @@ internal static class GfResourceMonitorTests
         Require(GfResourceMonitorAdapter.FromCounters(oldMemory).RamPercent is null, "não renovar RAM obsoleta");
         VerifyPreferences();
 
+        // Somente snapshots sintéticos: testar cadência sem esperar 10 s,
+        // sem consultar hardware e sem criar um segundo temporizador.
+        using(var idle=new GfResourceMonitorForm())
+        {
+            var flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+            var timer=(System.Windows.Forms.Timer)typeof(GfResourceMonitorForm)
+                .GetField("_freshness",flags)!.GetValue(idle)!;
+            var arrived=typeof(GfResourceMonitorForm).GetField("_arrivedTick",flags)!;
+            idle.Show();Application.DoEvents();
+            Require(!timer.Enabled,"REC-MON-IDLE: janela sem amostra não precisa de tick");
+            idle.Present(snapshot with {CapturedAtUtc=DateTimeOffset.UtcNow});
+            Require(timer.Enabled,"REC-MON-IDLE: nova leitura reativa expiração");
+            idle.Hide();
+            Require(!timer.Enabled,"REC-MON-IDLE: janela oculta suspende timer");
+            idle.Show();
+            Require(timer.Enabled,"REC-MON-IDLE: snapshot válido ao restaurar");
+            idle.Hide();arrived.SetValue(idle,Environment.TickCount64-11_000L);
+            idle.Show();
+            Require(!timer.Enabled,"REC-MON-IDLE: leitura vencida não reativa timer");
+            idle.ResetForSnapshotGeneration();
+            idle.Present(snapshot with {CapturedAtUtc=DateTimeOffset.UtcNow});
+            Require(timer.Enabled,"REC-MON-IDLE: nova geração volta a expirar");
+            idle.ResetForSnapshotGeneration();
+            Require(!timer.Enabled,"REC-MON-IDLE: reset encerra timer");
+            idle.Close();
+        }
+
         using var form = new GfResourceMonitorForm();
         form.Show();
         Application.DoEvents();
