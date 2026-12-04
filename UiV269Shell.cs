@@ -110,6 +110,7 @@ internal sealed class V269RightPane : UserControl
     private Action<Guid>? _cleanupHistoryDismiss;
     private bool _appFlow;
     private bool _fittingOperationHistory;
+    private readonly V269WrappedTextMeasure _flowDescriptionMeasure=new();
     private int _presentationDepth;
     private Func<IReadOnlyList<V269AppPreviousResult>>? _appHistoryProvider;
     private Action<Guid>? _appHistoryDismiss;
@@ -601,9 +602,9 @@ internal sealed class V269RightPane : UserControl
                 int description = 0;
                 if (Current?.Kind != V269PanelKind.Result)
                 {
-                    int measured=TextRenderer.MeasureText(_description.Text,_description.Font,
-                        new Size(Math.Max(1,width-S(10)),32767),
-                        TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height+S(12);
+                    int measured=_flowDescriptionMeasure.Height(_description.Text,_description.Font,
+                        _description.DeviceDpi,width-S(10),
+                        TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix)+S(12);
                     description=Math.Max(Math.Max(_description.Font.Height+S(8),S(26)),measured);
                 }
                 _flowNote.Height = _flowNote.MeasureHeight(width);

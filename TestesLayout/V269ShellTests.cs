@@ -86,6 +86,50 @@ internal static class V269ShellTests
             host.Controls.Remove(bar);
         }
 
+        // Mesmo oráculo nativo dos painéis: alternar larguras sem perder
+        // a medição da passagem com barra, e invalidar por texto/fonte/flags.
+        using (var font = new Font("Segoe UI",9f))
+        using (var larger = new Font("Segoe UI",11f))
+        {
+            var measure = new V269WrappedTextMeasure();
+            const TextFormatFlags wrap=TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix;
+            const string caption="Confirmação de manutenção: somente a operação indicada será autorizada.";
+            void VerifyWrapped(string value,Font face,int width,TextFormatFlags flags)
+            {
+                int expected=TextRenderer.MeasureText(value,face,new Size(width,32767),flags).Height;
+                Check(measure.Height(value,face,host.DeviceDpi,width,flags)==expected,
+                    "REC-UX-PANE-MEASURE: cache preserva altura medida pelo TextRenderer.");
+            }
+            foreach(int width in new[]{180,168,180,168})VerifyWrapped(caption,font,width,wrap);
+            VerifyWrapped(caption+" Nova informação.",font,168,wrap);
+            VerifyWrapped(caption,larger,168,wrap);
+            VerifyWrapped(caption,larger,168,wrap|TextFormatFlags.NoPadding);
+        }
+        using (var flowButton = new V269AppFlowButton(false,true) { Text="Dispensar" })
+        {
+            host.Controls.Add(flowButton);
+            flowButton.BringToFront();
+            foreach(var theme in Enum.GetValues<V269Theme>())
+            {
+                flowButton.ApplyAppStyle(true,theme,100);
+                int invalidations=0;
+                void CountFlowInvalidation(object? sender,InvalidateEventArgs args)=>invalidations++;
+                flowButton.Invalidated+=CountFlowInvalidation;
+                try
+                {
+                    flowButton.ApplyAppStyle(true,theme,100);
+                    Check(invalidations==0 && flowButton.FlatStyle==FlatStyle.Flat &&
+                        flowButton.BackColor==V269AppDetailStyle.Palette(theme).RightPanel,
+                        "REC-UX-PANE-BUTTON: estilo estável não invalida.");
+                    flowButton.ApplyAppStyle(false,theme,100);
+                    Check(flowButton.FlatStyle==FlatStyle.Standard&&flowButton.UseVisualStyleBackColor,
+                        "REC-UX-PANE-BUTTON: retorno ao estilo nativo preservado.");
+                }
+                finally{flowButton.Invalidated-=CountFlowInvalidation;}
+            }
+            host.Controls.Remove(flowButton);
+        }
+
         Check(shell.Theme == V269Theme.AzulGf && shell.SelectedPage == V269Page.Inicio,
             "O shell deve iniciar no Azul GF e na aba Início.");
         Check(shell.Controls.Find("V269Sidebar", true).Length == 1 &&

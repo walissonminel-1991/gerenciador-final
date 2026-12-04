@@ -17,6 +17,36 @@ internal static class V269AppDetailStyle
     internal static Color Divider(V269Theme theme) => V269VisualTokens.StructuredDivider(theme);
 }
 
+// Duas larguras por texto: o percurso responsivo mede sem barra e, se
+// necessário, com barra. Não guardar controles, Graphics ou handles.
+internal sealed class V269WrappedTextMeasure
+{
+    private string? _text;
+    private Font? _font;
+    private int _dpi;
+    private TextFormatFlags _flags;
+    private (int Width,int Height)? _latest, _previous;
+
+    internal int Height(string text,Font font,int dpi,int width,TextFormatFlags flags)
+    {
+        width=Math.Max(1,width);
+        if(_text!=text||!ReferenceEquals(_font,font)||_dpi!=dpi||_flags!=flags)
+        {
+            _text=text;_font=font;_dpi=dpi;_flags=flags;
+            _latest=_previous=null;
+        }
+        if(_latest is {} latest&&latest.Width==width)return latest.Height;
+        if(_previous is {} previous&&previous.Width==width)
+        {
+            (_latest,_previous)=(_previous,_latest);
+            return previous.Height;
+        }
+        int height=TextRenderer.MeasureText(text,font,new Size(width,32767),flags).Height;
+        _previous=_latest;_latest=(width,height);
+        return height;
+    }
+}
+
 // Botões de fluxo: somente a pintura varia. O botão WinForms mantém
 // clique, foco, teclado, acessibilidade e o contrato original.
 internal sealed class V269AppFlowButton : Button
@@ -25,19 +55,26 @@ internal sealed class V269AppFlowButton : Button
     private bool _appStyle;
     private int _percent=100;
     private V269Theme _theme;
+    private int _styleDpi;
     internal V269AppFlowButton(bool primary,bool dismiss=false)
     {
         _primary=primary;_dismiss=dismiss;
     }
     internal void ApplyAppStyle(bool active,V269Theme theme,int percent)
     {
-        _appStyle=active;_theme=theme;_percent=percent;
-        FlatStyle=active?FlatStyle.Flat:FlatStyle.Standard;
+        var flat=active?FlatStyle.Flat:FlatStyle.Standard;
+        var background=active?V269AppDetailStyle.Palette(theme).RightPanel:SystemColors.Control;
+        int border=active?0:1;
+        if(_styleDpi==DeviceDpi&&_appStyle==active&&_theme==theme&&_percent==percent&&
+            FlatStyle==flat&&UseVisualStyleBackColor==!active&&FlatAppearance.BorderSize==border&&
+            BackColor==background&&GetStyle(ControlStyles.UserPaint)==active&&
+            GetStyle(ControlStyles.OptimizedDoubleBuffer)==active&&GetStyle(ControlStyles.ResizeRedraw)==active)return;
+        _appStyle=active;_theme=theme;_percent=percent;_styleDpi=DeviceDpi;
+        FlatStyle=flat;
         UseVisualStyleBackColor=!active;
-        FlatAppearance.BorderSize=active?0:1;
+        FlatAppearance.BorderSize=border;
         SetStyle(ControlStyles.UserPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.ResizeRedraw,active);
-        if(active)BackColor=V269AppDetailStyle.Palette(theme).RightPanel;
-        else BackColor=SystemColors.Control;
+        BackColor=background;
         Invalidate();
     }
     private bool HasOutcomeGlyph => Name == "V269DismissFlowResult";
@@ -144,6 +181,7 @@ internal sealed class V269AppFlowNote : Control
     private bool _isResult;
     private bool _complete;
     private bool _cleanupConfirmation;
+    private readonly V269WrappedTextMeasure _measure=new();
 
     internal V269AppFlowNote()
     {
@@ -186,7 +224,7 @@ internal sealed class V269AppFlowNote : Control
     private int TopGap => S(8);
     private int VerticalPadding => S(_cleanupConfirmation ? 11 : 8);
     internal int MeasureHeight(int width) => Text.Length == 0 ? 0 :
-        TextRenderer.MeasureText(Text, Font, new Size(Math.Max(1, width-LeftPadding-S(8)), 32767), Wrap).Height +
+        _measure.Height(Text,Font,DeviceDpi,width-LeftPadding-S(8),Wrap) +
         (_cleanupConfirmation ? TopGap + BottomGap + 2 * VerticalPadding : S(32));
 
     protected override void OnPaint(PaintEventArgs e)
