@@ -2000,6 +2000,21 @@ internal static class V269IntegrationTests
                 finally { cards.Content.Layout -= CountCleanupLayout; }
                 Require(disks.Content.Controls.Cast<Control>().All(x=>x.Width>0&&x.Height>0)&&
                     fixtures[0].Top<fixtures[1].Top,"discos em linhas verticais");
+                var diskResize=typeof(MainForm).GetMethod("ResizeDiskCards",flags)!;
+                diskResize.Invoke(form,null);
+                var stableDisks=fixtures.Select(d=>d.Bounds).ToArray();
+                var stableCommands=fixtures.Cast<V269CleanupDiskCard>().Select(d=>d.Command.Bounds).ToArray();
+                int diskInvalidations=0;
+                void CountDiskInvalidation(object? sender,InvalidateEventArgs args)=>diskInvalidations++;
+                foreach(var disk in fixtures)disk.Invalidated+=CountDiskInvalidation;
+                try
+                {
+                    for(int repeat=0;repeat<3;repeat++)diskResize.Invoke(form,null);
+                    Require(diskInvalidations==0 && stableDisks.SequenceEqual(fixtures.Select(d=>d.Bounds)) &&
+                        stableCommands.SequenceEqual(fixtures.Cast<V269CleanupDiskCard>().Select(d=>d.Command.Bounds)),
+                        "REC-UX-DISK: resize idêntico preserva geometria e não invalida cartões");
+                }
+                finally { foreach(var disk in fixtures)disk.Invalidated-=CountDiskInvalidation; }
                 var first=cards.Content.Controls.OfType<V269CleanupCard>().First();
                 var select=typeof(Control).GetMethod("OnClick",flags)!;
                 shell.PresentPanel(null);

@@ -746,6 +746,7 @@ internal sealed partial class MainForm : Form
     private readonly Label _diskSummary = new();
     private Button? _refreshDisksButton;
     private bool _refreshingDisks;
+    private bool _resizingDiskCards;
     private bool _busy;
     private bool _quietStartupExecution;
     private readonly BetaCloseCoordinator _betaClose = new();
@@ -1991,17 +1992,30 @@ internal sealed partial class MainForm : Form
 
     private void ResizeDiskCards()
     {
-        if (_diskCards.IsDisposed || _diskCards.Content.Controls.Count == 0) return;
+        if (_resizingDiskCards || _diskCards.IsDisposed || _diskCards.Content.Controls.Count == 0) return;
         int area = _diskCards.ClientSize.Width - _diskCards.Content.Padding.Horizontal;
         if (area <= 0) return;
-        foreach (Control control in _diskCards.Content.Controls)
+        _resizingDiskCards = true;
+        var flow = _diskCards.Content;
+        try
         {
-            if (control is not V269CleanupDiskCard card) continue;
-            card.ApplyOptions(_v269Appearance);
-            card.Size = new Size(area, card.HeightForWidth(area));
-            card.Margin = new Padding(0, 0, 0, V269AppTable.Scale(8, _v269Appearance.InterfacePercent, card.DeviceDpi));
+            flow.SuspendLayout();
+            try
+            {
+                foreach (Control control in flow.Controls)
+                {
+                    if (control is not V269CleanupDiskCard card) continue;
+                    card.ApplyOptions(_v269Appearance);
+                    var size = new Size(area, card.HeightForWidth(area));
+                    var margin = new Padding(0, 0, 0, V269AppTable.Scale(8, _v269Appearance.InterfacePercent, card.DeviceDpi));
+                    if (card.Size != size) card.Size = size;
+                    if (card.Margin != margin) card.Margin = margin;
+                }
+            }
+            finally { flow.ResumeLayout(false); }
+            _diskCards.Reflow();
         }
-        _diskCards.Reflow();
+        finally { _resizingDiskCards = false; }
     }
 
     internal static bool V269DiskCardsMatch(Control.ControlCollection cards, IReadOnlyList<DiskUsageInfo> volumes)
@@ -2047,7 +2061,8 @@ internal sealed partial class MainForm : Form
                 1 => "1 unidade local — consulta somente de leitura.",
                 _ => $"{volumes.Count} unidades locais — consulta somente de leitura."
             };
-            _relayoutCleaning?.Invoke();
+            // A altura do resumo depende de _refreshingDisks. Medir apenas
+            // após limpar esse estado no finally, evitando o passe intermediário.
             if(_v269CleanupSelected?.IsDisposed==true)PresentV269CleanupSelection();
         }
         catch (Exception ex)

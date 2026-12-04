@@ -210,6 +210,7 @@ internal sealed class V269CleanupDiskCard : Panel
     internal void SetSelected(bool selected){if(_selected==selected)return;_selected=selected;Invalidate(true);}
     private Font? _nameFont,_dataFont;
     private V269AppearanceOptions _options=V269AppearanceOptions.Default;
+    private int _appearanceDpi;
     [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     internal Button Command=>_command;
     internal V269CleanupDiskCard(string name,string usage,string free,double fraction)
@@ -237,7 +238,12 @@ internal sealed class V269CleanupDiskCard : Panel
     protected override void OnMouseDown(MouseEventArgs e){if(e.Button==MouseButtons.Left)Focus();base.OnMouseDown(e);}
     internal void ApplyOptions(V269AppearanceOptions options)
     {
-        _options=options.Normalize();float factor=_options.TextPercent/100f;
+        var normalized=options.Normalize();
+        // ResizeRedraw e OnResize já tratam alterações de geometria.
+        // Tema, escala de texto/interface ou DPI novos ainda atualizam tudo.
+        if(_nameFont is not null && _appearanceDpi==DeviceDpi && Equals(_options,normalized))return;
+        _options=normalized;_appearanceDpi=DeviceDpi;
+        float factor=_options.TextPercent/100f;
         if(_nameFont is null||Math.Abs(_nameFont.Size-9*factor)>.01f)
         {
             var oldName=_nameFont;var oldData=_dataFont;
