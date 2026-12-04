@@ -10,6 +10,7 @@ internal static class V269ComponentTests
 {
     internal static void Run(Form host, V269Shell shell)
     {
+        VerifyToolbarPressLifetime();
         using var update = new V269ActionButton(V269ActionKind.Atualizar);
         using var remove = new V269ActionButton(V269ActionKind.Remover);
         host.Controls.Add(update);
@@ -189,6 +190,43 @@ internal static class V269ComponentTests
         }
 
         Console.WriteLine("PASS UI-V269-COMPONENTES: 3 temas, pode/não pode, botões, preferências e acessibilidade.");
+    }
+
+    // Eventos sintéticos do próprio controle; não simulam input físico nem
+    // conectam a barra a qualquer operação de manutenção.
+    private static void VerifyToolbarPressLifetime()
+    {
+        using var button = new V269AppToolbarButton("Verificar", true);
+        var type = typeof(V269AppToolbarButton);
+        const System.Reflection.BindingFlags flags =
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        bool Pressed() => (bool)type.GetField("_pressed", flags)!.GetValue(button)!;
+        void Mouse(string method, MouseButtons which) =>
+            type.GetMethod(method, flags)!.Invoke(button, [new MouseEventArgs(which, 1, 5, 5, 0)]);
+        foreach (var theme in Enum.GetValues<V269Theme>())
+        {
+            button.ApplyOptions(V269AppearanceOptions.Default with { Theme = theme });
+            Mouse("OnMouseDown", MouseButtons.Right);
+            Check(!Pressed(), "REC-TOOLBAR-PRESS: botão direito não pressiona ação");
+            Mouse("OnMouseDown", MouseButtons.Left);
+            Check(Pressed(), "REC-TOOLBAR-PRESS: botão esquerdo inicia estado visual");
+            Mouse("OnMouseUp", MouseButtons.Right);
+            Check(Pressed(), "REC-TOOLBAR-PRESS: soltar direito não encerra esquerdo");
+            Mouse("OnMouseUp", MouseButtons.Left);
+            Check(!Pressed(), "REC-TOOLBAR-PRESS: soltar esquerdo limpa estado");
+            Mouse("OnMouseDown", MouseButtons.Left);
+            button.Capture = false;
+            type.GetMethod("OnMouseCaptureChanged", flags)!.Invoke(button, [EventArgs.Empty]);
+            Check(!Pressed(), "REC-TOOLBAR-PRESS: perda de captura limpa estado");
+            Mouse("OnMouseDown", MouseButtons.Left);
+            button.Enabled = false;
+            Check(!Pressed(), "REC-TOOLBAR-PRESS: desabilitação limpa estado");
+            Mouse("OnMouseDown", MouseButtons.Left);
+            Check(!Pressed(), "REC-TOOLBAR-PRESS: desabilitado não assume estado pressionado");
+            button.Enabled = true;
+            Check(!Pressed(), "REC-TOOLBAR-PRESS: reabilitação não restaura pressão antiga");
+        }
+        Console.WriteLine("PASS REC-TOOLBAR-PRESS: estado sintético nos três temas.");
     }
 
     private static void Check(bool ok, string message)
