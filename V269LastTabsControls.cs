@@ -11,6 +11,9 @@ internal sealed class V269SystemUpdateRow : Panel
     internal Button? Command { get; }
     private V269AppearanceOptions _options;
     private Font? _nameFont, _infoFont;
+    private sealed record RowMeasure(int Width,int Dpi,string Name,string Info,
+        Font NameFont,Font InfoFont,int NameHeight,int InfoHeight);
+    private RowMeasure? _rowMeasure;
     private bool _fitting;
 
     internal V269SystemUpdateRow(string name,string info,string? command,V269AppearanceOptions options)
@@ -55,8 +58,20 @@ internal sealed class V269SystemUpdateRow : Panel
             int bw=Command is null?0:Math.Min(Math.Max(1,Width/2),Math.Max(S(89),TextRenderer.MeasureText(Command.Text,Command.Font).Width+S(26)));
             bool stacked=Command is not null&&Width<S(260);
             int w=Math.Max(1,Width-pad*2-(stacked||Command is null?0:bw+gap));
-            int h1=TextRenderer.MeasureText(_name.Text,_name.Font,new Size(w,1000),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height;
-            int h2=TextRenderer.MeasureText(_info.Text,_info.Font,new Size(w,1000),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height;
+            // Height/Resize e a reconciliação do viewport podem chamar Fit
+            // novamente com a mesma largura útil. Reutilizar só a medição:
+            // Bounds ainda são reconciliados, inclusive se foram alterados.
+            if(_rowMeasure is not {} measure || measure.Width!=w || measure.Dpi!=DeviceDpi ||
+                measure.Name!=_name.Text || measure.Info!=_info.Text ||
+                !ReferenceEquals(measure.NameFont,_name.Font) || !ReferenceEquals(measure.InfoFont,_info.Font))
+            {
+                const TextFormatFlags flags=TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix;
+                measure=new RowMeasure(w,DeviceDpi,_name.Text,_info.Text,_name.Font,_info.Font,
+                    TextRenderer.MeasureText(_name.Text,_name.Font,new Size(w,1000),flags).Height,
+                    TextRenderer.MeasureText(_info.Text,_info.Font,new Size(w,1000),flags).Height);
+                _rowMeasure=measure;
+            }
+            int h1=measure.NameHeight,h2=measure.InfoHeight;
             _name.Bounds=new Rectangle(pad,pad,w,h1);
             _info.Bounds=new Rectangle(pad,pad+h1,w,h2);
             int height=Math.Max(S(42),h1+h2+pad*2);
@@ -73,7 +88,11 @@ internal sealed class V269SystemUpdateRow : Panel
         using var pen=new Pen(V269VisualTokens.ForTheme(_options.Theme).Border);
         e.Graphics.DrawLine(pen,0,Height-1,Math.Max(0,Width-1),Height-1);
     }
-    protected override void Dispose(bool disposing){if(disposing){_nameFont?.Dispose();_infoFont?.Dispose();}base.Dispose(disposing);}
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if(disposing){_rowMeasure=null;_nameFont?.Dispose();_infoFont?.Dispose();_nameFont=_infoFont=null;}
+    }
 }
 
 internal sealed class V269StartupCard : Panel
