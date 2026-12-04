@@ -92,6 +92,7 @@ internal sealed class V269CleanupButton : Button
     private readonly bool _primary, _wrapCaption;
     private V269AppearanceOptions _options = V269AppearanceOptions.Default;
     private Font? _font;
+    private int _appearanceDpi;
     internal V269CleanupButton(string caption, string glyph, bool primary = false, bool wrapCaption = false)
     {
         _glyph = glyph; _primary = primary; _wrapCaption = wrapCaption; Text = caption; AccessibleName = caption;
@@ -106,7 +107,11 @@ internal sealed class V269CleanupButton : Button
     private int S(int x) => V269AppTable.Scale(x, _options.InterfacePercent, DeviceDpi);
     internal void ApplyOptions(V269AppearanceOptions options)
     {
-        _options = options.Normalize();
+        options = options.Normalize();
+        if (_font is not null && ReferenceEquals(Font,_font) &&
+            _appearanceDpi == DeviceDpi && _options == options) return;
+        _options = options;
+        _appearanceDpi = DeviceDpi;
         float size = 9f * _options.TextPercent / 100f;
         if (_font is null || Math.Abs(_font.Size - size) > .01f)
         {
@@ -183,7 +188,14 @@ internal sealed class V269CleanupSection : TableLayoutPanel
     private bool _planActive;
     internal void SetPlanActive(bool active){if(_planActive==active)return;_planActive=active;Invalidate(true);}
     private V269AppearanceOptions _options = V269AppearanceOptions.Default;
-    internal void ApplyOptions(V269AppearanceOptions options){_options=options.Normalize();Invalidate(true);}
+    private (int Dpi, bool PlanCard)? _appearanceState;
+    internal void ApplyOptions(V269AppearanceOptions options)
+    {
+        options=options.Normalize();
+        var state=(DeviceDpi,IsPlanCard);
+        if(_appearanceState==state && _options==options)return;
+        _options=options;_appearanceState=state;Invalidate(true);
+    }
     protected override void OnPaintBackground(PaintEventArgs e)
     {
         base.OnPaintBackground(e);

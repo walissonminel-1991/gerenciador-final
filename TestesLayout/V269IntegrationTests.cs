@@ -2746,6 +2746,40 @@ internal static class V269IntegrationTests
 
     private static void VerifyRepair(MainForm form, V269Shell shell)
     {
+        // Exercitar os mesmos componentes das páginas pesadas sem comandos
+        // reais. Uma reaplicação idêntica não precisa invalidar descendentes.
+        using(var fixture=new Form{ClientSize=new Size(340,160),ShowInTaskbar=false})
+        using(var section=new V269CleanupSection{Dock=DockStyle.Fill})
+        using(var button=new V269CleanupButton("Fixture","search"))
+        {
+            section.Controls.Add(button);fixture.Controls.Add(section);fixture.Show();
+            Application.DoEvents();
+            foreach(var palette in Enum.GetValues<V269Theme>())
+            {
+                var options=V269AppearanceOptions.Default with{Theme=palette};
+                section.ApplyOptions(options);button.ApplyOptions(options);
+                Application.DoEvents();
+                int sectionPaints=0,buttonPaints=0;
+                section.Invalidated+=CountSection;button.Invalidated+=CountButton;
+                void CountSection(object? sender,InvalidateEventArgs e)=>sectionPaints++;
+                void CountButton(object? sender,InvalidateEventArgs e)=>buttonPaints++;
+                try
+                {
+                    for(int i=0;i<3;i++){section.ApplyOptions(options);button.ApplyOptions(options);}
+                    Require(sectionPaints==0&&buttonPaints==0,
+                        "REC-UX-TOOL-APPEARANCE: aplicação idêntica sem invalidação");
+                    section.IsPlanCard=!section.IsPlanCard;
+                    section.ApplyOptions(options);
+                    Require(sectionPaints>0,"REC-UX-TOOL-APPEARANCE: tipo de seção altera desenho");
+                    var before=button.Font.SizeInPoints;
+                    button.ApplyOptions(options with{TextPercent=110});
+                    Require(button.Font.SizeInPoints>before&&buttonPaints>0,
+                        "REC-UX-TOOL-APPEARANCE: fonte e escala ainda atualizam");
+                }
+                finally{section.Invalidated-=CountSection;button.Invalidated-=CountButton;}
+            }
+            fixture.Close();
+        }
         const BindingFlags flags = BindingFlags.Instance | BindingFlags.NonPublic;
         var surface = form.Controls.OfType<TableLayoutPanel>().Single();
         var theme = form.Controls.Find("V269ThemeChoice", true).OfType<ComboBox>().Single();
