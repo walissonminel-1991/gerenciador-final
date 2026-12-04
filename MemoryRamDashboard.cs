@@ -10,9 +10,20 @@ namespace GerenciadorAplicativos;
 internal sealed class MemoryRamChart : Control
 {
     private V269AppearanceOptions _options=V269AppearanceOptions.Default;
-    internal void ApplyOptions(V269AppearanceOptions options){_options=options.Normalize();BackColor=V269AppTable.EmptySurface(_options.Theme);Invalidate();}
-    private IReadOnlyList<MemoryRamSample> _samples = Array.Empty<MemoryRamSample>();
-    internal int SampleCount => _samples.Count;
+    private int _appearanceDpi;
+    internal void ApplyOptions(V269AppearanceOptions options)
+    {
+        var next=options.Normalize();
+        var background=V269AppTable.EmptySurface(next.Theme);
+        bool changed=_options.Theme!=next.Theme||_options.InterfacePercent!=next.InterfacePercent||
+            _appearanceDpi!=DeviceDpi||BackColor!=background;
+        _options=next;
+        _appearanceDpi=DeviceDpi;
+        if(BackColor!=background)BackColor=background;
+        if(changed)Invalidate();
+    }
+    private MemoryRamSample[] _samples = Array.Empty<MemoryRamSample>();
+    internal int SampleCount => _samples.Length;
     private int S(int n)=>V269AppTable.Scale(n,_options.InterfacePercent,DeviceDpi);
     internal Rectangle PlotArea => new(S(9),S(11),Math.Max(1,Width-2*S(9)),Math.Max(1,Height-S(11)-S(12)));
 
@@ -26,9 +37,21 @@ internal sealed class MemoryRamChart : Control
 
     internal void SetSamples(IReadOnlyList<MemoryRamSample> samples)
     {
-        // O desenho nunca guarda mais de 90 pontos e nao copia perfis de usuarios.
-        _samples = samples.TakeLast(MemoryRamHistory.Capacity).ToArray();
-        Invalidate();
+        // O desenho nunca guarda mais de 90 pontos. A cópia permanece
+        // privada, inclusive quando a lista de origem é alterada depois.
+        int count=Math.Min(samples.Count,MemoryRamHistory.Capacity);
+        int start=samples.Count-count;
+        bool changed=_samples.Length!=count;
+        if(changed)_samples=count==0?Array.Empty<MemoryRamSample>():new MemoryRamSample[count];
+        for(int i=0;i<count;i++)
+        {
+            var sample=samples[start+i];
+            if(!changed&&_samples[i].UsedPercent!=sample.UsedPercent)changed=true;
+            _samples[i]=sample;
+        }
+        // Timestamps e bytes continuam atualizados; apenas a pintura
+        // depende da sequência de percentuais e do número de pontos.
+        if(changed)Invalidate();
     }
 
     protected override void OnPaint(PaintEventArgs e)
@@ -44,7 +67,7 @@ internal sealed class MemoryRamChart : Control
             float y = area.Bottom - area.Height * percentage / 100f;
             g.DrawLine(grid, area.Left, y, area.Right, y);
         }
-        if (_samples.Count == 0)
+        if (_samples.Length == 0)
         {
             using var f = new Font("Segoe UI", 9F);
             using var text=new SolidBrush(palette.SecondaryText);
@@ -52,7 +75,7 @@ internal sealed class MemoryRamChart : Control
             return;
         }
 
-        var points = new PointF[_samples.Count];
+        var points = new PointF[_samples.Length];
         for (int i = 0; i < points.Length; i++)
         {
             float x = area.Left + (points.Length == 1 ? 0 :

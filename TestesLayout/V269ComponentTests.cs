@@ -10,6 +10,7 @@ internal static class V269ComponentTests
 {
     internal static void Run(Form host, V269Shell shell)
     {
+        VerifyMemoryChartSnapshot(host);
         using var update = new V269ActionButton(V269ActionKind.Atualizar);
         using var remove = new V269ActionButton(V269ActionKind.Remover);
         host.Controls.Add(update);
@@ -189,6 +190,51 @@ internal static class V269ComponentTests
         }
 
         Console.WriteLine("PASS UI-V269-COMPONENTES: 3 temas, pode/não pode, botões, preferências e acessibilidade.");
+    }
+
+    private static void VerifyMemoryChartSnapshot(Form host)
+    {
+        using var chart = new MemoryRamChart { Bounds = new Rectangle(0,0,260,100) };
+        host.Controls.Add(chart);
+        try
+        {
+            _ = chart.Handle;
+            var options=V269AppearanceOptions.Default;
+            chart.ApplyOptions(options);
+            var start=new DateTime(2026,1,1,0,0,0,DateTimeKind.Utc);
+            var samples=Enumerable.Range(0,100).Select(i=>new MemoryRamSample(start.AddSeconds(i),100,40)).ToList();
+            chart.SetSamples(samples);
+            var field=typeof(MemoryRamChart).GetField("_samples",
+                System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!;
+            var snapshot=(MemoryRamSample[])field.GetValue(chart)!;
+            Check(chart.SampleCount==90&&snapshot[0].At==start.AddSeconds(10),
+                "REC-RAM-CHART: últimos 90 pontos em ordem");
+            samples[10]=new MemoryRamSample(start,100,1);
+            Check(snapshot[0].AvailableBytes==40,"REC-RAM-CHART: origem não altera cópia privada");
+            samples[10]=new MemoryRamSample(start.AddSeconds(10),100,40);
+            int invalidations=0;
+            chart.Invalidated+=(_,_)=>invalidations++;
+            chart.ApplyOptions(options);
+            chart.SetSamples(samples);
+            Check(invalidations==0&&ReferenceEquals(snapshot,field.GetValue(chart)),
+                "REC-RAM-CHART: estado equivalente não aloca vetor nem repinta");
+            samples[99]=new MemoryRamSample(start.AddMinutes(5),200,80);
+            chart.SetSamples(samples);
+            Check(invalidations==0&&snapshot[^1].TotalBytes==200&&snapshot[^1].At==start.AddMinutes(5),
+                "REC-RAM-CHART: dados novos com percentual igual atualizam sem repintura");
+            samples[99]=new MemoryRamSample(start.AddMinutes(6),200,40);
+            chart.SetSamples(samples);
+            Check(invalidations>0&&snapshot[^1].UsedPercent==80&&ReferenceEquals(snapshot,field.GetValue(chart)),
+                "REC-RAM-CHART: percentual diferente repinta com vetor reutilizado");
+            invalidations=0;
+            chart.ApplyOptions(options with { Theme=V269Theme.Dark });
+            Check(invalidations>0,"REC-RAM-CHART: tema diferente repinta");
+            invalidations=0;
+            chart.SetSamples(Array.Empty<MemoryRamSample>());
+            Check(invalidations>0&&chart.SampleCount==0,"REC-RAM-CHART: limpar pontos repinta");
+        }
+        finally { host.Controls.Remove(chart); }
+        Console.WriteLine("PASS REC-RAM-CHART: cópia limitada, reuso e invalidação sintéticos.");
     }
 
     private static void Check(bool ok, string message)
