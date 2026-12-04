@@ -158,16 +158,19 @@ internal sealed class GfDynamicProgressBar : Control
 
     internal void Configure(V269Theme theme, bool animate)
     {
-        bool changed = _theme != theme;
+        bool themeChanged = _theme != theme;
+        bool animationChanged = _animate != animate;
+        if (!themeChanged && !animationChanged) return;
         _theme = theme; _animate = animate;
         if (!animate) Snap();
-        if (changed)
+        if (themeChanged)
         {
             _animation.Stop();
             _shownKind = null; // o próximo frame é reapresentado no novo tema
         }
         if (_animate && Visible && _target.State == GfMeterState.Indeterminate) _animation.Start();
-        Invalidate();
+        // Snap já invalidou a superfície quando as animações foram desligadas.
+        if (animate) Invalidate();
     }
 
     internal bool IsAnimationRunning() => _animation.Enabled;

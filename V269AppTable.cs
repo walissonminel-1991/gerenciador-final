@@ -13,6 +13,10 @@ internal static class V269AppTable
     private static readonly int[] CompactWidths=[150,68,96,80,90,65];
     private static readonly int[] DriverWideWidths = [190, 90, 100, 74];
     private static readonly int[] DriverCompactWidths = [155, 87, 90, 68];
+    private static readonly double[] WideWeights = [2.1, .8, 1.1, .9, 1, .65];
+    private static readonly double[] CompactWeights = [2, .8, 1.1, .9, 1, .6];
+    private static readonly double[] DriverWideWeights = [2.3, 1, 1, .55];
+    private static readonly double[] DriverCompactWeights = [2, 1, 1, .55];
     internal static bool IsCompact(int windowWidth)=>windowWidth<=1050;
     // Tracks e padding das células não recebem --uiScale no HTML.
     // Somente a coluna de ações pode crescer para não cortar alvos reais
@@ -29,8 +33,8 @@ internal static class V269AppTable
     internal static int CellPadding(int scale,int dpi,bool compact)=>Scale(compact?5:9,100,dpi);
     internal static Rectangle[] Columns(Rectangle bounds,int scale,int dpi,bool compact=false,bool drivers=false)
     {
-        double[] weights = drivers ? (compact ? [2, 1, 1, .55] : [2.3, 1, 1, .55])
-            : (compact ? [2, .8, 1.1, .9, 1, .6] : [2.1, .8, 1.1, .9, 1, .65]);
+        var weights = drivers ? (compact ? DriverCompactWeights : DriverWideWeights)
+            : (compact ? CompactWeights : WideWeights);
         int[] minimum=MinimumTracks(scale,dpi,compact,drivers);
         int target=Math.Max(bounds.Width,minimum.Sum());
         double remaining=target, fractions=weights.Sum();
@@ -49,10 +53,17 @@ internal static class V269AppTable
         var sizes=new int[minimum.Length];
         for(int i=0;i<sizes.Length;i++)
             sizes[i]=fixedTrack[i]?minimum[i]:Math.Max(minimum[i],(int)Math.Floor(finalUnit*weights[i]+1e-8));
-        for(int i=0;target>sizes.Sum();i=(i+1)%sizes.Length)
-            if(!fixedTrack[i]||fractions<=0)sizes[i]++;
+        int remainingPixels=target-sizes.Sum();
+        for(int i=0;remainingPixels>0;i=(i+1)%sizes.Length)
+            if(!fixedTrack[i]||fractions<=0){sizes[i]++;remainingPixels--;}
         int left=bounds.Left;
-        return sizes.Select(w=>{var rect=new Rectangle(left,bounds.Top,w,bounds.Height);left+=w;return rect;}).ToArray();
+        var columns=new Rectangle[sizes.Length];
+        for(int i=0;i<sizes.Length;i++)
+        {
+            columns[i]=new Rectangle(left,bounds.Top,sizes[i],bounds.Height);
+            left+=sizes[i];
+        }
+        return columns;
     }
     internal static Rectangle Action(Rectangle bounds,int scale,int dpi,bool remove,bool compact=false,bool drivers=false)
     {

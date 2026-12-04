@@ -602,6 +602,7 @@ internal sealed partial class DarkDriverList : Control
     {
         if (disposing)
         {
+            DisposeTablePaintFonts();
             _actionsMenu.Dispose();
             if (!TableMode) _horizontal.Dispose();
             _titleFont.Dispose();

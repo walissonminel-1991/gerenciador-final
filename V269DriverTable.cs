@@ -161,6 +161,42 @@ internal sealed partial class DarkDriverList
     private readonly Dictionary<string, string> _offerVersions = new(StringComparer.OrdinalIgnoreCase);
     private V269AppearanceOptions _tableOptions = V269AppearanceOptions.Default;
     private bool _compactTable, _updatingTableMetrics;
+    private (Font Regular, Font Bold, Font Small)? _tablePaintFonts;
+    private int _tablePaintTextPercent;
+
+    internal (Font Regular, Font Bold, Font Small) GetTablePaintFonts()
+    {
+        ObjectDisposedException.ThrowIf(IsDisposed || Disposing, this);
+        int percent = _tableOptions.TextPercent;
+        if (_tablePaintFonts is { } cached && _tablePaintTextPercent == percent)
+            return cached;
+        var regular = new Font("Segoe UI", 9f * percent / 100f);
+        Font? bold = null;
+        Font small;
+        try
+        {
+            bold = new Font(regular, FontStyle.Bold);
+            small = new Font("Segoe UI", 8.25f * percent / 100f);
+        }
+        catch
+        {
+            bold?.Dispose();
+            regular.Dispose();
+            throw;
+        }
+        DisposeTablePaintFonts();
+        _tablePaintTextPercent = percent;
+        return (_tablePaintFonts = (regular, bold!, small)).Value;
+    }
+
+    private void DisposeTablePaintFonts()
+    {
+        if (_tablePaintFonts is not { } fonts) return;
+        _tablePaintFonts = null;
+        fonts.Regular.Dispose();
+        fonts.Bold.Dispose();
+        fonts.Small.Dispose();
+    }
     private int _dragIndex = -1;
     private int _dropIndex = -1;
     private Point _dragOrigin;
@@ -244,9 +280,7 @@ internal sealed partial class DarkDriverList
             int tableWidth = Math.Max(ContentWidth, MinimumWidth);
             int y = TableHeaderHeight;
             graphics.SetClip(new Rectangle(0, 0, ContentWidth, y), CombineMode.Intersect);
-            using var font = new Font("Segoe UI", 9f * _tableOptions.TextPercent / 100f);
-            using var bold = new Font(font, FontStyle.Bold);
-            using var small = new Font("Segoe UI", 8.25f * _tableOptions.TextPercent / 100f);
+            var (font, bold, small) = GetTablePaintFonts();
             if (dirty.IntersectsWith(new Rectangle(0, 0, ContentWidth, y)))
                 V269AppTable.DrawHeader(graphics, new Rectangle(-_horizontal.Value, 0, tableWidth, y),
                     _tableOptions, bold, DeviceDpi, _compactTable, drivers: true);
