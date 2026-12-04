@@ -3399,7 +3399,14 @@ internal static class V269IntegrationTests
         trayMenu.Disposed += (_, _) => trayMenuReleased = true;
         Require(watcher.GetValue(fixture) is Action && !(bool)reliabilityDisposed.GetValue(reliability)!,
             "recursos registrados antes do descarte direto");
+        // Simular consulta pendente sem acessar WMI/COM ou iniciar hardware.
+        using var hardwareQuery = new CancellationTokenSource();
+        var hardwareField=typeof(MainForm).GetField("_v269HardwareQuery",flags)!;
+        hardwareField.SetValue(fixture,hardwareQuery);
         fixture.Dispose();
+        Require(hardwareQuery.IsCancellationRequested,
+            "REC-HW-DISPOSE: descarte direto cancela consulta pendente");
+        hardwareField.SetValue(fixture,null);
         Require(watcher.GetValue(fixture) is null && timerReleased &&
             (bool)reliabilityDisposed.GetValue(reliability)! &&
             trayReleased && trayMenuReleased && trayField.GetValue(fixture) is null &&
