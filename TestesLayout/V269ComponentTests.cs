@@ -454,8 +454,14 @@ internal static class V269ComponentTests
             bool observed=false;
             entry.Control.Disposed+=(_,_) =>
             {
-                Check(fonts.All(font=>font.GetHeight()>0),
-                    "REC-LASTTABS-FONT: fontes permanecem válidas durante descarte nativo");
+                bool allDisposed=true;
+                foreach(var font in fonts)
+                {
+                    try { _=font.GetHeight(); allDisposed=false; }
+                    catch(ArgumentException) { }
+                }
+                Check(allDisposed&&fields.All(field=>field.GetValue(entry.Control) is null),
+                    "REC-LASTTABS-FONT: fontes e referências liberadas após Dispose");
                 observed=true;
             };
             entry.Control.Dispose();
