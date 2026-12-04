@@ -6,6 +6,23 @@ internal static class V269ShellTests
 {
     internal static void Run()
     {
+        // Os controles podem ser descartados independentemente. O vínculo
+        // não deve sobreviver a nenhum dos dois nem alterar o outro depois.
+        foreach(bool disposeShell in new[]{true,false})
+        {
+            using var boundShell=new V269Shell();
+            using var boundPanel=new V269AppearancePanel();
+            using var binder=new V269AppearanceBinder(boundShell,boundPanel);
+            binder.SetOptions(V269AppearanceOptions.Default with{Theme=V269Theme.Dark});
+            Check(boundShell.Theme==V269Theme.Dark,"REC-UI-BINDER-LIFETIME: sincronização ativa");
+            if(disposeShell)boundShell.Dispose();else boundPanel.Dispose();
+            bool disposedBinderRejected=false;
+            try { binder.SetOptions(V269AppearanceOptions.Default); }
+            catch(ObjectDisposedException) { disposedBinderRejected=true; }
+            Check(disposedBinderRejected,"REC-UI-BINDER-LIFETIME: vínculo termina com qualquer endpoint");
+            Check(disposeShell?!boundPanel.IsDisposed:!boundShell.IsDisposed,
+                "REC-UI-BINDER-LIFETIME: descarte não pertence ao vínculo");
+        }
         var blue = V269VisualTokens.ForTheme(V269Theme.AzulGf);
         var dark = V269VisualTokens.ForTheme(V269Theme.Dark);
         var light = V269VisualTokens.ForTheme(V269Theme.Claro);

@@ -15,12 +15,17 @@ internal sealed class V269AppearanceBinder : IDisposable
     {
         ArgumentNullException.ThrowIfNull(shell);
         ArgumentNullException.ThrowIfNull(panel);
-        if (shell.IsDisposed) throw new ObjectDisposedException(nameof(shell));
-        if (panel.IsDisposed) throw new ObjectDisposedException(nameof(panel));
+        if (shell.IsDisposed || shell.Disposing) throw new ObjectDisposedException(nameof(shell));
+        if (panel.IsDisposed || panel.Disposing) throw new ObjectDisposedException(nameof(panel));
         _shell = shell;
         _panel = panel;
         _panel.AppearanceChanged += OnAppearanceChanged;
-        Sync();
+        _panel.Disposed += OnEndpointDisposed;
+        _shell.Disposed += OnEndpointDisposed;
+        // Se a sincronização inicial falhar, o painel não deve reter uma
+        // instância incompleta nem o shell por meio do delegate.
+        try { Sync(); }
+        catch { Dispose(); throw; }
     }
 
     internal void SetOptions(V269AppearanceOptions options)
@@ -32,10 +37,12 @@ internal sealed class V269AppearanceBinder : IDisposable
     }
 
     private void OnAppearanceChanged(object? sender, EventArgs e) => Sync();
+    private void OnEndpointDisposed(object? sender, EventArgs e) => Dispose();
 
     private void Sync()
     {
-        if (_disposed || _shell.IsDisposed || _panel.IsDisposed) return;
+        if (_disposed || _shell.IsDisposed || _shell.Disposing ||
+            _panel.IsDisposed || _panel.Disposing) return;
         V269AppearanceOptions options = _panel.GetOptions().Normalize();
         _shell.ApplyAppearance(options.Theme, options.InterfacePercent, options.TextPercent);
         // AnimationsEnabled é somente preferência: o WORK poderá aplicar a
@@ -47,5 +54,7 @@ internal sealed class V269AppearanceBinder : IDisposable
         if (_disposed) return;
         _disposed = true;
         _panel.AppearanceChanged -= OnAppearanceChanged;
+        _panel.Disposed -= OnEndpointDisposed;
+        _shell.Disposed -= OnEndpointDisposed;
     }
 }
