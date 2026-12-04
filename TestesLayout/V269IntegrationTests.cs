@@ -3015,6 +3015,24 @@ internal static class V269IntegrationTests
                 using var image=new Bitmap(surface.Width,surface.Height);surface.DrawToBitmap(image,new Rectangle(Point.Empty,surface.Size));
                 image.Save($"LayoutCaptures/v269-inicializacao-SINTETICO-{palette}-{size.Width}x{size.Height}.png");
             }
+            // Somente a leitura pós-alteração é exercitada. Não clicar o
+            // comando de registro, não alterar inicialização do Windows.
+            var refreshTray=typeof(MainForm).GetMethod("RefreshStartupCardsAfterTrayChangeAsync",flags)!;
+            var generation=typeof(MainForm).GetField("_systemViewGeneration",flags)!;
+            long observed=(long)generation.GetValue(form)!;
+            var deferred=new TaskCompletionSource<IReadOnlyList<StartupItem>>(TaskCreationOptions.RunContinuationsAsynchronously);
+            int reads=0;
+            Func<Task<IReadOnlyList<StartupItem>>> delayedRead=()=>{reads++;return deferred.Task;};
+            var late=(Task)refreshTray.Invoke(form,[observed,delayedRead])!;
+            Require(reads==1&&!late.IsCompleted,"REC-STARTUP-TRAY-LATE: consulta sintética pendente");
+            shell.SelectPage(V269Page.Sistema);shell.SelectPage(V269Page.Inicializacao);
+            deferred.SetResult([new StartupItem("Resultado obsoleto","Fixture","registry","old",true,false)]);
+            Pump(late);
+            var after=form.Controls.Find("StartupEntryCard",true).OfType<V269StartupCard>().ToArray();
+            Require(cards.SequenceEqual(after)&&cards.All(card=>!card.IsDisposed),
+                "REC-STARTUP-TRAY-LATE: preservar cartões atuais após navegação");
+            Pump((Task)refreshTray.Invoke(form,[observed,delayedRead])!);
+            Require(reads==1,"REC-STARTUP-TRAY-LATE: geração obsoleta nem inicia leitura");
             Console.WriteLine("PASS V2.6.9 Sistema e Inicialização: três módulos simultâneos, inventário, elegibilidade, confirmação e capturas nos três temas.");
         }
         finally

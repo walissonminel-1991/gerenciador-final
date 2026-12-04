@@ -379,6 +379,17 @@ internal sealed partial class MainForm
         _nav.PresentPanel(new(V269PanelKind.Details,"Detalhes da entrada","",FlowPage:V269Page.Inicializacao,Module:model));
     }
 
+    private async Task RefreshStartupCardsAfterTrayChangeAsync(long request,
+        Func<Task<IReadOnlyList<StartupItem>>>? read = null)
+    {
+        if(!IsCurrentSystemView("startup",request))return;
+        var entries=await (read?.Invoke()??Task.Run(StartupManager.Read));
+        // A mutação já foi confirmada; esta consulta é somente apresentação.
+        // Não reconstruir uma nova sessão da página com resultado antigo.
+        if(!IsCurrentSystemView("startup",request))return;
+        ReplaceSystemCards(new[]{BuildStartupTrayCard()}.Concat(entries.Select(BuildStartupCard)),startup:true);
+    }
+
     private Control BuildStartupTrayCard()
     {
         bool? enabled;
@@ -397,6 +408,7 @@ internal sealed partial class MainForm
             SelectV269StartupCard(card,true);
             if(!await ConfirmV269Async("Inicialização do Gerenciador Final",
                 old?"Desativar a inicialização do GF com o Windows?":"Iniciar o GF na bandeja no próximo login?"))return;
+            long request=_systemViewGeneration;
             await ExecuteAsync("Alterando inicialização do GF...",async ()=>
             {
                 if(StartupTrayRegistration.IsEnabled()!=old)throw new InvalidOperationException("A configuração mudou; consulte novamente.");
@@ -405,11 +417,7 @@ internal sealed partial class MainForm
                 string message=verified?"Configuração confirmada; efeito no próximo login.":"Não foi possível confirmar a configuração.";
                 Status(message);
                 PresentV269ModuleResult(V269Page.Inicializacao,"Inicialização do Gerenciador Final",message,verified);
-                if(_nav.SelectedPage==V269Page.Inicializacao)
-                {
-                    var entries=await Task.Run(StartupManager.Read);
-                    ReplaceSystemCards(new[]{BuildStartupTrayCard()}.Concat(entries.Select(BuildStartupCard)),startup:true);
-                }
+                await RefreshStartupCardsAfterTrayChangeAsync(request);
             });
         };
         return card;
