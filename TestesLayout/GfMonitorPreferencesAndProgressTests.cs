@@ -96,7 +96,9 @@ internal static class GfMonitorPreferencesAndProgressTests
         bar.Present(frame,"fixture sem handle");
         Require(!bar.IsAnimationRunning(),"REC-METER-HWND: reapresentar sem handle não reinicia timer");
         create.Invoke(bar,[]);
-        Require(bar.IsHandleCreated && bar.IsAnimationRunning(),"REC-METER-HWND: indeterminado retoma na recriação");
+        Require(bar.IsHandleCreated,"REC-METER-HWND: HWND recriado");
+        Require(bar.Visible,"REC-METER-HWND: controle continua visível");
+        Require(bar.IsAnimationRunning(),"REC-METER-HWND: indeterminado retoma na recriação");
         bar.Configure(V269Theme.Dark,false);
         destroy.Invoke(bar,[]);create.Invoke(bar,[]);
         Require(!bar.IsAnimationRunning(),"REC-METER-HWND: preferência sem animação preservada");
