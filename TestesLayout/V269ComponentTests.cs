@@ -10,6 +10,7 @@ internal static class V269ComponentTests
 {
     internal static void Run(Form host, V269Shell shell)
     {
+        VerifyLastTabsFontLifetime();
         using var update = new V269ActionButton(V269ActionKind.Atualizar);
         using var remove = new V269ActionButton(V269ActionKind.Remover);
         host.Controls.Add(update);
@@ -189,6 +190,32 @@ internal static class V269ComponentTests
         }
 
         Console.WriteLine("PASS UI-V269-COMPONENTES: 3 temas, pode/não pode, botões, preferências e acessibilidade.");
+    }
+
+    private static void VerifyLastTabsFontLifetime()
+    {
+        const System.Reflection.BindingFlags flags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+        using var card=new V269StartupCard("Fixture","Descrição","power","Consultar",false,null,false);
+        using var heading=new V269ModuleHeading("Fixture","memory");
+        foreach(var entry in new[]{(Control:(Control)card, Fields:new[]{"_titleFont","_hintFont"}),
+            (Control:(Control)heading, Fields:new[]{"_ownedFont"})})
+        {
+            var fields=entry.Fields.Select(name=>entry.Control.GetType().GetField(name,flags)!).ToArray();
+            var fonts=fields.Select(field=>(Font)field.GetValue(entry.Control)!).ToArray();
+            Check(fonts.All(font=>font.GetHeight()>0),"REC-LASTTABS-FONT: fontes válidas antes do descarte");
+            bool observed=false;
+            entry.Control.Disposed+=(_,_) =>
+            {
+                Check(fonts.All(font=>font.GetHeight()>0),
+                    "REC-LASTTABS-FONT: fontes permanecem válidas durante descarte nativo");
+                observed=true;
+            };
+            entry.Control.Dispose();
+            Check(observed&&fields.All(field=>field.GetValue(entry.Control) is null),
+                "REC-LASTTABS-FONT: referências liberadas após Dispose");
+            entry.Control.Dispose();
+        }
+        Console.WriteLine("PASS REC-LASTTABS-FONT: ordem e descarte idempotente sintéticos.");
     }
 
     private static void Check(bool ok, string message)

@@ -145,7 +145,15 @@ internal sealed class V269StartupCard : Panel
         V269CleanupGlyph.Draw(g,_glyph,new Rectangle(S(12),S(14),S(21),S(21)),_options.Theme);
         if(Focused&&ShowFocusCues&&Width>8&&Height>8)ControlPaint.DrawFocusRectangle(g,new Rectangle(4,4,Width-8,Height-8));
     }
-    protected override void Dispose(bool disposing){if(disposing){_titleFont?.Dispose();_hintFont?.Dispose();}base.Dispose(disposing);}
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if(disposing)
+        {
+            _titleFont?.Dispose();_hintFont?.Dispose();
+            _titleFont=_hintFont=null;
+        }
+    }
 }
 
 // Usa Button real e mantém o nome e comportamento acessíveis existentes.
@@ -207,5 +215,9 @@ internal sealed class V269ModuleHeading : Label
         TextRenderer.DrawText(e.Graphics,Text,Font,new Rectangle(x,0,Math.Max(1,Width-x),Height),ForeColor,
             TextFormatFlags.NoPrefix|TextFormatFlags.VerticalCenter|TextFormatFlags.WordBreak|TextFormatFlags.PreserveGraphicsClipping|TextFormatFlags.PreserveGraphicsTranslateTransform);
     }
-    protected override void Dispose(bool disposing){if(disposing)_ownedFont?.Dispose();base.Dispose(disposing);}
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        if(disposing){_ownedFont?.Dispose();_ownedFont=null;}
+    }
 }
