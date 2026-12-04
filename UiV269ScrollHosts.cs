@@ -89,16 +89,23 @@ internal sealed class V269TextScrollHost : Panel
         }
         finally { _arranging = false; }
     }
+    private bool CanSynchronizePosition() =>
+        !IsDisposed && !Disposing && IsHandleCreated && Visible && _ownScroll &&
+        !_editor.IsDisposed && !_editor.Disposing && _editor.IsHandleCreated &&
+        _editor.Visible && !_arranging;
+
     private void SchedulePosition()
     {
-        if (_scheduled || !IsHandleCreated || IsDisposed || !_ownScroll) return;
+        if (_scheduled || !CanSynchronizePosition()) return;
         _scheduled = true;
         try
         {
             BeginInvoke((Action)(() =>
             {
                 _scheduled = false;
-                if (IsDisposed || !_editor.IsHandleCreated) return;
+                // O painel pode ter sido ocultado ou transferido para a
+                // rolagem externa enquanto a mensagem aguardava despacho.
+                if (!CanSynchronizePosition()) return;
                 _arranging = true;
                 try { _scroll.Value = Query(EM_GETFIRSTVISIBLELINE); }
                 finally { _arranging = false; }
