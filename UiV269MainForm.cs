@@ -740,7 +740,7 @@ internal sealed partial class MainForm
     // O temporizador pertence à view, não ao ciclo de fechamento normal.
     // A liberação também ocorre quando uma fixture ou o host usa Dispose.
     internal static void BindV269AppearanceTimerLifetime(Form form, Control view,
-        System.Windows.Forms.Timer timer, Action released)
+        System.Windows.Forms.Timer timer, Action released, Action? beforeClose=null)
     {
         bool disposed=false;
         void Release(object? sender, EventArgs e)
@@ -750,13 +750,19 @@ internal sealed partial class MainForm
             form.Disposed-=Release;
             view.Disposed-=Release;
             form.FormClosed-=Closed;
+            form.FormClosing-=Closing;
             timer.Stop();timer.Dispose();
             released();
         }
         void Closed(object? sender, FormClosedEventArgs e)=>Release(sender,e);
+        void Closing(object? sender, FormClosingEventArgs e)
+        {
+            if(!disposed&&!view.IsDisposed&&!view.Disposing)beforeClose?.Invoke();
+        }
         form.Disposed+=Release;
         view.Disposed+=Release;
         form.FormClosed+=Closed;
+        form.FormClosing+=Closing;
     }
 
     private Control BuildV269Settings(bool loadPreferences)
@@ -788,13 +794,13 @@ internal sealed partial class MainForm
         if(loadPreferences)
         {
             saveAppearance=new System.Windows.Forms.Timer{Interval=250};
-            BindV269AppearanceTimerLifetime(this,view,saveAppearance,()=>saveAppearance=null);
-            saveAppearance.Tick+=(_,_)=>{if(saveAppearance is null)return;saveAppearance.Stop();SaveAppearance();};
             FormClosing+=(_,e)=>
             {
                 if(e.CloseReason!=CloseReason.UserClosing)_v269AdminRestartTicket=null;
-                if(saveAppearance is not null){saveAppearance.Stop();SaveAppearance();}
             };
+            BindV269AppearanceTimerLifetime(this,view,saveAppearance,()=>saveAppearance=null,
+                ()=>{if(saveAppearance is not null){saveAppearance.Stop();SaveAppearance();}});
+            saveAppearance.Tick+=(_,_)=>{if(saveAppearance is null)return;saveAppearance.Stop();SaveAppearance();};
             FormClosed+=(_,e)=>
             {
                 _v269AdminClosedNormally=e.CloseReason==CloseReason.UserClosing&&!_betaClose.IsShutdown;

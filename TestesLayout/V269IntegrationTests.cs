@@ -3561,20 +3561,32 @@ internal static class V269IntegrationTests
         }
     }
 
+    private sealed class SettingsClosingFixture:Form
+    {
+        internal void NotifyClosing()=>OnFormClosing(new FormClosingEventArgs(CloseReason.UserClosing,false));
+    }
+
     private static void VerifyDirectDisposeLifetime()
     {
         foreach(bool disposeForm in new[]{true,false})
         {
-            using var form=new Form();
+            using var form=new SettingsClosingFixture();
             using var view=new Panel();
             using var saveTimer=new System.Windows.Forms.Timer{Interval=250};
-            int releases=0,disposals=0;
+            int releases=0,disposals=0,closingCalls=0;
             saveTimer.Disposed+=(_,_)=>disposals++;
-            MainForm.BindV269AppearanceTimerLifetime(form,view,saveTimer,()=>releases++);
+            MainForm.BindV269AppearanceTimerLifetime(form,view,saveTimer,()=>releases++,()=>closingCalls++);
             saveTimer.Start();
+            form.NotifyClosing();
+            Require(closingCalls==1,"REC-SETTINGS-TIMER: fechamento normal ainda encaminha salvamento");
             if(disposeForm)form.Dispose();else view.Dispose();
             Require(releases==1&&disposals==1,
                 "REC-SETTINGS-TIMER: descarte direto de qualquer endpoint libera timer");
+            if(!disposeForm)
+            {
+                form.NotifyClosing();
+                Require(closingCalls==1,"REC-SETTINGS-TIMER: view descartada desvincula callback de fechamento");
+            }
             if(disposeForm)view.Dispose();else form.Dispose();
             Require(releases==1&&disposals==1,
                 "REC-SETTINGS-TIMER: liberação idempotente sem gravação de preferências");
