@@ -7,8 +7,38 @@ using GerenciadorAplicativos;
 // Nunca executa WMI, SetupAPI, COM, INF, rede ou grava histórico.
 internal static class DriverListIdentityTests
 {
+    private static void VerifyTablePaintFontLifetime()
+    {
+        using var table = new DarkDriverList();
+        table.UseV269Table();
+        var options = V269AppearanceOptions.Default;
+        table.ApplyTableAppearance(options, 1200);
+        var first = table.GetTablePaintFonts();
+        var repeated = table.GetTablePaintFonts();
+        if (!ReferenceEquals(first.Regular, repeated.Regular) ||
+            !ReferenceEquals(first.Bold, repeated.Bold) || !ReferenceEquals(first.Small, repeated.Small))
+            throw new Exception("REC-DRIVER-FONT: repinturas devem reutilizar as três fontes.");
+        table.ApplyTableAppearance(options with { Theme = V269Theme.Dark }, 1200);
+        if (!ReferenceEquals(first.Regular, table.GetTablePaintFonts().Regular))
+            throw new Exception("REC-DRIVER-FONT: tema não altera tipografia.");
+        float oldSize = first.Regular.Size;
+        table.ApplyTableAppearance(options with { TextPercent = 110 }, 1200);
+        var changed = table.GetTablePaintFonts();
+        if (ReferenceEquals(first.Regular, changed.Regular) || ReferenceEquals(first.Bold, changed.Bold) ||
+            ReferenceEquals(first.Small, changed.Small) || changed.Regular.Size <= oldSize ||
+            changed.Bold.Style != FontStyle.Bold)
+            throw new Exception("REC-DRIVER-FONT: escala deve substituir o conjunto com as métricas corretas.");
+        table.Dispose();
+        var cache = typeof(DarkDriverList).GetField("_tablePaintFonts",
+            BindingFlags.Instance | BindingFlags.NonPublic)!;
+        if (cache.GetValue(table) is not null)
+            throw new Exception("REC-DRIVER-FONT: descarte deve limpar o conjunto proprietário.");
+        Console.WriteLine("PASS REC-DRIVER-FONT: reuso, escala e descarte sintéticos.");
+    }
+
     internal static void Run()
     {
+        VerifyTablePaintFontLifetime();
         var a = new DriverInventoryEntry(@"PCI\G113\A", "Mesmo nome sintético",
             "Fornecedor A", "1.0", "oem11.inf", true, true)
         {
