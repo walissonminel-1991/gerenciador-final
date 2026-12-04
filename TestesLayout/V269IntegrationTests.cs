@@ -608,18 +608,23 @@ internal static class V269IntegrationTests
                 Application.DoEvents();
                 Require(!viewport.Visible, "viewport inativo " + page);
                 long inactiveBefore = viewport.PageMeasurementCount;
-                Size savedSize = viewport.Size;
+                Size savedClientSize = form.ClientSize;
                 try
                 {
-                    viewport.Size = new Size(savedSize.Width + 7, savedSize.Height + 5);
-                    Require(viewport.Size != savedSize, "resize de controle inativo deve ser exercitado " + page);
+                    form.ClientSize = new Size(savedClientSize.Width + 7, savedClientSize.Height + 5);
+                    Application.DoEvents();
+                    Require(form.ClientSize != savedClientSize, "resize da janela deve ser exercitado " + page);
                     relayout();
                     Require(viewport.PageMeasurementCount == inactiveBefore,
-                        "REC-UX-INACTIVE: resize e conteúdo não medem view inativa " + page);
+                        "REC-UX-INACTIVE: resize real da janela e conteúdo não medem view inativa " + page);
                 }
-                finally { viewport.Size = savedSize; }
+                finally
+                {
+                    form.ClientSize = savedClientSize;
+                    Application.DoEvents();
+                }
                 Require(viewport.PageMeasurementCount == inactiveBefore,
-                    "REC-UX-INACTIVE: restaurar tamanho oculto não mede " + page);
+                    "REC-UX-INACTIVE: restaurar janela não mede viewport oculto " + page);
                 shell.SelectPage(page);
                 Application.DoEvents();
                 Require(viewport.PageMeasurementCount > inactiveBefore && viewport.Visible &&
