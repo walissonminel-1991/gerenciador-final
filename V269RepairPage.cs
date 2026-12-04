@@ -202,6 +202,9 @@ internal sealed partial class MainForm
         host.Tag = (Action)Fit;
         host.SizeChanged += (_, _) => Fit();
         host.DpiChangedAfterParent += (_, _) => Fit();
+        // A espera consultiva não pertence ao motor de reparo real. Quando
+        // a página é descartada, cancelar somente seu token de espera.
+        host.Disposed += (_, _) => _v269RepairWait?.Cancel();
         Fit();
         return ScrollablePage(host, width => host.MeasureContentHeight(width), trackRepair: true);
     }
@@ -341,7 +344,8 @@ internal sealed partial class MainForm
 
     private async Task ExecuteV269RepairQueryAsync(string description, Func<CancellationToken, Task> query)
     {
-        if (_busy) return;
+        if (_busy || _v269RepairWait is not null || IsDisposed || Disposing ||
+            _v269Confirming || _betaClose.IsClosing) return;
         using var wait = new CancellationTokenSource();
         _v269RepairWait = wait;
         try
@@ -351,6 +355,7 @@ internal sealed partial class MainForm
                 try { await query(wait.Token); }
                 catch (OperationCanceledException) when (wait.IsCancellationRequested)
                 {
+                    if(IsDisposed||Disposing)return;
                     const string cancelled = "Espera cancelada. Uma consulta já enviada ao Windows pode terminar em segundo plano.";
                     Status(cancelled);
                     SetV269RepairOutcome(cancelled, false);
@@ -358,6 +363,9 @@ internal sealed partial class MainForm
                 }
             });
         }
-        finally { _v269RepairWait = null; }
+        finally
+        {
+            if(ReferenceEquals(_v269RepairWait,wait))_v269RepairWait=null;
+        }
     }
 }
