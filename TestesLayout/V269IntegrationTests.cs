@@ -1587,6 +1587,8 @@ internal static class V269IntegrationTests
                     shell.PageLayoutCommitted += Committed; shell.NavigationChanged += Navigated;
                     destination.Click += Clicked;
                     RecFis02FrameSampler.Session? session = null;
+                    RecFis02FrameSampler.Result? capturedResult = null;
+                    bool exported = false;
                     try
                     {
                         foreach (var (control, name) in new (Control, string)[] {
@@ -1610,7 +1612,7 @@ internal static class V269IntegrationTests
                         // Sem input global, clique em coordenada de outro app ou chamada SelectPage.
                         Require(RecFis02FrameSampler.PostButtonClick(destination.Handle),
                             "FRAMES: postagem nativa falhou");
-                        var result = await session.Finished;
+                        var result = capturedResult = await session.Finished;
                         // Não escrever no console durante o intervalo observado.
                         Mark("sampler-finished");
                         await IdleAsync();
@@ -1622,6 +1624,7 @@ internal static class V269IntegrationTests
                             "FRAMES: clique único, foco/geometria/identidade finais");
                         string prefix = $"LayoutCaptures/REC-FIS-02-FRAMES-{theme}";
                         await Task.Run(() => RecFis02FrameSampler.Export(result, source, target, prefix));
+                        exported = true;
                         Checkpoint("exported " + theme);
                         Require(result.DestinationObserved, "FRAMES inconclusivo: " + result.StopReason);
                         Console.WriteLine($"PASS REC-FIS-02-PAINT-FRAMES theme={theme} samples={result.Frames.Count} stop={result.StopReason}");
@@ -1632,13 +1635,26 @@ internal static class V269IntegrationTests
                         // Observe qualquer falha da worker sem impedir a remoção das sondas.
                         if (session is not null)
                         {
-                            try { await session.Finished; }
+                            try { capturedResult ??= await session.Finished; }
                             catch (Exception ex) { Mark("sampler-ended " + ex.GetType().Name); }
                         }
                         home.VisibleChanged -= Visible; apps.VisibleChanged -= Visible;
                         shell.PageLayoutCommitted -= Committed; shell.NavigationChanged -= Navigated;
                         destination.Click -= Clicked;
                         foreach (var probe in probes) probe.Dispose();
+                        // Ready pode falhar por ausência de origem mesmo com Finished
+                        // retornando capacity-exhausted. Se uma guarda final ou Export
+                        // falhar, conservar somente metadados temporais das capturas
+                        // concluídas, sem exportar pixels nem transformar falha em PASS.
+                        // Fora da amostragem e após as verificações do percurso normal.
+                        if (!exported && capturedResult is {} incomplete)
+                        {
+                            Console.WriteLine(FormattableString.Invariant(
+                                $"REC-FIS-02-FRAMES-INCOMPLETE theme={theme} stop={incomplete.StopReason} samples={incomplete.Frames.Count} frequency={incomplete.Frequency} viewport={incomplete.Bounds.Width}x{incomplete.Bounds.Height} destination_observed={incomplete.DestinationObserved}"));
+                            foreach (var sample in incomplete.Frames)
+                                Console.WriteLine(FormattableString.Invariant(
+                                    $"REC-FIS-02-FRAMES-INCOMPLETE-SAMPLE theme={theme} index={sample.Index} begin_tick={sample.BeginTick} end_tick={sample.EndTick} frequency={incomplete.Frequency}"));
+                        }
                         foreach (string e in events) Console.WriteLine($"REC-FIS-02-FRAMES-EVENT theme={theme} {e}");
                     }
                 }
