@@ -610,10 +610,15 @@ internal static class V269ComponentTests
             var fields=new[]{"_nameFont","_dataFont"}.Select(n=>typeof(V269CleanupDiskCard).GetField(n,flags)!).ToArray();
             var fonts=fields.Select(f=>(Font)f.GetValue(card)!).ToArray();
             bool observed=false;
-            card.Disposed+=(_,_)=>{Check(fonts.All(f=>f.GetHeight()>0),"REC-DISK-PAINT-LIFETIME: fonte viva durante descarte");observed=true;};
+            card.Disposed+=(_,_)=>{
+                if(observed)return;
+                Check(fonts.All(f=>f.GetHeight()>0),"REC-DISK-PAINT-LIFETIME: fonte viva durante descarte");
+                observed=true;
+            };
             card.Dispose();
             Check(observed&&fields.All(f=>f.GetValue(card) is null),"REC-DISK-PAINT-LIFETIME: liberação final");
             card.Dispose();
+            Check(fields.All(f=>f.GetValue(card) is null),"REC-DISK-PAINT-LIFETIME: descarte idempotente");
         }
         Console.WriteLine("PASS REC-DISK-PAINT-LIFETIME: GDI, fontes e descarte nos três temas.");
     }
