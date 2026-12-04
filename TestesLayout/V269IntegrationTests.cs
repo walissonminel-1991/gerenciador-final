@@ -3336,6 +3336,7 @@ internal static class V269IntegrationTests
             bar.SetMetrics(240,240);
             Require(!bar.Visible&&bar.MaximumValue==0,"barra desaparece sem excesso");
         }
+        VerifyTableColumnParity();
         using(var trash=V269AppTable.ActionGlyph(true))
         using(var update=V269AppTable.ActionGlyph(false))
         {
@@ -3379,6 +3380,59 @@ internal static class V269IntegrationTests
                 cells[5].Contains(u)&&cells[5].Contains(d)&&!u.IntersectsWith(d),
                 "seis colunas e alvos binários disjuntos em escalas/DPI");
         }
+    }
+
+    // Oráculo de compatibilidade: algoritmo anterior à otimização, sem
+    // compartilhar os vetores de pesos nem a distribuição de sobras nova.
+    private static void VerifyTableColumnParity()
+    {
+        int[] Reference(int width,int scale,int dpi,bool compact,bool drivers)
+        {
+            int[] widths=drivers?(compact?[155,87,90,68]:[190,90,100,74]):
+                (compact?[150,68,96,80,90,65]:[185,70,100,88,98,75]);
+            int[] minimum=widths.Select(n=>V269AppTable.Scale(n,100,dpi)).ToArray();
+            minimum[^1]=Math.Max(minimum[^1],2*V269AppTable.Scale(32,scale,dpi));
+            double[] weights=drivers?(compact?[2,1,1,.55]:[2.3,1,1,.55]):
+                (compact?[2,.8,1.1,.9,1,.6]:[2.1,.8,1.1,.9,1,.65]);
+            int target=Math.Max(width,minimum.Sum());
+            double remaining=target,fractions=weights.Sum();
+            var fixedTrack=new bool[minimum.Length];
+            for(int pass=0;pass<minimum.Length;pass++)
+            {
+                bool changed=false;
+                double unit=fractions>0?remaining/fractions:0;
+                for(int i=0;i<minimum.Length;i++)
+                    if(!fixedTrack[i]&&unit*weights[i]<minimum[i])
+                    {fixedTrack[i]=true;remaining-=minimum[i];fractions-=weights[i];changed=true;}
+                if(!changed)break;
+            }
+            double finalUnit=fractions>0?remaining/fractions:0;
+            var sizes=new int[minimum.Length];
+            for(int i=0;i<sizes.Length;i++)
+                sizes[i]=fixedTrack[i]?minimum[i]:Math.Max(minimum[i],(int)Math.Floor(finalUnit*weights[i]+1e-8));
+            for(int i=0;target>sizes.Sum();i=(i+1)%sizes.Length)
+                if(!fixedTrack[i]||fractions<=0)sizes[i]++;
+            return sizes;
+        }
+        foreach(bool drivers in new[]{false,true})
+        foreach(bool compact in new[]{false,true})
+        foreach(int scale in new[]{90,100,110})
+        foreach(int dpi in new[]{96,120,144,192})
+        {
+            int minimum=V269AppTable.MinimumWidth(scale,dpi,compact,drivers);
+            foreach(int width in new[]{minimum-1,minimum,minimum+1,minimum+7,minimum+101,minimum+800})
+            {
+                var row=new Rectangle(-31,42,width,52);
+                var columns=V269AppTable.Columns(row,scale,dpi,compact,drivers);
+                Require(columns.Select(c=>c.Width).SequenceEqual(Reference(width,scale,dpi,compact,drivers)),
+                    "REC-COLUMN-PARITY: distribuição exata de tracks e sobras");
+                Require(columns[0].Left==row.Left&&columns[^1].Right==row.Left+Math.Max(width,minimum)&&
+                    columns.All(c=>c.Top==row.Top&&c.Height==row.Height)&&
+                    columns.Zip(columns.Skip(1),(a,b)=>a.Right==b.Left).All(x=>x),
+                    "REC-COLUMN-PARITY: coordenadas e continuidade preservadas");
+            }
+        }
+        Console.WriteLine("PASS REC-COLUMN-PARITY: 288 combinações de inventários, largura, DPI e escala.");
     }
 
     private static void VerifyDirectDisposeLifetime()
