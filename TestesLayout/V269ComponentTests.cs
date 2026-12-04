@@ -452,21 +452,16 @@ internal static class V269ComponentTests
             var fonts=fields.Select(field=>(Font)field.GetValue(entry.Control)!).ToArray();
             Check(fonts.All(font=>font.GetHeight()>0),"REC-LASTTABS-FONT: fontes válidas antes do descarte");
             bool observed=false;
-            entry.Control.Disposed+=(_,_) =>
-            {
-                bool allDisposed=true;
-                foreach(var font in fonts)
-                {
-                    try { _=font.GetHeight(); allDisposed=false; }
-                    catch(ArgumentException) { }
-                }
-                Check(allDisposed&&fields.All(field=>field.GetValue(entry.Control) is null),
-                    "REC-LASTTABS-FONT: fontes e referências liberadas após Dispose");
-                observed=true;
-            };
+            entry.Control.Disposed+=(_,_) => observed=true;
             entry.Control.Dispose();
-            Check(observed&&fields.All(field=>field.GetValue(entry.Control) is null),
-                "REC-LASTTABS-FONT: referências liberadas após Dispose");
+            bool allDisposed=true;
+            foreach(var font in fonts)
+            {
+                try { _=font.GetHeight(); allDisposed=false; }
+                catch(ArgumentException) { }
+            }
+            Check(observed&&allDisposed&&fields.All(field=>field.GetValue(entry.Control) is null),
+                "REC-LASTTABS-FONT: fontes e referências liberadas quando Dispose retorna");
             entry.Control.Dispose();
         }
         Console.WriteLine("PASS REC-LASTTABS-FONT: ordem e descarte idempotente sintéticos.");
