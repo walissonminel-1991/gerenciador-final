@@ -663,6 +663,64 @@ internal static class V269IntegrationTests
                 "fluxo externo não instala segunda barra");
             host.Configure(theme, true);
         }
+        // Solicitação real do callback, com fila ainda não bombeada.
+        var schedule = typeof(V269TextScrollHost).GetMethod("SchedulePosition",
+            BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var scheduled = typeof(V269TextScrollHost).GetField("_scheduled",
+            BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var arranging = typeof(V269TextScrollHost).GetField("_arranging",
+            BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var canSync = typeof(V269TextScrollHost).GetMethod("CanSynchronizePosition",
+            BindingFlags.Instance | BindingFlags.NonPublic)!;
+        bool CanSync() => (bool)canSync.Invoke(host, null)!;
+        bool Pending() => (bool)scheduled.GetValue(host)!;
+        editor.Text = string.Join(Environment.NewLine, Enumerable.Range(0,80).Select(i => "Linha " + i));
+        Application.DoEvents();
+        Require(CanSync() && scroll.MaximumValue > 0, "REC-UX-SCROLL-DEFERRED: precondição");
+        schedule.Invoke(host, null);
+        Require(Pending(), "REC-UX-SCROLL-DEFERRED: callback pendente");
+        host.Configure(V269Theme.AzulGf, false);
+        Require(!CanSync(), "REC-UX-SCROLL-DEFERRED: modo externo invalida sincronização");
+        Application.DoEvents();
+        Require(!Pending() && !scroll.Visible && scroll.Value == 0,
+            "REC-UX-SCROLL-DEFERRED: modo externo permanece sem barra");
+        host.Configure(V269Theme.AzulGf, true);
+        schedule.Invoke(host, null);
+        Require(Pending(), "REC-UX-SCROLL-DEFERRED: callback antes de ocultar");
+        host.Hide();
+        Require(!CanSync(), "REC-UX-SCROLL-DEFERRED: painel oculto invalida sincronização");
+        Application.DoEvents();
+        Require(!Pending(), "REC-UX-SCROLL-DEFERRED: pendência liberada ao ocultar");
+        host.Show();
+        Application.DoEvents();
+        Require(CanSync() && scroll.Visible, "REC-UX-SCROLL-DEFERRED: modo interno restaurado");
+        schedule.Invoke(host, null);
+        Require(Pending(), "REC-UX-SCROLL-DEFERRED: novo callback após restauração");
+        arranging.SetValue(host, true);
+        try
+        {
+            Require(!CanSync(), "REC-UX-SCROLL-DEFERRED: layout em curso não admite sincronização");
+            Application.DoEvents();
+            Require((bool)arranging.GetValue(host)! && !Pending(),
+                "REC-UX-SCROLL-DEFERRED: callback não encerra transação de layout alheia");
+        }
+        finally { arranging.SetValue(host, false); }
+        host.Reflow();
+        Require(CanSync() && scroll.Visible, "REC-UX-SCROLL-DEFERRED: rolagem funcional após layout");
+        var generation=typeof(V269TextScrollHost).GetField("_scheduleGeneration",
+            BindingFlags.Instance|BindingFlags.NonPublic)!;
+        schedule.Invoke(host,null);
+        Require(Pending(),"REC-UX-SCROLL-HWND: sincronização anterior pendente");
+        long beforeHandleChange=(long)generation.GetValue(host)!;
+        typeof(Control).GetMethod("RecreateHandle",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(host,null);
+        Require(host.IsHandleCreated&&(long)generation.GetValue(host)!>beforeHandleChange,
+            "REC-UX-SCROLL-HWND: invalidação da geração na recriação");
+        host.Reflow();Application.DoEvents();
+        schedule.Invoke(host,null);
+        Require(Pending(),"REC-UX-SCROLL-HWND: novo handle aceita sincronização");
+        Application.DoEvents();
+        Require(!Pending()&&CanSync()&&scroll.Visible,
+            "REC-UX-SCROLL-HWND: nova entrega encerra pendência");
         window.Close();
         using var reviewWindow = new Form { ClientSize = new Size(300,160), ShowInTaskbar = false };
         var reviewContent = new Panel();
