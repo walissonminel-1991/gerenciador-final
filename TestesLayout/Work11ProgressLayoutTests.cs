@@ -9,8 +9,34 @@ internal static class Work11ProgressLayoutTests
     private static void Require(bool ok,string label){if(!ok)throw new Exception("W11 UI: "+label);}
     private static ProgramEntry App(string id,string name="GF Fixture",string version="1.0")=>new()
     {InventoryId=id,Name=name,Version=version,Publisher="GF Tests",InstallLocation=@"C:\GF-Synthetic"};
+    private static void VerifyTerminalPublication()
+    {
+        // Somente estado e diagnóstico em memória; sem catálogo ou instalador.
+        for(int attempt=0;attempt<32;attempt++)
+        {
+            var events=new List<string>();
+            int completions=0;
+            var state=new UpdateOperation("fixture","2.0",line=>{events.Add(line);return true;},
+                _=>completions++);
+            using var start=new ManualResetEventSlim(false);
+            var success=Task.Run(()=>{start.Wait();state.Finish(UpdateStage.Confirmed,0);});
+            var failure=Task.Run(()=>{start.Wait();state.Fail(new IOException("fixture"),false);});
+            start.Set();
+            Task.WaitAll(success,failure);
+            var terminal=state.Snapshot;
+            state.Fail(new IOException("late"),true);
+            state.Report(new(UpdateStage.Downloading,1,2));
+            Require(!terminal.Active&&state.Snapshot==terminal&&completions==1,
+                "REC-OPS-TERMINAL: uma única conclusão, sem mutação tardia");
+            int last=events.FindIndex(line=>line.StartsWith("ATUALIZACAO.FIM ",StringComparison.Ordinal));
+            Require(last>=0&&last==events.Count-1,
+                "REC-OPS-TERMINAL: nenhuma falha registrada após o resultado final");
+        }
+    }
+
     internal static void Run()
     {
+        VerifyTerminalPublication();
         Require(typeof(PackageCatalogIndex).GetMethod("OpenSynthetic", BindingFlags.Static|BindingFlags.NonPublic) is null &&
             typeof(InstallerEngineEvidence).GetField("SyntheticSigner", BindingFlags.Static|BindingFlags.NonPublic) is null &&
             typeof(InstallerEngineEvidence).GetField("SyntheticUninstallBase", BindingFlags.Static|BindingFlags.NonPublic) is null,
