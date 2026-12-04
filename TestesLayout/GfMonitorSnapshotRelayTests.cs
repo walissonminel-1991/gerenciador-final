@@ -11,6 +11,18 @@ internal static class GfMonitorSnapshotRelayTests
     {
         DateTimeOffset now = DateTimeOffset.UtcNow;
         GfResourceMonitorSnapshot Frame(int seconds) => new(now.AddSeconds(seconds), 20, null, 40, null, null, null);
+        // Uma fotografia parcialmente sanitizada pode conter apenas o nome
+        // da GPU. O fast path de expiração deve removê-lo também.
+        var nameOnly=Frame(0) with
+        {
+            GpuDisplayName="Fixture antiga",
+            MetricTimes=new GfMonitorMetricTimes(now,null,now,null,null,null,now.AddSeconds(-11))
+        };
+        var expiredName=GfMonitorMetricTimes.FreshAt(nameOnly,now);
+        Require(expiredName.GpuDisplayName is null && expiredName.CpuPercent==20 && expiredName.RamPercent==40,
+            "REC-MON-IDENTITY-EXPIRY: remover nome obsoleto sem descartar CPU/RAM");
+        Require(ReferenceEquals(expiredName,GfMonitorMetricTimes.FreshAt(expiredName,now)),
+            "REC-MON-IDENTITY-EXPIRY: preservar fast path após sanitização");
         using var relay = new GfMonitorSnapshotRelay();
         int delivered = 0, invalidated = 0;
         void Invalidate() => invalidated++;
