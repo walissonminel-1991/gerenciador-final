@@ -17,6 +17,7 @@ internal static class V269ComponentTests
         VerifyToolbarPressLifetime();
         VerifyAdaptiveToolbarBudget();
         VerifyAdaptiveToolbarSortMenu();
+        VerifyNavigationViewportBudget();
         VerifyAppSortViewportClip(host);
         VerifySearchAppearanceIdempotence(host);
         VerifyWrappedCleanupCaption();
@@ -234,6 +235,21 @@ internal static class V269ComponentTests
                 V269AdaptiveToolbar.Mode.Inline,"transição inline no limite exato");
             Check(V269AdaptiveToolbar.Measure(threshold-1,v,s,o,d,207*scale,details).Mode!=
                 V269AdaptiveToolbar.Mode.Inline,"transição antes do corte");
+        }
+    }
+
+    private static void VerifyNavigationViewportBudget()
+    {
+        for (int available = 1; available <= 800; available++)
+        foreach (int minimum in new[] { 30, 44, 65 })
+        {
+            const int fixedHeight = 42, count = 8;
+            int requested = Math.Min(58, Math.Max(20, (available - fixedHeight) / count));
+            var plan = V269Shell.NavigationViewport(available, fixedHeight, count, requested, minimum);
+            Check(plan.RowHeight >= minimum && plan.RowHeight >= requested &&
+                plan.RequiredHeight == fixedHeight + count * plan.RowHeight &&
+                plan.Scroll == (plan.RequiredHeight > available),
+                "navegação preserva o piso dimensional antes de acionar rolagem");
         }
     }
 

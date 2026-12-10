@@ -1445,6 +1445,35 @@ internal sealed class V269Shell : UserControl
         else if (identityChanged) _homeGlyph.Invalidate();
     }
 
+    private (int Width, int Dpi, int Scale, Font Font, int Height)? _navigationMeasure;
+
+    private int NavigationMinimumRowHeight(int width)
+    {
+        var font = _navigation.Values.First().Font;
+        if (_navigationMeasure is { } cached && cached.Width == width &&
+            cached.Dpi == DeviceDpi && cached.Scale == InterfaceScalePercent &&
+            ReferenceEquals(cached.Font, font)) return cached.Height;
+        int S(int n) => V269AppTable.Scale(n, InterfaceScalePercent, DeviceDpi);
+        // Mesmo cálculo do ícone e do espaço de texto usados na pintura.
+        // Medir todos em negrito: a seleção não pode alterar o tamanho da linha.
+        int textWidth = Math.Max(1, width - S(9) - S(36) - S(8) - S(12));
+        using var bold = new Font(font, FontStyle.Bold);
+        int textHeight = _navigation.Values.Max(b =>
+            TextRenderer.MeasureText(b.Text, bold, new Size(textWidth, 32767),
+                TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.WordBreak).Height);
+        int height = Math.Max(S(28), textHeight + S(4)) + 2;
+        _navigationMeasure = (width, DeviceDpi, InterfaceScalePercent, font, height);
+        return height;
+    }
+
+    internal static (int RowHeight, int RequiredHeight, bool Scroll) NavigationViewport(
+        int available, int fixedHeight, int count, int requestedRow, int minimumRow)
+    {
+        int row = Math.Max(requestedRow, minimumRow);
+        int required = fixedHeight + count * row;
+        return (row, required, required > available);
+    }
+
     private void ApplyDimensionsCore()
     {
         int width = Math.Max(1, ClientSize.Width);
@@ -1581,6 +1610,36 @@ internal sealed class V269Shell : UserControl
             navHeight = Math.Min(desired, Math.Max(20, (int)Math.Floor(
                 Math.Max(1, available - fixedHeight) * 100d / InterfaceScalePercent / Pages.Length)));
         }
+        int rowPixels = S(navHeight);
+        if (home)
+        {
+            int viewportHeight = Math.Max(1, available - _sidebar.Padding.Vertical);
+            int fixedHeight = toggleHeight + S(8) + (footerFits ? copyrightHeight : 0);
+            int buttonWidth = Math.Max(1, sidebar - _sidebar.Margin.Horizontal -
+                _sidebar.Padding.Horizontal - _navigationLayout.Padding.Horizontal);
+            var plan = NavigationViewport(viewportHeight, fixedHeight, Pages.Length,
+                rowPixels, NavigationMinimumRowHeight(buttonWidth));
+            if (plan.Scroll)
+                plan = NavigationViewport(viewportHeight, fixedHeight, Pages.Length,
+                    rowPixels, NavigationMinimumRowHeight(Math.Max(1, buttonWidth - SystemInformation.VerticalScrollBarWidth)));
+            rowPixels = plan.RowHeight;
+            if (plan.Scroll)
+            {
+                int height = plan.RequiredHeight + _navigationLayout.Padding.Vertical;
+                if (!_sidebar.AutoScroll) _sidebar.AutoScroll = true;
+                if (_navigationLayout.Dock != DockStyle.Top) _navigationLayout.Dock = DockStyle.Top;
+                if (_navigationLayout.Height != height) _navigationLayout.Height = height;
+                var extent = new Size(0, height + _sidebar.Padding.Vertical);
+                if (_sidebar.AutoScrollMinSize != extent) _sidebar.AutoScrollMinSize = extent;
+            }
+            else if (_sidebar.AutoScroll)
+            {
+                _sidebar.AutoScrollPosition = Point.Empty;
+                _sidebar.AutoScrollMinSize = Size.Empty;
+                _sidebar.AutoScroll = false;
+                _navigationLayout.Dock = DockStyle.Fill;
+            }
+        }
         var settings = _navigation[V269Page.Configuracoes];
         _navigationLayout.SuspendLayout();
         try
@@ -1588,14 +1647,14 @@ internal sealed class V269Shell : UserControl
             for (int i = 0; i < spacerRow; i++)
             {
                 _navigationLayout.RowStyles[i].SizeType = SizeType.Absolute;
-                _navigationLayout.RowStyles[i].Height = S(navHeight);
+                _navigationLayout.RowStyles[i].Height = rowPixels;
             }
             _navigationLayout.RowStyles[spacerRow].SizeType = home ? SizeType.Percent : SizeType.Absolute;
             _navigationLayout.RowStyles[spacerRow].Height = home ? 100 : S(navHeight);
             _navigationLayout.RowStyles[toggleRow].SizeType = home ? SizeType.Absolute : SizeType.Percent;
             _navigationLayout.RowStyles[toggleRow].Height = home ? toggleHeight : 100;
             _navigationLayout.RowStyles[ruleRow].Height = home ? S(8) : 0;
-            _navigationLayout.RowStyles[settingsRow].Height = home ? S(navHeight) : 0;
+            _navigationLayout.RowStyles[settingsRow].Height = home ? rowPixels : 0;
             _navigationLayout.RowStyles[copyrightRow].Height = footerFits ? copyrightHeight : 0;
             int targetRow = home ? settingsRow : spacerRow;
             if (_navigationLayout.GetRow(settings) != targetRow)

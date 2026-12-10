@@ -85,11 +85,8 @@ internal sealed class V269AdaptiveToolbar
             _openMenu?.Dispose();
             var menu = CreateSortMenu(sort);
             _openMenu = menu;
-            menu.Closed += (_, _) =>
-            {
-                if (ReferenceEquals(_openMenu, menu)) _openMenu = null;
-                menu.Dispose();
-            };
+            // Manter o menu fechado até o próximo uso ou Dispose do host.
+            // Não destruir o HWND no meio da notificação nativa Closed.
             menu.Show(more, new Point(0, more.Height));
         };
         bar.Disposed += (_, _) =>
@@ -160,7 +157,7 @@ internal sealed class V269AdaptiveToolbar
                 if (span != 1) bar.SetColumnSpan(control, span);
             }
             details.Visible = showDetails;
-            if (plan.SortInMenu && sort.DroppedDown) sort.DroppedDown = false;
+            if (plan.SortInMenu && sort.IsHandleCreated && sort.DroppedDown) sort.DroppedDown = false;
             sort.Visible = !plan.SortInMenu;
             sort.TabStop = !plan.SortInMenu;
             more.Visible = plan.SortInMenu;
