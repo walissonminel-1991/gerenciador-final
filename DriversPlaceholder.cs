@@ -25,6 +25,7 @@ internal sealed partial class MainForm
         Action<Action<string>>? onTestFilterReady = null)
     {
         bool v269 = readForTest is null;
+        var adaptiveToolbar = new V269AdaptiveToolbar();
         const string instruction = "Clique em Verificar para consultar os dispositivos e as ofertas de drivers.";
 
         // Ações gerais para todo o inventário. A política de segurança decide
@@ -1300,7 +1301,6 @@ internal sealed partial class MainForm
             using var outline = ModernButton.RoundRect(new Rectangle(Point.Empty, size), radius);
             control.Region = new Region(outline);
         }
-        var adaptiveToolbar = new V269AdaptiveToolbar();
         void FitV269Toolbar()
         {
             if (toolbar is null || searchFrame is null || details is null) return;

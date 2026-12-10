@@ -38,9 +38,11 @@ internal sealed class V269AdaptiveToolbar
         int detailsWidth = Math.Max(S(82), TextWidth(details, details.Text) + S(18) + details.Margin.Horizontal);
         int searchWidth = S(140);
         int sortWidth = Math.Max(S(120), TextWidth(sort, sort.Text) + S(28) + sort.Margin.Horizontal);
-        int preferred = Math.Max(S(150), sortWidth);
+        // Reservar a maior opção evita corte após mudar a ordenação,
+        // mesmo quando a largura do painel não sofreu alteração.
         foreach (object item in sort.Items)
-            preferred = Math.Max(preferred, TextWidth(sort, sort.GetItemText(item)) + S(28) + sort.Margin.Horizontal);
+            sortWidth = Math.Max(sortWidth, TextWidth(sort, sort.GetItemText(item)) + S(28) + sort.Margin.Horizontal);
+        int preferred = Math.Max(S(150), sortWidth);
         var plan = Measure(Math.Max(1, root.ClientSize.Width - root.Padding.Horizontal - bar.Margin.Horizontal),
             verifyWidth, searchWidth, sortWidth, detailsWidth, preferred, showDetails);
         int rowHeight = Math.Max(S(44), Math.Max(verify.Font.Height + verify.Margin.Vertical + S(10),
