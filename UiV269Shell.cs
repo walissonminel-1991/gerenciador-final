@@ -1490,12 +1490,8 @@ internal sealed class V269Shell : UserControl
     }
 
     internal static (int RowHeight, int RequiredHeight, bool Scroll) NavigationViewport(
-        int available, int fixedHeight, int count, int requestedRow, int minimumRow)
-    {
-        int row = Math.Max(requestedRow, minimumRow);
-        int required = fixedHeight + count * row;
-        return (row, required, required > available);
-    }
+        int available, int fixedHeight, int count, int requestedRow, int minimumRow) =>
+        V269LayoutPolicy.NavigationViewport(available, fixedHeight, count, requestedRow, minimumRow);
 
     private void ApplyDimensionsCore()
     {

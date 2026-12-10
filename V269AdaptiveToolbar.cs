@@ -5,29 +5,8 @@ namespace GerenciadorAplicativos;
 
 // Política Priority+: ações de consulta/cancelamento e detalhes permanecem
 // diretas; a ordenação secundária passa ao menu nativo quando necessário.
-internal sealed class V269AdaptiveToolbar
+internal sealed partial class V269AdaptiveToolbar
 {
-    internal enum Mode { Inline, Overflow, TwoRows, Stacked }
-    internal readonly record struct Plan(Mode Mode, int Verify, int Sort, int Details,
-        int More, int Rows, bool SortInMenu);
-
-    internal static Plan Measure(int width, int verify, int search, int sort,
-        int details, int sortPreferred, bool showDetails, int more = 44)
-    {
-        int d = showDetails ? details : 0;
-        if (width >= verify + search + sort + d)
-            return new(Mode.Inline, verify,
-                Math.Min(Math.Max(sort, sortPreferred), width - verify - search - d), d, 0, 1, false);
-        if (width >= verify + search + d + more)
-            return new(Mode.Overflow, verify, 0, d, more, 1, true);
-        int first = Math.Max(verify, d);
-        if (width >= first + Math.Max(search, sort))
-            return new(Mode.TwoRows, first, 0, 0, 0, 2, false);
-        // Em largura insuficiente para o combo, usar o menu também no modo
-        // empilhado. Não comprimir os nomes das opções até ficarem ilegíveis.
-        return new(Mode.Stacked, 0, 0, 0, 0, showDetails ? 4 : 3, width < sort);
-    }
-
     private (Plan Plan, int Height, bool Details)? _last;
     private bool _applying;
     private V269AppToolbarButton? _more;
