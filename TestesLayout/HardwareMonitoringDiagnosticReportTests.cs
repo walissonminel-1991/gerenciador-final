@@ -83,6 +83,33 @@ internal static class HardwareMonitoringDiagnosticReportTests
               !confirmed.Contains("GPU Intel de exemplo", StringComparison.Ordinal) &&
               !confirmed.Contains("NVIDIA de exemplo", StringComparison.Ordinal),
             "saída de diagnóstico vazou nomes ou UUID de GPUs");
+        // O diagnóstico local existente deve preservar os relógios independentes
+        // das fontes, inclusive ausência explícita, sem vazar identidades.
+        var at=new DateTimeOffset(2026,11,26,12,0,0,TimeSpan.Zero);
+        var timed=measured with
+        {
+            DxgiAdapters=measured.DxgiAdapters! with {CapturedAtUtc=at},
+            WindowsGpuCounters=wddm with {CapturedAtUtc=at.AddSeconds(12)},
+            NvidiaGpus=measured.NvidiaGpus with {CapturedAtUtc=at.AddSeconds(-1)}
+        };
+        var local=new LocalDiagnosticReport();
+        local.SampleHardware(timed);
+        string chronology=local.Format();
+        Check(chronology.Contains("dxgi_utc=2026-11-26T12:00:00.0000000+00:00 dxgi_estado=Complete",StringComparison.Ordinal)&&
+            chronology.Contains("wddm_utc=2026-11-26T12:00:12.0000000+00:00",StringComparison.Ordinal)&&
+            chronology.Contains("wddm_adaptadores=1 wddm_com_uso=1 wddm_com_vram=1",StringComparison.Ordinal)&&
+            chronology.Contains("d3dkmt_utc=N/D d3dkmt_estado=N/D",StringComparison.Ordinal)&&
+            chronology.Contains("nvml_utc=2026-11-26T11:59:59.0000000+00:00 nvml_disponivel=True",StringComparison.Ordinal)&&
+            !chronology.Contains("GPU-UUID-test",StringComparison.Ordinal)&&
+            !chronology.Contains("GPU Intel de exemplo",StringComparison.Ordinal)&&
+            !chronology.Contains("luid_0x",StringComparison.Ordinal),
+            "cronologia local de GPU sem associação fictícia nem identificadores");
+        var emptyLocal=new LocalDiagnosticReport();
+        emptyLocal.SampleHardware(unavailable);
+        string emptyChronology=emptyLocal.Format();
+        Check(emptyChronology.Contains("dxgi_utc=N/D dxgi_estado=N/D wddm_utc=N/D wddm_estado=N/D",StringComparison.Ordinal)&&
+            emptyChronology.Contains("wddm_adaptadores=0 wddm_com_uso=0 wddm_com_vram=0",StringComparison.Ordinal),
+            "ausência de fonte distinta de valor medido");
         var modules = WindowsPlatformHardwareProvider.Join(
             [new WmiCpuSocketRaw("CPU0", "CPU pessoal secreto", 8U, 16U, 3950U)],
             [new WmiRamModuleRaw("BANK0", "DIMM-SECRETO-1",

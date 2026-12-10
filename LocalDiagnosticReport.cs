@@ -228,6 +228,13 @@ internal sealed class LocalDiagnosticReport
             var sensors=counters.Sensors;
             string line=FormattableString.Invariant(
                 $"{DateTimeOffset.UtcNow:O} MONITOR fotografia_utc={snapshot.CapturedAtUtc:O} amostra_cpu_utc={counters.CapturedAtUtc:O} cpu_pct={Reading(counters.CpuUsagePercent)} cpu_mhz={Reading(counters.CpuFrequencyMhz)} cpu_c={Reading(sensors.CpuTemperatureC)} cpu_w={Reading(sensors.CpuPowerWatts)} cpu_rpm={Reading(sensors.CpuFanRpm)} ram_usada_bytes={counters.Memory?.UsedBytes} ram_total_bytes={counters.Memory?.TotalBytes}");
+            // A fotografia pode misturar fontes de instantes distintos. Conservar
+            // os relógios originais permite investigar o frescor sem nova coleta.
+            var dxgi=snapshot.DxgiAdapters;
+            var wddm=snapshot.WindowsGpuCounters;
+            var d3dkmt=snapshot.D3dKmtGpuSensors;
+            line+=FormattableString.Invariant(
+                $" dxgi_utc={SensorTime(dxgi?.CapturedAtUtc)} dxgi_estado={dxgi?.State.ToString()??"N/D"} wddm_utc={SensorTime(wddm?.CapturedAtUtc)} wddm_estado={wddm?.State.ToString()??"N/D"} wddm_adaptadores={wddm?.Adapters.Count??0} wddm_com_uso={wddm?.Adapters.Count(a=>a.BusiestEnginePercent.Availability==MonitorAvailability.Available&&a.BusiestEnginePercent.Value.HasValue)??0} wddm_com_vram={wddm?.Adapters.Count(a=>a.DedicatedUsedBytes.Availability==MonitorAvailability.Available&&a.DedicatedUsedBytes.Value.HasValue)??0} d3dkmt_utc={SensorTime(d3dkmt?.CapturedAtUtc)} d3dkmt_estado={d3dkmt?.State.ToString()??"N/D"} nvml_utc={SensorTime(snapshot.NvidiaGpus.CapturedAtUtc)} nvml_disponivel={snapshot.NvidiaGpus.ProviderAvailable}");
             Append(_hardware,line,ref _hardwareTotal);
             // WDDM e D3DKMT não são combinados por posição. Não registrar LUID,
             // ID PnP, nomes de dispositivos ou valores NVML como RPM físicos.
@@ -241,6 +248,9 @@ internal sealed class LocalDiagnosticReport
                     $"{DateTimeOffset.UtcNow:O} MONITOR fonte=NVML adaptador_na_fotografia={++i} uso_pct={Reading(gpu.UsagePercent)} temperatura_c={Reading(gpu.TemperatureC)} potencia_w={Reading(gpu.PowerWatts)} ventoinha_pct={Reading(gpu.FanPercent)} vram_usada_bytes={Reading(gpu.VramUsedBytes)}"),ref _hardwareTotal);
         }
     }
+
+    private static string SensorTime(DateTimeOffset? at) =>
+        at?.ToString("O",CultureInfo.InvariantCulture)??"N/D";
 
     private static string Reading<T>(MonitorReading<T> reading) where T:struct =>
         reading.Availability==MonitorAvailability.Available&&reading.Value is T value
