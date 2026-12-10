@@ -1206,13 +1206,19 @@ internal sealed class V269Shell : UserControl
         _pages[page] = control;
         control.Dock = DockStyle.Fill;
         control.Margin = Padding.Empty;
-        if (control.Parent != _bodyHost)
+        _bodyHost.SuspendLayout();
+        try
         {
-            // Nunca expor uma view inativa durante a montagem do shell.
-            control.Visible = page == SelectedPage;
-            _bodyHost.Controls.Add(control);
+            // Registrar uma view inativa não deve repintar nem reposicionar a ativa.
+            if (page != SelectedPage) control.Visible = false;
+            if (control.Parent != _bodyHost)
+            {
+                control.Visible = page == SelectedPage;
+                _bodyHost.Controls.Add(control);
+            }
+            if (page == SelectedPage) RefreshVisiblePage();
         }
-        RefreshVisiblePage();
+        finally { _bodyHost.ResumeLayout(true); }
     }
 
     internal Control? PageContent(V269Page page) =>
@@ -1431,6 +1437,10 @@ internal sealed class V269Shell : UserControl
         int windowWidth = LayoutWindowWidth;
         // Início usa os breakpoints do CSS congelado, medidos pela janela.
         int S(int n) => V269VisualTokens.Scale(n, InterfaceScalePercent);
+        // O breakpoint nominal não basta quando a escala consome a área útil.
+        // Reservar a largura mínima do corpo, painel, divisor e paddings.
+        int sidebarCss = windowWidth <= 1040 ? 175 : windowWidth <= 1250 ? 195 : 236;
+        bool splitCompact = windowWidth <= 1040 || width < S(sidebarCss + 11 + 18 + 26 + 25 + 210 + 360);
         if (_homeGeometry != home)
         {
             _homeGeometry = home;
@@ -1482,7 +1492,7 @@ internal sealed class V269Shell : UserControl
                 }
                 finally { _movingHomeToggle = false; }
             }
-            bool compact = split ? windowWidth<=1040 : width < 1060;
+            bool compact = split ? splitCompact : width < 1060;
             // O painel é fechado por padrão no dashboard, mas o histórico
             // e a exportação local continuam acessíveis por comando explícito.
             toggle.Visible = !apps && (dashboard
@@ -1502,19 +1512,18 @@ internal sealed class V269Shell : UserControl
         if(dashboard) showRight=mandatory || _dashboardPaneOpen==true || _rightPane.ReadOnlyViewActive;
         if(apps)
         {
-            bool compact=windowWidth<=1040;
+            bool compact=splitCompact;
             showRight=mandatory||(!compact||(_appPaneOpen??retained));
             right=S(_appPaneWidth);
         }
-        if (repair || modules) showRight = mandatory || windowWidth > 1040 || _compactPaneOpen || (modules && retained);
-        if (cleanup) showRight = mandatory || windowWidth > 1040 || _compactPaneOpen || retained;
-        bool below=split&&windowWidth<=1040&&showRight;
+        if (repair || modules) showRight = mandatory || !splitCompact || _compactPaneOpen || (modules && retained);
+        if (cleanup) showRight = mandatory || !splitCompact || _compactPaneOpen || retained;
+        bool below=split&&splitCompact&&showRight;
         if(!showRight||split)right=0;
         PlaceV269AppPane(split&&showRight?below?2:1:0);
         if (home)
         {
             // As medidas CSS já incluem borda e padding da barra lateral.
-            int sidebarCss = windowWidth <= 1040 ? 175 : windowWidth <= 1250 ? 195 : 236;
             sidebar = S(sidebarCss + 11);
             _columns.Padding = new Padding(S(9));
             _sidebar.Margin = new Padding(0, 0, S(11), 0);
@@ -1651,7 +1660,9 @@ internal sealed class V269Shell : UserControl
         {
             int sidebarCss=LayoutWindowWidth<=1250?195:236;
             int available=Math.Max(1,ClientSize.Width-S(sidebarCss+11+18+26));
-            int width=Math.Min(S(_appPaneWidth),Math.Max(S(170),(int)(available*.45)));
+            // Limitar o painel antes de consumir o espaço mínimo da view principal.
+            int capacity=Math.Max(1,available-S(25)-S(360));
+            int width=Math.Min(S(_appPaneWidth),Math.Min(capacity,Math.Max(S(210),(int)(available*.45))));
             _centralLayout.ColumnStyles[1].Width=S(25);
             _centralLayout.ColumnStyles[2].Width=width;
             if(_appSplitter is not null)_appSplitter.ForeColor=V269VisualTokens.ForTheme(Theme).Border;
