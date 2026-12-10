@@ -1300,13 +1300,12 @@ internal sealed partial class MainForm
             using var outline = ModernButton.RoundRect(new Rectangle(Point.Empty, size), radius);
             control.Region = new Region(outline);
         }
+        var adaptiveToolbar = new V269AdaptiveToolbar();
         void FitV269Toolbar()
         {
             if (toolbar is null || searchFrame is null || details is null) return;
             int S(int pixels) => V269AppTable.Scale(pixels, _v269Appearance.InterfacePercent, root.DeviceDpi);
             int windowWidth = _nav.LayoutWindowWidth;
-            bool compact = root.ClientSize.Width < S(430);
-            bool showDetails = windowWidth <= 1040;
             list.ApplyTableAppearance(_v269Appearance, windowWidth);
             float size = 9f * _v269Appearance.TextPercent / 100f;
             if (sortFont is null || Math.Abs(sortFont.Size - size) > .01f)
@@ -1318,24 +1317,9 @@ internal sealed partial class MainForm
             }
             sort.ApplyOptions(_v269Appearance);
             sort.DropDownHeight = sort.ItemHeight * sort.Items.Count + 4;
-            toolbar.SuspendLayout();
-            try
-            {
-                toolbar.RowStyles.Clear();
-                toolbar.RowCount = compact ? 2 : 1;
-                for (int i = 0; i < toolbar.RowCount; i++)
-                    toolbar.RowStyles.Add(new RowStyle(SizeType.Percent, 100f / toolbar.RowCount));
-                toolbar.ColumnStyles[0].Width = S(115);
-                toolbar.ColumnStyles[2].Width = compact ? 0 :
-                    Math.Clamp(root.ClientSize.Width - S(showDetails ? 355 : 270), S(120), S(207));
-                toolbar.ColumnStyles[3].Width = compact || !showDetails ? 0 : S(82);
-                toolbar.SetCellPosition(sort, new TableLayoutPanelCellPosition(compact ? 1 : 2, compact ? 1 : 0));
-                toolbar.SetCellPosition(details, new TableLayoutPanelCellPosition(compact ? 0 : 3, compact ? 1 : 0));
-                details.Visible = showDetails;
-                root.RowStyles[0].Height = S(compact ? 84 : 44);
-                content.Margin = new Padding(0, S(10), 0, 0);
-            }
-            finally { toolbar.ResumeLayout(true); }
+            adaptiveToolbar.Fit(root, toolbar, refresh, searchFrame, sort, details,
+                _nav.UsesCompactSplit, _v269Appearance.InterfacePercent);
+            content.Margin = new Padding(0, S(10), 0, 0);
         }
         if (v269)
         {

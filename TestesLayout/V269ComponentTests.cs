@@ -15,6 +15,7 @@ internal static class V269ComponentTests
         VerifyToolCardGraphicsState();
         VerifyMemoryChartSnapshot(host);
         VerifyToolbarPressLifetime();
+        VerifyAdaptiveToolbarBudget();
         VerifyAppSortViewportClip(host);
         VerifySearchAppearanceIdempotence(host);
         VerifyWrappedCleanupCaption();
@@ -204,6 +205,32 @@ internal static class V269ComponentTests
 
     // Eventos sintéticos do próprio controle; não simulam input físico nem
     // conectam a barra a qualquer operação de manutenção.
+    private static void VerifyAdaptiveToolbarBudget()
+    {
+        // Exercita os limites exatos em unidades físicas, sem depender de monitor.
+        foreach (int scale in new[] { 1, 2, 3 })
+        foreach (bool details in new[] { false, true })
+        {
+            int v=115*scale, s=140*scale, o=170*scale, d=82*scale;
+            int threshold=v+s+o+(details?d:0);
+            for(int width=1;width<=threshold+100*scale;width++)
+            {
+                var p=V269AdaptiveToolbar.Measure(width,v,s,o,d,207*scale,details);
+                if(p.Mode==V269AdaptiveToolbar.Mode.Inline)
+                    Check(p.Verify>=v && p.Sort>=o && width-p.Verify-p.Sort-p.Details>=s,
+                        "toolbar inline preserva as larguras mínimas");
+                else if(p.Mode==V269AdaptiveToolbar.Mode.TwoRows)
+                    Check(width-p.Verify>=Math.Max(s,o) && p.Rows==2,
+                        "toolbar em duas linhas preserva os filtros");
+                else Check(p.Rows==(details?4:3),"toolbar estreita conserva todos os comandos");
+            }
+            Check(V269AdaptiveToolbar.Measure(threshold,v,s,o,d,207*scale,details).Mode==
+                V269AdaptiveToolbar.Mode.Inline,"transição inline no limite exato");
+            Check(V269AdaptiveToolbar.Measure(threshold-1,v,s,o,d,207*scale,details).Mode!=
+                V269AdaptiveToolbar.Mode.Inline,"transição antes do corte");
+        }
+    }
+
     private static void VerifyToolbarPressLifetime()
     {
         using var button = new V269AppToolbarButton("Verificar", true);

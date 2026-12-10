@@ -1383,6 +1383,26 @@ internal sealed class V269Shell : UserControl
     internal int LayoutWindowWidth => Math.Max(1, (int)Math.Round(
         (Parent?.ClientSize.Width ?? ClientSize.Width) * 96d / DeviceDpi));
 
+    // Uma única política: a barra de ações e o shell devem concordar
+    // sobre quando Detalhes precisa abrir o painel compacto.
+    internal bool UsesCompactSplit
+    {
+        get
+        {
+            int windowWidth = LayoutWindowWidth;
+            int sidebarCss = windowWidth <= 1040 ? 175 : windowWidth <= 1250 ? 195 : 236;
+            return windowWidth <= 1040 || ClientSize.Width <
+                V269VisualTokens.Scale(sidebarCss + 11 + 18 + 26 + 25 + 210 + 360, InterfaceScalePercent);
+        }
+    }
+
+    internal void PopulatePages(Action populate)
+    {
+        _bodyHost.SuspendLayout();
+        try { populate(); }
+        finally { _bodyHost.ResumeLayout(true); }
+    }
+
     private void ApplyDimensions()
     {
         if (_selectingPage || _columns is null || _navigationLayout is null) return;
@@ -1440,7 +1460,7 @@ internal sealed class V269Shell : UserControl
         // O breakpoint nominal não basta quando a escala consome a área útil.
         // Reservar a largura mínima do corpo, painel, divisor e paddings.
         int sidebarCss = windowWidth <= 1040 ? 175 : windowWidth <= 1250 ? 195 : 236;
-        bool splitCompact = windowWidth <= 1040 || width < S(sidebarCss + 11 + 18 + 26 + 25 + 210 + 360);
+        bool splitCompact = UsesCompactSplit;
         if (_homeGeometry != home)
         {
             _homeGeometry = home;

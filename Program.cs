@@ -864,12 +864,17 @@ internal sealed partial class MainForm : Form
             ApplyV269ContentAppearance(brandHeader);
         }
 
-        _nav.SetPageContent(V269Page.Inicio, BuildV269Home());
-        _nav.SetPageContent(V269Page.Aplicativos, BuildProgramsPanel(startServices));
-        _nav.SetPageContent(V269Page.Drivers, BuildDriversPlaceholder());
-        AddToolsPages();
-        _nav.SetPageContent(V269Page.Inicializacao, BuildV269StartupPage());
-        _nav.SetPageContent(V269Page.Configuracoes, BuildV269Settings(startServices));
+        // Os serviços de inventário e estado usam controles já na inicialização.
+        // Montá-los em lote, sem recalcular a view visível a cada registro.
+        _nav.PopulatePages(() =>
+        {
+            _nav.SetPageContent(V269Page.Inicio, BuildV269Home());
+            _nav.SetPageContent(V269Page.Aplicativos, BuildProgramsPanel(startServices));
+            _nav.SetPageContent(V269Page.Drivers, BuildDriversPlaceholder());
+            AddToolsPages();
+            _nav.SetPageContent(V269Page.Inicializacao, BuildV269StartupPage());
+            _nav.SetPageContent(V269Page.Configuracoes, BuildV269Settings(startServices));
+        });
         _nav.SetOperationContent(BuildOperationsPanel());
         _nav.RightPane.PresentationChanged+=(_,_)=>ApplyV269AppOperationChrome();
         _nav.RightPane.ConfigureAppHistory(()=>_v269AppPreviousResults.ToArray(),DismissV269AppResult);
@@ -1318,30 +1323,12 @@ internal sealed partial class MainForm : Form
 
         // HTML aprovado: somente barra superior e tabela. Nenhum comando
         // complementar, rodapé, filtro extra ou atalho alternativo.
+        var adaptiveToolbar = new V269AdaptiveToolbar();
         void FitToolbar()
         {
-            int S(int px)=>V269AppTable.Scale(px,_v269Appearance.InterfacePercent,root.DeviceDpi);
             _programList.SetV269WindowWidth(_nav.LayoutWindowWidth);
-            bool compact=root.ClientSize.Width<S(430);
-            bool showDetails=_nav.LayoutWindowWidth<=1040;
-            details.Visible=showDetails;
-            searchBar.SuspendLayout();
-            try
-            {
-                searchBar.RowStyles.Clear();searchBar.RowCount=compact?2:1;
-                for(int i=0;i<searchBar.RowCount;i++)searchBar.RowStyles.Add(new RowStyle(SizeType.Percent,100f/searchBar.RowCount));
-                searchBar.ColumnStyles[0].Width=S(115);
-                int sortWidth=Math.Clamp(root.ClientSize.Width-S(showDetails?355:270),S(120),S(207));
-                searchBar.ColumnStyles[2].Width=compact?0:sortWidth;
-                searchBar.ColumnStyles[3].Width=compact||!showDetails?0:S(82);
-                searchBar.SetColumnSpan(searchFrame,1);searchBar.SetColumnSpan(_v269AppSortChoice,1);
-                searchBar.SetCellPosition(_checkUpdatesButton,new TableLayoutPanelCellPosition(0,0));
-                searchBar.SetCellPosition(searchFrame,new TableLayoutPanelCellPosition(1,0));
-                searchBar.SetCellPosition(_v269AppSortChoice,new TableLayoutPanelCellPosition(compact?1:2,compact?1:0));
-                searchBar.SetCellPosition(details,new TableLayoutPanelCellPosition(compact?0:3,compact?1:0));
-                root.RowStyles[0].Height=S(compact?84:44);
-            }
-            finally{searchBar.ResumeLayout(true);}
+            adaptiveToolbar.Fit(root, searchBar, _checkUpdatesButton, searchFrame,
+                _v269AppSortChoice, details, _nav.UsesCompactSplit, _v269Appearance.InterfacePercent);
         }
  
         void FitAppLayout()=>FitToolbar();
