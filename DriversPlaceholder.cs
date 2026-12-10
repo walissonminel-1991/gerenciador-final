@@ -1318,7 +1318,8 @@ internal sealed partial class MainForm
             sort.ApplyOptions(_v269Appearance);
             sort.DropDownHeight = sort.ItemHeight * sort.Items.Count + 4;
             adaptiveToolbar.Fit(root, toolbar, refresh, searchFrame, sort, details,
-                _nav.UsesCompactSplit, _v269Appearance.InterfacePercent);
+                _nav.UsesCompactSplit, _v269Appearance,
+                "Cancelar", "Cancelando...", "Finalizando...", "Cancelar WUA");
             content.Margin = new Padding(0, S(10), 0, 0);
         }
         if (v269)
@@ -1370,6 +1371,7 @@ internal sealed partial class MainForm
             };
         }
         else sort.Dispose();
+        if (v269) refresh.TextChanged += (_, _) => FitVerticalSpace();
         root.SizeChanged += (_, _) => FitVerticalSpace();
         root.DpiChangedAfterParent += (_, _) => FitVerticalSpace();
         Render();

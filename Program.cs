@@ -1328,10 +1328,12 @@ internal sealed partial class MainForm : Form
         {
             _programList.SetV269WindowWidth(_nav.LayoutWindowWidth);
             adaptiveToolbar.Fit(root, searchBar, _checkUpdatesButton, searchFrame,
-                _v269AppSortChoice, details, _nav.UsesCompactSplit, _v269Appearance.InterfacePercent);
+                _v269AppSortChoice, details, _nav.UsesCompactSplit, _v269Appearance,
+                "Cancelar consulta", "Cancelar espera", "Cancelar download");
         }
  
         void FitAppLayout()=>FitToolbar();
+        _checkUpdatesButton.TextChanged += (_, _) => FitAppLayout();
         root.SizeChanged+=(_,_)=>FitAppLayout();root.DpiChangedAfterParent+=(_,_)=>FitAppLayout();
         root.Tag=(Action)FitAppLayout;
 

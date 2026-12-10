@@ -102,6 +102,7 @@ internal sealed class V269AppToolbarButton:Button
     private readonly bool _primary;
     private V269AppearanceOptions _options=V269AppearanceOptions.Default;
     private Font? _font;private bool _hover,_pressed,_filterSelected;
+    private int _appliedDpi;
     [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
     internal bool FilterSelected {get=>_filterSelected;set{if(_filterSelected!=value){_filterSelected=value;Invalidate();}}}
     internal V269AppToolbarButton(string caption,bool primary=false)
@@ -114,10 +115,13 @@ internal sealed class V269AppToolbarButton:Button
     }
     internal void ApplyOptions(V269AppearanceOptions options)
     {
-        _options=options.Normalize();
+        var next=options.Normalize();
+        if(_font is not null && ReferenceEquals(Font,_font) && _options==next && _appliedDpi==DeviceDpi)return;
+        _options=next;_appliedDpi=DeviceDpi;
         float size=9f*_options.TextPercent/100f;
         if(_font is null||Math.Abs(_font.Size-size)>.01f)
         {var old=_font;_font=new Font("Segoe UI",size,FontStyle.Bold);Font=_font;old?.Dispose();}
+        else if(!ReferenceEquals(Font,_font))Font=_font;
         Invalidate();
     }
     protected override void OnPaint(PaintEventArgs e)

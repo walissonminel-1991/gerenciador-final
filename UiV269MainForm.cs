@@ -1146,7 +1146,6 @@ internal sealed partial class MainForm
             root.Margin=new Padding(0,V269AppTable.Scale(10,_v269Appearance.InterfacePercent,root.DeviceDpi),0,0);
             foreach(Control child in root.Controls)ApplyV269ContentAppearance(child);return;}
         if(root==_search){root.BackColor=V269AppTable.Colors(_v269Appearance.Theme).Row;root.ForeColor=V269AppTable.Colors(_v269Appearance.Theme).Ink;}
-        if((root.Name is "V269AppsPage" or "DriversPlaceholder")&&root.Tag is Action fitInventory)fitInventory();
         if (root is DarkProgramList or DarkDriverList)
         {
             root.BackColor = root is DarkProgramList
@@ -1175,6 +1174,8 @@ internal sealed partial class MainForm
             else if (original.Foreground == Muted) root.ForeColor = palette.SecondaryText;
         }
         foreach (Control child in root.Controls) ApplyV269ContentAppearance(child);
+        // Medir a barra só depois de aplicar a fonte/escala a seus filhos.
+        if((root.Name is "V269AppsPage" or "DriversPlaceholder")&&root.Tag is Action fitInventory)fitInventory();
         if(root==_log.Parent)ApplyV269AppOperationChrome();
         root.Invalidate();
     }

@@ -16,6 +16,7 @@ internal static class V269ComponentTests
         VerifyMemoryChartSnapshot(host);
         VerifyToolbarPressLifetime();
         VerifyAdaptiveToolbarBudget();
+        VerifyAdaptiveToolbarSortMenu();
         VerifyAppSortViewportClip(host);
         VerifySearchAppearanceIdempotence(host);
         VerifyWrappedCleanupCaption();
@@ -219,16 +220,43 @@ internal static class V269ComponentTests
                 if(p.Mode==V269AdaptiveToolbar.Mode.Inline)
                     Check(p.Verify>=v && p.Sort>=o && width-p.Verify-p.Sort-p.Details>=s,
                         "toolbar inline preserva as larguras mínimas");
+                else if(p.Mode==V269AdaptiveToolbar.Mode.Overflow)
+                    Check(p.SortInMenu && p.More>0 && p.Rows==1 &&
+                        width-p.Verify-p.Details-p.More>=s,
+                        "Priority+ mantém busca, consulta e detalhes, sem cortar o menu");
                 else if(p.Mode==V269AdaptiveToolbar.Mode.TwoRows)
-                    Check(width-p.Verify>=Math.Max(s,o) && p.Rows==2,
+                    Check(!p.SortInMenu && width-p.Verify>=Math.Max(s,o) && p.Rows==2,
                         "toolbar em duas linhas preserva os filtros");
-                else Check(p.Rows==(details?4:3),"toolbar estreita conserva todos os comandos");
+                else Check(p.Rows==(details?4:3) && p.SortInMenu==(width<o),
+                    "toolbar estreita conserva todos os comandos");
             }
             Check(V269AdaptiveToolbar.Measure(threshold,v,s,o,d,207*scale,details).Mode==
                 V269AdaptiveToolbar.Mode.Inline,"transição inline no limite exato");
             Check(V269AdaptiveToolbar.Measure(threshold-1,v,s,o,d,207*scale,details).Mode!=
                 V269AdaptiveToolbar.Mode.Inline,"transição antes do corte");
         }
+    }
+
+    private static void VerifyAdaptiveToolbarSortMenu()
+    {
+        using var sort = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
+        sort.Items.AddRange(["Nome", "Instalados recentemente", "Ordem manual"]);
+        sort.SelectedIndex = 0;
+        int events = 0;
+        sort.SelectedIndexChanged += (_, _) => events++;
+        using (var menu = V269AdaptiveToolbar.CreateSortMenu(sort))
+        {
+            var options = menu.Items.OfType<ToolStripMenuItem>().ToArray();
+            Check(options.Length == 3 && options[0].Checked, "menu usa opções reais e seleção atual");
+            options[2].PerformClick();
+            Check(sort.SelectedIndex == 2 && events == 1, "menu aciona o handler original exatamente uma vez");
+        }
+        using (var menu = V269AdaptiveToolbar.CreateSortMenu(sort))
+            Check(menu.Items.OfType<ToolStripMenuItem>().Last().Checked, "menu reabre com seleção preservada");
+        sort.Enabled = false;
+        using (var menu = V269AdaptiveToolbar.CreateSortMenu(sort))
+            Check(menu.Items.OfType<ToolStripMenuItem>().All(i => !i.Enabled),
+                "transbordo não contorna bloqueio da ordenação");
     }
 
     private static void VerifyToolbarPressLifetime()
