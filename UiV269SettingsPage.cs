@@ -464,16 +464,23 @@ internal sealed class V269GeneralSettingsPanel : V269SettingsCard
         if (_generalTab is { } general && _monitorTab is { } tab && _monitor is { } monitor)
         {
             int x = _title.Left;
+            int tabY = y;
+            int tabsBottom = y + S(24);
             foreach (var section in new[] { general, tab })
             {
                 section.Font = _title.Font;
                 section.ForeColor = Ink;
                 section.Accent = V269VisualTokens.ForTheme(Options.Theme).Accent;
-                int tabWidth = TextRenderer.MeasureText(section.Text, section.Font).Width + S(12);
-                section.Bounds = new Rectangle(x, y, tabWidth, S(24));
+                int tabWidth = Math.Min(Math.Max(1,right-_title.Left),
+                    TextRenderer.MeasureText(section.Text, section.Font).Width + S(12));
+                int tabHeight = Math.Max(S(24), section.Font.Height + S(4));
+                if(x>_title.Left && x+tabWidth>right) { x=_title.Left; tabY=tabsBottom+S(3); }
+                section.Bounds = new Rectangle(x, tabY, tabWidth, tabHeight);
+                tabsBottom=Math.Max(tabsBottom,section.Bottom);
                 x += tabWidth + S(9);
                 section.Invalidate();
             }
+            y=Math.Max(y,tabsBottom-S(24));
             if (_monitorSelected)
             {
                 int contentWidth = Math.Max(1, right - left);

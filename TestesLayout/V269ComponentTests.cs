@@ -18,6 +18,7 @@ internal static class V269ComponentTests
         VerifyAdaptiveToolbarBudget();
         VerifyAdaptiveToolbarSortMenu();
         VerifyNavigationViewportBudget();
+        VerifyDeferredPageLifetime();
         VerifyAppSortViewportClip(host);
         VerifySearchAppearanceIdempotence(host);
         VerifyWrappedCleanupCaption();
@@ -236,6 +237,33 @@ internal static class V269ComponentTests
             Check(V269AdaptiveToolbar.Measure(threshold-1,v,s,o,d,207*scale,details).Mode!=
                 V269AdaptiveToolbar.Mode.Inline,"transição antes do corte");
         }
+    }
+
+    private static void VerifyDeferredPageLifetime()
+    {
+        using var shell = new V269Shell();
+        int builds=0, untouched=0, changes=0;
+        using var home=new Panel();
+        shell.SetPageContent(V269Page.Inicio,home);
+        shell.RegisterDeferredPage(V269Page.Drivers,()=>
+        {
+            builds++;
+            Check(shell.SelectedPage==V269Page.Inicio,"fábrica roda antes de publicar seleção");
+            return new Panel();
+        });
+        shell.RegisterDeferredPage(V269Page.Reparo,()=>{untouched++;return new Panel();});
+        Check(builds==0 && shell.PageContent(V269Page.Drivers) is null,"registro não monta controles");
+        shell.NavigationChanged+=(_,e)=>
+        {
+            changes++;
+            Check(shell.PageContent(e.Page) is not null,"evento observa view materializada");
+        };
+        shell.SelectPage(V269Page.Drivers);
+        var view=shell.PageContent(V269Page.Drivers);
+        shell.SelectPage(V269Page.Inicio);
+        shell.SelectPage(V269Page.Drivers);
+        Check(builds==1 && untouched==0 && changes==3 &&
+            ReferenceEquals(view,shell.PageContent(V269Page.Drivers)),"reentrada reutiliza a view; outras fábricas não executam");
     }
 
     private static void VerifyNavigationViewportBudget()

@@ -859,8 +859,28 @@ internal sealed partial class MainForm
                       LocalDiagnosticReport.FormatHardware(snapshot)+Environment.NewLine+
                       HardwareMonitoringDiagnosticReport.Format(snapshot)
                     : "Hardware: nenhuma fotografia disponível nesta sessão.");
-                report+=Environment.NewLine+Environment.NewLine+LocalDiagnosticReport.FormatWindowsConfiguration()+
-                    Environment.NewLine+$"GF: notificações={_v269General.Notifications}; minimizar na bandeja={_v269General.MinimizeToTray}; inicialização automática={ReadV269Startup()}; coleta consentida={AnonymousTelemetryContext.Current?.Consent??TelemetryConsent.NotAsked}; animações={CanAnimateV269}";
+                // Capturar preferências na UI; consultas de configuração
+                // do Windows não precisam acessar nenhum controle.
+                var generalSnapshot=_v269General;
+                var consentSnapshot=AnonymousTelemetryContext.Current?.Consent??TelemetryConsent.NotAsked;
+                bool animationsSnapshot=CanAnimateV269;
+                bool settingsLive=_v269SettingsLive;
+                view.SetNotice("Consultando configuração local do Windows…");
+                (string Windows,bool? Startup) ReadConfiguration()
+                {
+                    bool? startup=false;
+                    if(settingsLive)
+                    {
+                        try{startup=StartupTrayRegistration.IsEnabled();}
+                        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or
+                            InvalidDataException or InvalidOperationException){startup=null;}
+                    }
+                    return (Windows:LocalDiagnosticReport.FormatWindowsConfiguration(),Startup:startup);
+                }
+                var configuration=loadPreferences?await Task.Run(ReadConfiguration):ReadConfiguration();
+                if(view.IsDisposed||IsDisposed||Disposing)return;
+                report+=Environment.NewLine+Environment.NewLine+configuration.Windows+
+                    Environment.NewLine+$"GF: notificações={generalSnapshot.Notifications}; minimizar na bandeja={generalSnapshot.MinimizeToTray}; inicialização automática={configuration.Startup}; coleta consentida={consentSnapshot}; animações={animationsSnapshot}";
                 var testExport=loadPreferences?null:V269DiagnosticExportForTest;
                 if(!loadPreferences&&testExport is null)
                 {

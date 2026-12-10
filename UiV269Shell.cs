@@ -971,6 +971,7 @@ internal sealed class V269Shell : UserControl
 
     private readonly Dictionary<V269Page, V269NavButton> _navigation = new();
     private readonly Dictionary<V269Page, Control> _pages = new();
+    private readonly Dictionary<V269Page, Lazy<Control>> _deferredPages = new();
     // WinForms pode manter uma instância Font anterior quando o novo
     // valor é equivalente. Cache finito pelas escalas normalizadas:
     // nunca destruir uma fonte enquanto algum controle pode referenciá-la.
@@ -1193,6 +1194,26 @@ internal sealed class V269Shell : UserControl
         SelectPage(V269Page.Inicio);
     }
 
+    // A fábrica roda somente na thread WinForms que seleciona a aba.
+    // Lazy conserva a identidade e também uma eventual falha: não repetir
+    // automaticamente uma montagem que já possa ter ligado handlers.
+    internal void RegisterDeferredPage(V269Page page, Func<Control> factory)
+    {
+        ArgumentNullException.ThrowIfNull(factory);
+        if (!Enum.IsDefined(page)) throw new ArgumentOutOfRangeException(nameof(page));
+        if (page == SelectedPage || _pages.ContainsKey(page) || _deferredPages.ContainsKey(page))
+            throw new InvalidOperationException("A aba já está ativa ou registrada.");
+        _deferredPages.Add(page, new Lazy<Control>(factory, LazyThreadSafetyMode.None));
+    }
+
+    private void MaterializePage(V269Page page)
+    {
+        if (!_deferredPages.TryGetValue(page, out var factory)) return;
+        // Ainda não alterar SelectedPage: SetPageContent anexa invisível,
+        // e a view anterior permanece íntegra se a construção falhar.
+        SetPageContent(page, factory.Value);
+    }
+
     internal void SetPageContent(V269Page page, Control control)
     {
         ArgumentNullException.ThrowIfNull(control);
@@ -1219,6 +1240,7 @@ internal sealed class V269Shell : UserControl
             if (page == SelectedPage) RefreshVisiblePage();
         }
         finally { _bodyHost.ResumeLayout(true); }
+        _deferredPages.Remove(page);
     }
 
     internal Control? PageContent(V269Page page) =>
@@ -1227,6 +1249,7 @@ internal sealed class V269Shell : UserControl
     internal void SelectPage(V269Page page)
     {
         if (!Enum.IsDefined(page)) throw new ArgumentOutOfRangeException(nameof(page));
+        MaterializePage(page);
         bool changed = SelectedPage != page;
         // Um segundo clique na aba já ativa não altera seleção nem geometria.
         // SizeChanged e ApplyAppearance mantêm seus próprios percursos.
@@ -1854,6 +1877,7 @@ internal sealed class V269Shell : UserControl
         {
             foreach (var font in _ownedFonts.Values) font.Dispose();
             _ownedFonts.Clear();
+            _deferredPages.Clear();
         }
     }
 

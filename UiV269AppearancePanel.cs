@@ -123,22 +123,35 @@ internal sealed class V269AppearancePanel : V269SettingsCard
     {
         int left=S(14), right=Math.Max(left+1,width-S(14)), inner=right-left;
         StyleLabel(_title,15,true);_title.Bounds=new Rectangle(left+S(33),S(12),Math.Max(1,inner-S(33)),S(24));
-        int gap=S(7),cols=inner>=S(620)?3:inner>=S(260)?2:1,cell=Math.Max(1,(inner-gap*(cols-1))/cols);
-        int y=S(47),fieldHeight=S(64);
-        Rectangle Field(int i)=>new(left+(i%cols)*(cell+gap),y+(i/cols)*(fieldHeight+gap),i%cols==cols-1?inner-(i%cols)*(cell+gap):cell,fieldHeight);
         foreach(var label in new[]{_themeLabel,_uiLabel,_textLabel})StyleLabel(label,11,false,true);
         foreach(var label in new[]{_uiValue,_textValue})StyleLabel(label,11,true);
         foreach(var label in new[]{_uiMin,_uiMax,_textMin,_textMax})StyleLabel(label,10,false,true);
-        var theme=Field(0);_themeLabel.Bounds=new Rectangle(theme.X,theme.Y,theme.Width,S(14));
-        _theme.Bounds=new Rectangle(theme.X,theme.Y+S(14),theme.Width,S(31));
+        int TextWidth(Label label)=>TextRenderer.MeasureText(label.Text,label.Font,Size.Empty,
+            TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding|TextFormatFlags.SingleLine).Width;
+        int minimumCell=Math.Max(S(130),new[]{TextWidth(_uiLabel)+TextWidth(_uiValue),
+            TextWidth(_textLabel)+TextWidth(_textValue),2*Math.Max(TextWidth(_uiMin),TextWidth(_uiMax)),
+            2*Math.Max(TextWidth(_textMin),TextWidth(_textMax)),TextWidth(_themeLabel)}.Max()+S(8));
+        int gap=S(7),cols=inner>=S(620)?3:inner>=S(260)?2:1;
+        while(cols>1&&(inner-gap*(cols-1))/cols<minimumCell)cols--;
+        int cell=Math.Max(1,(inner-gap*(cols-1))/cols);
+        int titleHeight=Math.Max(S(18),new[]{_themeLabel,_uiLabel,_textLabel,_uiValue,_textValue}.Max(l=>l.Font.Height)+S(2));
+        int endHeight=Math.Max(S(15),new[]{_uiMin,_uiMax,_textMin,_textMax}.Max(l=>l.Font.Height)+S(2));
+        int barHeight=Math.Max(S(26),_uiScale.MinimumSize.Height);
+        int comboHeight=Math.Max(S(31),_theme.PreferredHeight);
+        int y=S(47),fieldHeight=Math.Max(S(64),titleHeight+S(3)+Math.Max(comboHeight,barHeight+S(2)+endHeight));
+        Rectangle Field(int i)=>new(left+(i%cols)*(cell+gap),y+(i/cols)*(fieldHeight+gap),i%cols==cols-1?inner-(i%cols)*(cell+gap):cell,fieldHeight);
+        var theme=Field(0);_themeLabel.Bounds=new Rectangle(theme.X,theme.Y,theme.Width,titleHeight);
+        _theme.Bounds=new Rectangle(theme.X,theme.Y+titleHeight+S(3),theme.Width,comboHeight);
         void Range(int i,Label label,Label value,TrackBar bar,Label min,Label max)
         {
             var field=Field(i);int valueWidth=Math.Min(S(43),field.Width/2);
-            label.Bounds=new Rectangle(field.X,field.Y,Math.Max(1,field.Width-valueWidth),S(18));
-            value.Bounds=new Rectangle(field.Right-valueWidth,field.Y,valueWidth,S(18));
-            bar.Bounds=new Rectangle(field.X,field.Y+S(21),field.Width,S(26));
-            min.Bounds=new Rectangle(field.X,field.Y+S(49),field.Width/2,S(15));
-            max.Bounds=new Rectangle(field.X+field.Width/2,field.Y+S(49),field.Width-field.Width/2,S(15));
+            valueWidth=Math.Min(field.Width/2,Math.Max(valueWidth,TextWidth(value)+S(2)));
+            label.Bounds=new Rectangle(field.X,field.Y,Math.Max(1,field.Width-valueWidth),titleHeight);
+            value.Bounds=new Rectangle(field.Right-valueWidth,field.Y,valueWidth,titleHeight);
+            bar.Bounds=new Rectangle(field.X,field.Y+titleHeight+S(3),field.Width,barHeight);
+            int endY=bar.Bottom+S(2);
+            min.Bounds=new Rectangle(field.X,endY,field.Width/2,endHeight);
+            max.Bounds=new Rectangle(field.X+field.Width/2,endY,field.Width-field.Width/2,endHeight);
         }
         Range(1,_uiLabel,_uiValue,_uiScale,_uiMin,_uiMax);Range(2,_textLabel,_textValue,_textScale,_textMin,_textMax);
         y+=((3+cols-1)/cols)*(fieldHeight+gap)-gap+S(4);

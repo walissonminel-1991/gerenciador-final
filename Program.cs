@@ -870,8 +870,11 @@ internal sealed partial class MainForm : Form
         {
             _nav.SetPageContent(V269Page.Inicio, BuildV269Home());
             _nav.SetPageContent(V269Page.Aplicativos, BuildProgramsPanel(startServices));
-            _nav.SetPageContent(V269Page.Drivers, BuildDriversPlaceholder());
-            AddToolsPages();
+            if (startServices)
+                _nav.RegisterDeferredPage(V269Page.Drivers, () => PrepareDeferredMenu(BuildDriversPlaceholder()));
+            else
+                _nav.SetPageContent(V269Page.Drivers, BuildDriversPlaceholder());
+            AddToolsPages(startServices);
             _nav.SetPageContent(V269Page.Inicializacao, BuildV269StartupPage());
             _nav.SetPageContent(V269Page.Configuracoes, BuildV269Settings(startServices));
         });
@@ -1610,10 +1613,18 @@ internal sealed partial class MainForm : Form
         => string.IsNullOrWhiteSpace(version) || version.Equals("Unknown", StringComparison.OrdinalIgnoreCase)
             ? "não informada" : version;
 
-    private void AddToolsPages()
+    // Somente apresentação, sem iniciar consultas ou ações. A aparência
+    // vigente deve estar aplicada antes de o shell revelar a nova página.
+    private Control PrepareDeferredMenu(Control view)
+    {
+        view.Visible = false;
+        ApplyV269ContentAppearance(view);
+        return view;
+    }
+
+    private void AddToolsPages(bool deferRepair)
     {
         var cleaning = new Panel { Name = "V269CleanupSurface", BackColor = Color.Transparent, Dock = DockStyle.Fill };
-        var repair = new Panel { Name = "V269RepairSurface", BackColor = Color.Transparent, Dock = DockStyle.Fill };
         var system = new Panel { Name="V269SystemSurface", BackColor = Color.Transparent, Dock = DockStyle.Fill };
 
         // Cores de impacto: azul = rotina, cinza = baixo impacto/inspeção,
@@ -1670,14 +1681,22 @@ internal sealed partial class MainForm : Form
             cleaningLayout.RowStyles[1].Height = diskHeight;
             return cardsHeight + diskHeight;
         }, trackCleaning: true));
-        repair.Controls.Add(CreateV269RepairPage());
+        Control BuildRepairSurface()
+        {
+            var repair = new Panel { Name = "V269RepairSurface", BackColor = Color.Transparent, Dock = DockStyle.Fill };
+            repair.Controls.Add(CreateV269RepairPage());
+            return repair;
+        }
         // Painéis nativos do gerenciador: nenhum atalho para Task Manager,
         // MSConfig, Configurações, Windows Update ou MSInfo32.
         var systemContent = BuildIntegratedSystemPanel();
         system.Controls.Add(ScrollablePage(systemContent,
             _ => SystemPageMinimumHeight(systemContent), trackSystem: true));
         _nav.SetPageContent(V269Page.Limpeza, cleaning);
-        _nav.SetPageContent(V269Page.Reparo, repair);
+        if (deferRepair)
+            _nav.RegisterDeferredPage(V269Page.Reparo, () => PrepareDeferredMenu(BuildRepairSurface()));
+        else
+            _nav.SetPageContent(V269Page.Reparo, BuildRepairSurface());
         _nav.SetPageContent(V269Page.Sistema, system);
     }
 
