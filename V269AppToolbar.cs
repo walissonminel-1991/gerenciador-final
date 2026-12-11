@@ -105,6 +105,19 @@ internal sealed class V269AppToolbarButton:Button
     protected override void OnPaint(PaintEventArgs e)
     {
         if(Width<3||Height<3)return;var g=e.Graphics;g.SmoothingMode=SmoothingMode.AntiAlias;
+        // O fundo transparente é simulado pelo WinForms. Como o botão usa
+        // buffer duplo e só preenche o caminho arredondado, os pixels dos
+        // cantos podem reter conteúdo do buffer anterior após uma navegação.
+        // Apagar com a superfície opaca ancestral antes do caminho mantém
+        // os cantos idênticos à referência, sem mudar o desenho do botão.
+        var background=Parent?.BackColor??BackColor;
+        if(background.A!=255)
+        {
+            for(Control? ancestor=Parent;ancestor is not null;ancestor=ancestor.Parent)
+                if(ancestor.BackColor.A==255){background=ancestor.BackColor;break;}
+        }
+        if(background.A!=255)background=Color.FromArgb(21,27,35);
+        using(var erase=new SolidBrush(background))g.FillRectangle(erase,ClientRectangle);
         Color H(string s)=>V269AppTable.H(s);
         var (surface,border,ink)= V269VisualTokens.InventoryToolbar(_options.Theme,_primary);
         if(_filterSelected)
