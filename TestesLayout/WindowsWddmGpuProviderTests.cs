@@ -116,6 +116,8 @@ internal static class WindowsWddmGpuProviderTests
               !string.IsNullOrEmpty(empty.Limitation),
             "sem contador WDDM, não inventar GPU ociosa");
 
+        RunEngineIdentityRegressions(Check);
+
         if (probeNative && OperatingSystem.IsWindows())
         {
             var actual = WindowsWddmGpuProvider.Capture(CancellationToken.None);
@@ -127,5 +129,41 @@ internal static class WindowsWddmGpuProviderTests
             Console.WriteLine($"WDDM probe estado={actual.State} adaptadores={actual.Adapters.Count}");
         }
         Console.WriteLine("OK WDDM GPU: AMD/Intel/NVIDIA por LUID e utilização por engine.");
+    }
+
+    internal static void RunEngineIdentityRegressions(Action<bool, string> check)
+    {
+        const string gpuA = "luid_0x00000001_0x00001234_phys_0";
+        const string gpuB = "luid_0x00000002_0x00005678_phys_0";
+        const string engine = "pid_101_" + gpuA + "_eng_0_engtype_3D";
+        const string copy = "pid_201_" + gpuA + "_eng_1_engtype_Copy";
+        const string alias = "pid_00101_luid_0x1_0x1234_phys_00_eng_00_engtype_3d";
+        foreach (var repeated in new[] { new WddmEngineCounterRow(engine, 20UL),
+            new WddmEngineCounterRow(engine, 27UL), new WddmEngineCounterRow(alias, 20UL) })
+        {
+            var result = WindowsWddmGpuProvider.Join([new(engine, 20UL), repeated,
+                new(copy, 7UL), new("pid_303_" + gpuB + "_eng_0_engtype_3D", 43UL)],
+                [new(gpuA, 2000UL, 100UL)]);
+            var first = result.Adapters[0];
+            check(result.State == HardwareDiscoveryState.Partial && first.BusiestOfType("3D").Value is null &&
+                first.BusiestEnginePercent.Value == 7 && first.DedicatedUsedBytes.Value == 2000 &&
+                result.Adapters[1].BusiestEnginePercent.Value == 43,
+                "instância repetida torna apenas sua engine inconclusiva, sem somar PID duas vezes: " + repeated.Name + "/" + repeated.UtilizationPercentage);
+        }
+        var normalized = WindowsWddmGpuProvider.Join([new(engine, 12UL),
+            new("pid_202_luid_0x1_0x1234_phys_00_eng_00_engtype_3d", 18UL)], []);
+        check(normalized.State == HardwareDiscoveryState.Complete && normalized.Adapters.Single().Engines.Count == 1 &&
+            normalized.Adapters.Single().BusiestEnginePercent.Value == 30,
+            "índices numéricos equivalentes unem processos distintos da mesma engine");
+        check(WindowsWddmGpuProvider.TryEngineKey(alias, out var key, out var engineKey) &&
+            key == new WddmGpuKey(1, 0x1234, 0) && engineKey == "0:3D",
+            "normalização numérica preserva a chave pública da engine");
+        check(!WindowsWddmGpuProvider.TryEngineKey("pid_4294967296_" + gpuA + "_eng_0_engtype_3D", out _, out _),
+            "PID fora do intervalo DWORD não identifica um processo Windows");
+        check(!WindowsWddmGpuProvider.TryEngineKey("pid_101_" + gpuA + "_eng_4294967296_engtype_3D", out _, out _),
+            "índice de engine fora do intervalo UINT não identifica um motor");
+        check(!WindowsWddmGpuProvider.TryEngineKey(engine + "\n", out _, out _) &&
+            !WindowsWddmGpuProvider.TryMemoryKey(gpuA + "\n", out _),
+            "identificadores de contadores exigem correspondência integral");
     }
 }

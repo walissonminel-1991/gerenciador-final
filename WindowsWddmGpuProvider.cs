@@ -59,10 +59,10 @@ internal static class WindowsWddmGpuProvider
     private const string Source = "Windows WDDM GPU Performance Counters";
     private const int MaxRows = 4096;
     private static readonly Regex EnginePattern = new(
-        @"^pid_\d+_luid_0x([0-9A-Fa-f]{1,8})_0x([0-9A-Fa-f]{1,8})_phys_(\d+)_eng_(\d+)_engtype_([A-Za-z0-9_]+)$",
+        @"\Apid_(?<pid>[0-9]+)_luid_0x([0-9A-Fa-f]{1,8})_0x([0-9A-Fa-f]{1,8})_phys_([0-9]+)_eng_([0-9]+)_engtype_([A-Za-z0-9_]+)\z",
         RegexOptions.CultureInvariant | RegexOptions.Compiled, TimeSpan.FromMilliseconds(100));
     private static readonly Regex MemoryPattern = new(
-        @"^luid_0x([0-9A-Fa-f]{1,8})_0x([0-9A-Fa-f]{1,8})_phys_(\d+)$",
+        @"\Aluid_0x([0-9A-Fa-f]{1,8})_0x([0-9A-Fa-f]{1,8})_phys_([0-9]+)\z",
         RegexOptions.CultureInvariant | RegexOptions.Compiled, TimeSpan.FromMilliseconds(100));
 
     private static bool TryKey(Match match, out WddmGpuKey key)
@@ -81,16 +81,23 @@ internal static class WindowsWddmGpuProvider
     }
 
     internal static bool TryEngineKey(string? name, out WddmGpuKey key,
-        out string engine)
+        out string engine) => TryEngineKey(name, out key, out engine, out _);
+
+    private static bool TryEngineKey(string? name, out WddmGpuKey key,
+        out string engine, out uint pid)
     {
         key = default;
         engine = "";
+        pid = 0;
         if (string.IsNullOrWhiteSpace(name)) return false;
         var match = EnginePattern.Match(name);
-        if (!TryKey(match, out key)) return false;
-        // Engine identity includes engine number AND type. Different processes
-        // using the same engine contribute to the same engine counter.
-        engine = match.Groups[4].Value + ":" + match.Groups[5].Value.ToUpperInvariant();
+        if (!match.Success ||
+            !uint.TryParse(match.Groups["pid"].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out pid) ||
+            !uint.TryParse(match.Groups[4].ValueSpan, NumberStyles.None, CultureInfo.InvariantCulture, out uint index) ||
+            !TryKey(match, out key)) return false;
+        // Normalizar índices e PID numéricos antes de identificar a instância.
+        // Processos diferentes contribuem para a mesma engine; o mesmo PID não.
+        engine = index.ToString(CultureInfo.InvariantCulture) + ":" + match.Groups[5].Value.ToUpperInvariant();
         return true;
     }
 
@@ -110,6 +117,26 @@ internal static class WindowsWddmGpuProvider
         { return null; }
     }
 
+    // Uma instância WDDM por PID/engine. Duplicatas, inclusive idênticas,
+    // são inconclusivas: não escolher arbitrariamente nem somar duas vezes.
+    // Conservar somente a soma limitada e os PIDs já observados na consulta.
+    private sealed class EngineAccumulator
+    {
+        private readonly HashSet<uint> processes = [];
+        internal bool Valid { get; private set; } = true;
+        internal uint Sum { get; private set; }
+        internal void Add(uint pid, ulong? value)
+        {
+            if (!Valid) return;
+            if (!processes.Add(pid) || value is not ulong measured || measured > 100 || Sum + measured > 100)
+            {
+                Valid = false;
+                return;
+            }
+            Sum += (uint)measured;
+        }
+    }
+
     internal static WddmGpuSnapshot Join(
         IEnumerable<WddmEngineCounterRow> engines,
         IEnumerable<WddmMemoryCounterRow> memory,
@@ -121,19 +148,17 @@ internal static class WindowsWddmGpuProvider
             memoryRows.Length > MaxRows;
 
         var byKey = new Dictionary<WddmGpuKey,
-            Dictionary<string, List<ulong>>>();
+            Dictionary<string, EngineAccumulator>>();
         foreach (var row in engineRows.Take(MaxRows))
         {
-            if (!TryEngineKey(row.Name, out var key, out string engine))
+            if (!TryEngineKey(row.Name, out var key, out string engine, out uint pid))
             { partial = true; continue; }
             if (!byKey.TryGetValue(key, out var groups))
                 byKey[key] = groups = new(StringComparer.Ordinal);
-            if (!groups.TryGetValue(engine, out var values))
-                groups[engine] = values = [];
-            ulong? value = Counter(row.UtilizationPercentage);
-            if (value is not { } measured || measured > 100)
-            { partial = true; values.Add(ulong.MaxValue); }
-            else values.Add(measured);
+            if (!groups.TryGetValue(engine, out var accumulator))
+                groups[engine] = accumulator = new();
+            accumulator.Add(pid, Counter(row.UtilizationPercentage));
+            if (!accumulator.Valid) partial = true;
         }
 
         var memoryByKey = new Dictionary<WddmGpuKey, List<WddmMemoryCounterRow>>();
@@ -163,9 +188,8 @@ internal static class WindowsWddmGpuProvider
                     int split = group.Key.IndexOf(':');
                     string engineIndex = group.Key[..split];
                     string engineType = group.Key[(split + 1)..];
-                    var values = group.Value;
-                    if (values.Contains(ulong.MaxValue) ||
-                        values.Sum(v => (double)v) > 100)
+                    var accumulator = group.Value;
+                    if (!accumulator.Valid)
                     {
                         partial = true;
                         engineDetails.Add(new(engineIndex, engineType,
@@ -174,7 +198,7 @@ internal static class WindowsWddmGpuProvider
                     }
                     engineDetails.Add(new(engineIndex, engineType,
                         MonitorReading<double>.Available(
-                            values.Sum(v => (double)v),
+                            accumulator.Sum,
                             Source + " engine " + engineType)));
                 }
                 var valid = engineDetails
