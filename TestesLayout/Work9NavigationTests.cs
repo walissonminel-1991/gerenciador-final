@@ -10,7 +10,10 @@ internal static class Work9NavigationTests
         using var form = new MainForm(startServices: false);
         form.Show(); Application.DoEvents();
         var nav = (V269Shell)typeof(MainForm).GetField("_nav", Private)!.GetValue(form)!;
-        var title = (Label)typeof(MainForm).GetField("_v269StartupTitle", Private)!.GetValue(form)!;
+        var titleField = typeof(MainForm).GetField("_v269StartupTitle", Private)!;
+        var cardsField = typeof(MainForm).GetField("_v269StartupCards", Private)!;
+        check(nav.PageContent(V269Page.Inicializacao) is null && titleField.GetValue(form) is null &&
+            cardsField.GetValue(form) is null, "Inicialização não cria controles antes da primeira entrada");
         var setView = typeof(MainForm).GetMethod("SetSystemView", Private)!;
         var refresh = typeof(MainForm).GetMethod("RefreshStartupEntriesAsync", Private)!;
         nav.SelectPage(V269Page.Sistema);
@@ -26,6 +29,17 @@ internal static class Work9NavigationTests
             search.Enabled && !scanning && !checkedWU &&
             summary.Text.Contains("Verificar atualizações", StringComparison.Ordinal),
             "WU-UI2 visualização sem consulta e botão de busca explícito");
+        nav.SelectPage(V269Page.Inicializacao);
+        var page = nav.PageContent(V269Page.Inicializacao);
+        var title = (Label)titleField.GetValue(form)!;
+        var cards = (DarkScrollableFlow)cardsField.GetValue(form)!;
+        check(page is not null && title.Parent == page && cards.Parent == page,
+            "Inicialização materializa a página e os controles na primeira entrada");
+        nav.SelectPage(V269Page.Sistema);
+        nav.SelectPage(V269Page.Inicializacao);
+        check(ReferenceEquals(page, nav.PageContent(V269Page.Inicializacao)) &&
+            ReferenceEquals(title, titleField.GetValue(form)) && ReferenceEquals(cards, cardsField.GetValue(form)),
+            "Inicialização conserva a mesma página e os controles na reentrada");
         foreach (bool leaveMainTab in new[] { false, true })
         {
             nav.SelectPage(V269Page.Inicializacao);

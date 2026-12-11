@@ -21,9 +21,8 @@ internal sealed partial class MainForm
     private IReadOnlyList<V269HomeModel>? _v269LastHomeModels;
     private readonly Label _v269HardwareStatus = new() { Dock = DockStyle.Fill, AutoEllipsis = true };
     private V269HomeDashboard? _v269Home;
-    private readonly DarkScrollableFlow _v269StartupCards = new() { Dock = DockStyle.Fill };
-    private readonly Label _v269StartupTitle = new() { Dock = DockStyle.Fill, AutoEllipsis = true,
-        Text = "Consulte os itens de inicialização do Windows." };
+    private DarkScrollableFlow? _v269StartupCards;
+    private Label? _v269StartupTitle;
     private V269AppearanceOptions _v269Appearance = V269AppearanceOptions.Default;
     private Action? _v269ResizeFromSettings;
     private bool _v269Confirming;
@@ -671,35 +670,46 @@ internal sealed partial class MainForm
 
     private Control BuildV269StartupPage()
     {
-        var page = new Panel { Name="V269StartupPage",Dock=DockStyle.Fill,BackColor=Color.Transparent };
-        _v269StartupCards.Name="V269StartupViewport";
-        _v269StartupCards.Margin=Padding.Empty;
-        _v269StartupCards.ApplyCleanupSurface(_v269Appearance.Theme);
-        _v269StartupCards.Content.Padding=Padding.Empty;
-        page.Controls.Add(_v269StartupCards);
-        _v269StartupTitle.Dock=DockStyle.Top;
-        _v269StartupTitle.Height=30;
-        _v269StartupTitle.ForeColor=Muted;
-        page.Controls.Add(_v269StartupTitle);
-        _v269StartupTitle.BringToFront();
-        _v269StartupCards.Content.SizeChanged+=(_,_)=>ResizeV269StartupCards();
-        _v269StartupCards.VisibleChanged+=(_,_)=>ResizeV269StartupCards();
-        _v269StartupCards.ToolViewportResized+=(_,_)=>ResizeV269StartupCards();
-        _v269StartupCards.DpiChangedAfterParent+=(_,_)=>ResizeV269StartupCards();
-        return page;
+        // A view e seus controles são propriedade da página, não do startup do host.
+        var page = new Panel { Name="V269StartupPage",Dock=DockStyle.Fill,BackColor=Color.Transparent,Visible=false };
+        try
+        {
+            var cards = new DarkScrollableFlow { Dock=DockStyle.Fill,Name="V269StartupViewport",Margin=Padding.Empty };
+            page.Controls.Add(cards);
+            cards.ApplyCleanupSurface(_v269Appearance.Theme);
+            cards.Content.Padding=Padding.Empty;
+            var title = new Label { Dock=DockStyle.Top,AutoEllipsis=true,Height=30,ForeColor=Muted,
+                Text="Consulte os itens de inicialização do Windows." };
+            page.Controls.Add(title);
+            title.BringToFront();
+            _v269StartupCards=cards;
+            _v269StartupTitle=title;
+            cards.Content.SizeChanged+=(_,_)=>ResizeV269StartupCards();
+            cards.VisibleChanged+=(_,_)=>ResizeV269StartupCards();
+            cards.ToolViewportResized+=(_,_)=>ResizeV269StartupCards();
+            cards.DpiChangedAfterParent+=(_,_)=>ResizeV269StartupCards();
+            return PrepareDeferredMenu(page);
+        }
+        catch
+        {
+            _v269StartupCards=null;
+            _v269StartupTitle=null;
+            page.Dispose();
+            throw;
+        }
     }
 
     private void ResizeV269StartupCards()
     {
-        if(_fittingV269Startup||_v269StartupCards.IsDisposed||!_v269StartupCards.Visible)return;
+        if(_fittingV269Startup||_v269StartupCards is not { IsDisposed:false,Visible:true } host)return;
         _fittingV269Startup=true;
         try
         {
-            var flow=_v269StartupCards.Content;
+            var flow=host.Content;
             for(int pass=0;pass<2;pass++)
             {
                 int width=Math.Max(1,flow.ClientSize.Width-flow.Padding.Horizontal);
-                int S(int n)=>V269AppTable.Scale(n,_v269Appearance.InterfacePercent,_v269StartupCards.DeviceDpi);
+                int S(int n)=>V269AppTable.Scale(n,_v269Appearance.InterfacePercent,host.DeviceDpi);
                 int columns=width>=S(540)?3:width>=S(330)?2:1,gap=S(9);
                 var cards=flow.Controls.OfType<V269StartupCard>().ToArray();
                 int required=cards.Select(c=>c.RequiredSingleLineWidth).DefaultIfEmpty(0).Max();
@@ -720,7 +730,7 @@ internal sealed partial class MainForm
                     }
                 }
                 finally{flow.ResumeLayout(true);}
-                _v269StartupCards.Reflow();
+                host.Reflow();
                 if(flow.ClientSize.Width-flow.Padding.Horizontal==width)break;
             }
         }

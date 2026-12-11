@@ -875,7 +875,7 @@ internal sealed partial class MainForm : Form
             else
                 _nav.SetPageContent(V269Page.Drivers, BuildDriversPlaceholder());
             AddToolsPages(startServices);
-            _nav.SetPageContent(V269Page.Inicializacao, BuildV269StartupPage());
+            _nav.RegisterDeferredPage(V269Page.Inicializacao, BuildV269StartupPage);
             _nav.SetPageContent(V269Page.Configuracoes, BuildV269Settings(startServices));
         });
         _nav.SetOperationContent(BuildOperationsPanel());

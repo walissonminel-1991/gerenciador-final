@@ -269,7 +269,7 @@ internal sealed partial class MainForm
         finally { flow.ResumeLayout(true); }
         if (startup)
         {
-            _v269StartupTitle.Visible=flow.Controls.Count==0;
+            if (_v269StartupTitle is { IsDisposed:false } title) title.Visible=flow.Controls.Count==0;
             _v269StartupSelected=flow.Controls.OfType<V269StartupCard>().FirstOrDefault(x=>
                 oldSelection is not null && (oldItem is null?x.Item is null:Equals(x.Item,oldItem)))??
                 flow.Controls.OfType<V269StartupCard>().FirstOrDefault();
@@ -307,7 +307,7 @@ internal sealed partial class MainForm
     private async Task RefreshStartupEntriesAsync(Func<Task<IReadOnlyList<StartupItem>>>? read = null)
     {
         if (IsDisposed || Disposing || _nav.SelectedPage != V269Page.Inicializacao ||
-            _v269Confirming || _betaClose.IsClosing) return;
+            _v269Confirming || _betaClose.IsClosing || _v269StartupTitle is not { IsDisposed:false } title) return;
         if (_startupRefreshInFlight)
         {
             // Uma nova entrada na aba enquanto a consulta anterior detém _busy
@@ -324,12 +324,12 @@ internal sealed partial class MainForm
             {
                 _startupRefreshPending = false;
                 long request = _systemViewGeneration;
-                _v269StartupTitle.Text = "Consultando entradas do seu usuário e de todos os usuários.";
+                title.Text = "Consultando entradas do seu usuário e de todos os usuários.";
                 await ExecuteAsync("Carregando itens de inicialização...", async () =>
                 {
                     var entries = await (read?.Invoke() ?? Task.Run(StartupManager.Read));
                     if (!IsCurrentSystemView("startup", request)) return;
-                    _v269StartupTitle.Text = "Inicialização · ativar e desativar";
+                    title.Text = "Inicialização · ativar e desativar";
                     ReplaceSystemCards(new[] { BuildStartupTrayCard() }
                         .Concat(entries.Select(BuildStartupCard)).ToArray(), startup: true);
                     // Consulta silenciosa não pode ocupar o painel operacional.
@@ -385,10 +385,11 @@ internal sealed partial class MainForm
     private void PresentV269StartupDetails()
     {
         if(_nav.SelectedPage!=V269Page.Inicializacao||_busy||_v269Confirming||
+            _v269StartupCards is not { IsDisposed:false } host||
             _nav.RightPane.Current?.Kind is V269PanelKind.Progress or V269PanelKind.Confirmation or V269PanelKind.Result or V269PanelKind.History)return;
         if(_v269StartupSelected is null||_v269StartupSelected.IsDisposed)
         {
-            _v269StartupSelected=_v269StartupCards.Content.Controls.OfType<V269StartupCard>().FirstOrDefault();
+            _v269StartupSelected=host.Content.Controls.OfType<V269StartupCard>().FirstOrDefault();
             _v269StartupSelected?.SetSelected(true);
         }
         if(_v269StartupSelected is not {} selected)
