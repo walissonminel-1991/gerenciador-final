@@ -1153,14 +1153,14 @@ internal sealed class DarkScrollableFlow : UserControl
         };
         _viewport.Resize += (_, _) =>
         {
-            Reflow();
+            Reflow(false);
             ToolViewportResized?.Invoke(this, EventArgs.Empty);
         };
         _flow.ControlAdded += (_, e) => { if (e.Control is not null) TrackFocus(e.Control); Reflow(); };
         _flow.ControlRemoved += (_, _) => Reflow();
         _viewport.MouseWheel += (_, e) => ScrollFromWheel(e);
         _flow.MouseWheel += (_, e) => ScrollFromWheel(e);
-        Resize += (_, _) => Reflow();
+        Resize += (_, _) => Reflow(false);
         VisibleChanged += (_, _) =>
         {
             if (!Visible || FindForm() is MainForm form && form.IsTrayTransitioning) return;
@@ -1247,7 +1247,11 @@ internal sealed class DarkScrollableFlow : UserControl
         return total + rowHeight + 3;
     }
 
-    public void Reflow()
+    public void Reflow() => Reflow(true);
+
+    // Chamadas explícitas, inserções e DPI continuam a reconciliar o conteúdo.
+    // Notificações duplicadas de resize não exigem outro layout idêntico.
+    private void Reflow(bool explicitLayout)
     {
         if (_arranging || IsDisposed) return;
         int width = _viewport.ClientSize.Width;
@@ -1259,9 +1263,15 @@ internal sealed class DarkScrollableFlow : UserControl
             int measured = MeasureContentHeight(width);
             int totalHeight = IsPageViewport ? Math.Max(0, measured - 3) : measured;
             // Uma única alteração de tamanho, sem duas passagens por Width/Height.
-            _flow.SuspendLayout();
-            try { _flow.Size = new Size(width, Math.Max(totalHeight, height)); }
-            finally { _flow.ResumeLayout(false); }
+            var target = new Size(width, Math.Max(totalHeight, height));
+            bool sizeChanged = _flow.Size != target;
+            bool scrollWasVisible = _scroll.Visible;
+            if (sizeChanged)
+            {
+                _flow.SuspendLayout();
+                try { _flow.Size = target; }
+                finally { _flow.ResumeLayout(false); }
+            }
             if (EmbeddedInPage)
             {
                 _scroll.SetMetrics(0, height);
@@ -1273,8 +1283,9 @@ internal sealed class DarkScrollableFlow : UserControl
                 _scroll.SetMetrics(totalHeight, height);
                 _flow.Top = -_scroll.Value;
             }
-            _flow.Left = 0;
-            _flow.PerformLayout();
+            if (_flow.Left != 0) _flow.Left = 0;
+            if (explicitLayout || sizeChanged || scrollWasVisible != _scroll.Visible)
+                _flow.PerformLayout();
         }
         finally { _arranging = false; }
     }

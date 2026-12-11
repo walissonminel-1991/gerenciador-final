@@ -181,73 +181,91 @@ internal sealed partial class MainForm
         root.ContextMenuStrip=menu;_memoryChart.ContextMenuStrip=menu;
         root.Disposed+=(_,_)=>menu.Dispose();
         int mode=-1;
+        bool fitting=false;
+        var textMeasurements=new V269TextMeasurementCache();
         void Fit()
         {
-            if(root.Width<=0)return;
-            int S(int n)=>V269AppTable.Scale(n,_v269Appearance.InterfacePercent,root.DeviceDpi);
-            int body=Math.Max(1,root.ClientSize.Width-root.Padding.Horizontal);
-            int WidthFor(Control control,string value)=>TextRenderer.MeasureText(value,control.Font,Size.Empty,
-                TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding).Width;
-            int LabelHeight(Label label,int cell,string reserve)
-            {
-                int width=Math.Max(1,cell-label.Margin.Horizontal-label.Padding.Horizontal);
-                int Measure(string value)=>TextRenderer.MeasureText(value,label.Font,new Size(width,1000),
-                    TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.TextBoxControl).Height;
-                return Math.Max(Measure(label.Text),Measure(reserve))+label.Margin.Vertical+label.Padding.Vertical+S(4);
-            }
-            // Reservar largura e altura para os dados, sem cortar textos nem
-            // recalcular a geometria a cada leitura numérica normal.
-            int manualWidth=Math.Max(S(126),WidthFor(manual,manual.Text)+S(34)+manual.Margin.Horizontal);
-            int automaticWidth=Math.Max(S(78),WidthFor(automaticLabel,automaticLabel.Text)+automaticLabel.Margin.Horizontal+S(4));
-            int switchWidth=S(47);
-            int nextMode=body>=manualWidth+automaticWidth+switchWidth+S(150)?0:
-                body>=manualWidth+automaticWidth+switchWidth?1:2;
-            commands.SuspendLayout();
+            if(root.Width<=0||fitting||root.IsDisposed)return;
+            fitting=true;
             try
             {
-                if(mode!=nextMode)
+                int S(int n)=>V269AppTable.Scale(n,_v269Appearance.InterfacePercent,root.DeviceDpi);
+                int body=Math.Max(1,root.ClientSize.Width-root.Padding.Horizontal);
+                int WidthFor(Control control,string value)=>textMeasurements.Measure(value,control.Font,control.DeviceDpi,Size.Empty,
+                    TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding).Width;
+                int LabelHeight(Label label,int cell,string reserve)
                 {
-                    mode=nextMode;
-                    foreach(Control c in commands.Controls)commands.SetColumnSpan(c,1);
-                    commands.RowCount=mode+1;
-                    commands.SetCellPosition(cleaned,new TableLayoutPanelCellPosition(0,0));
-                    commands.SetColumnSpan(cleaned,mode==0?1:4);
-                    commands.SetCellPosition(manual,new TableLayoutPanelCellPosition(mode==0?1:0,mode==0?0:1));
-                    commands.SetColumnSpan(manual,mode==0?1:mode==1?2:4);
-                    commands.SetCellPosition(automaticLabel,new TableLayoutPanelCellPosition(mode==2?0:2,mode==0?0:mode));
-                    commands.SetColumnSpan(automaticLabel,mode==2?3:1);
-                    commands.SetCellPosition(_autoMemoryButton,new TableLayoutPanelCellPosition(3,mode==0?0:mode));
-                    commands.RowStyles.Clear();
-                    for(int i=0;i<commands.RowCount;i++)commands.RowStyles.Add(new RowStyle(SizeType.Absolute,1));
+                    int width=Math.Max(1,cell-label.Margin.Horizontal-label.Padding.Horizontal);
+                    int Measure(string value)=>textMeasurements.Measure(value,label.Font,label.DeviceDpi,new Size(width,1000),
+                        TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix|TextFormatFlags.TextBoxControl).Height;
+                    return Math.Max(Measure(label.Text),Measure(reserve))+label.Margin.Vertical+label.Padding.Vertical+S(4);
                 }
-                void Col(int index,int size){if(commands.ColumnStyles[index].Width!=size)commands.ColumnStyles[index].Width=size;}
-                Col(1,mode==0?manualWidth:0);Col(2,mode==2?0:automaticWidth);Col(3,switchWidth);
+                // Reservar largura e altura para os dados, sem cortar textos nem
+                // recalcular a geometria a cada leitura numérica normal.
+                int manualWidth=Math.Max(S(126),WidthFor(manual,manual.Text)+S(34)+manual.Margin.Horizontal);
+                int automaticWidth=Math.Max(S(78),WidthFor(automaticLabel,automaticLabel.Text)+automaticLabel.Margin.Horizontal+S(4));
+                int switchWidth=S(47);
+                int nextMode=body>=manualWidth+automaticWidth+switchWidth+S(150)?0:
+                    body>=manualWidth+automaticWidth+switchWidth?1:2;
                 var switchSize=new Size(S(43),S(24));
-                if(_autoMemoryButton.Size!=switchSize)_autoMemoryButton.Size=switchSize;
-                int statusWidth=mode==0?Math.Max(1,body-manualWidth-automaticWidth-switchWidth):body;
+                int statusWidth=nextMode==0?Math.Max(1,body-manualWidth-automaticWidth-switchWidth):body;
                 int statusHeight=LabelHeight(cleaned,statusWidth,"Ajustes de RAM: 999 · Cache GF: 999.999 KB");
                 int actionHeight=Math.Max(S(34),Math.Max(manual.Font.Height+manual.Margin.Vertical+S(10),
-                    Math.Max(LabelHeight(automaticLabel,mode==2?Math.Max(1,body-switchWidth):automaticWidth,"Automático"),switchSize.Height+S(4))));
-                int[] rowHeights=mode==0?[Math.Max(statusHeight,actionHeight)]:
-                    mode==1?[statusHeight,actionHeight]:[statusHeight,actionHeight,actionHeight];
-                for(int i=0;i<rowHeights.Length;i++)
-                    if(commands.RowStyles[i].Height!=rowHeights[i])commands.RowStyles[i].Height=rowHeights[i];
-                root.RowStyles[5].Height=rowHeights.Sum();
+                    Math.Max(LabelHeight(automaticLabel,nextMode==2?Math.Max(1,body-switchWidth):automaticWidth,"Automático"),switchSize.Height+S(4))));
+                int[] rowHeights=nextMode==0?[Math.Max(statusHeight,actionHeight)]:
+                    nextMode==1?[statusHeight,actionHeight]:[statusHeight,actionHeight,actionHeight];
+                int manualColumn=nextMode==0?manualWidth:0, automaticColumn=nextMode==2?0:automaticWidth;
+                bool commandsChanged=mode!=nextMode||commands.ColumnStyles[1].Width!=manualColumn||
+                    commands.ColumnStyles[2].Width!=automaticColumn||commands.ColumnStyles[3].Width!=switchWidth||
+                    _autoMemoryButton.Size!=switchSize||commands.RowStyles.Count!=rowHeights.Length;
+                for(int i=0;!commandsChanged&&i<rowHeights.Length;i++)
+                    commandsChanged=commands.RowStyles[i].Height!=rowHeights[i];
+                if(commandsChanged)
+                {
+                    commands.SuspendLayout();
+                    try
+                    {
+                        if(mode!=nextMode)
+                        {
+                            mode=nextMode;
+                            foreach(Control c in commands.Controls)commands.SetColumnSpan(c,1);
+                            commands.RowCount=mode+1;
+                            commands.SetCellPosition(cleaned,new TableLayoutPanelCellPosition(0,0));
+                            commands.SetColumnSpan(cleaned,mode==0?1:4);
+                            commands.SetCellPosition(manual,new TableLayoutPanelCellPosition(mode==0?1:0,mode==0?0:1));
+                            commands.SetColumnSpan(manual,mode==0?1:mode==1?2:4);
+                            commands.SetCellPosition(automaticLabel,new TableLayoutPanelCellPosition(mode==2?0:2,mode==0?0:mode));
+                            commands.SetColumnSpan(automaticLabel,mode==2?3:1);
+                            commands.SetCellPosition(_autoMemoryButton,new TableLayoutPanelCellPosition(3,mode==0?0:mode));
+                            commands.RowStyles.Clear();
+                            for(int i=0;i<commands.RowCount;i++)commands.RowStyles.Add(new RowStyle(SizeType.Absolute,1));
+                        }
+                        void Col(int index,int size){if(commands.ColumnStyles[index].Width!=size)commands.ColumnStyles[index].Width=size;}
+                        Col(1,manualColumn);Col(2,automaticColumn);Col(3,switchWidth);
+                        if(_autoMemoryButton.Size!=switchSize)_autoMemoryButton.Size=switchSize;
+                        for(int i=0;i<rowHeights.Length;i++)
+                            if(commands.RowStyles[i].Height!=rowHeights[i])commands.RowStyles[i].Height=rowHeights[i];
+                    }
+                    finally{commands.ResumeLayout(true);}
+                }
+                void Row(int index,int height){if(root.RowStyles[index].Height!=height)root.RowStyles[index].Height=height;}
+                Row(5,rowHeights.Sum());
+                Row(0,Math.Max(S(30),header.Font.Height+S(8)));
+                int left=body*53/100;
+                Row(1,Math.Max(S(27),Math.Max(LabelHeight(text,left,text.Text),
+                    LabelHeight(usage,body-left,"9.999,99 GB / 9.999,99 GB (100%)"))));
+                Row(2,S(10));
+                // A altura anterior de 49px deixava apenas 20px de plot a 96 DPI.
+                // Reservar área útil real para as amostras, com margens escaladas.
+                Row(3,S(88));
+                var chartMargin=new Padding(0,S(3),0,S(3));
+                if(_memoryChart.Margin!=chartMargin)_memoryChart.Margin=chartMargin;
+                int statsLeft=body*42/100;
+                Row(4,Math.Max(S(29),Math.Max(
+                    LabelHeight(ready,statsLeft,"Disponível: 9.999,99 GB"),
+                    LabelHeight(candidates,body-statsLeft,"Detalhes do cache do Windows não disponíveis."))));
             }
-            finally{commands.ResumeLayout(true);}
-            root.RowStyles[0].Height=Math.Max(S(30),header.Font.Height+S(8));
-            int left=body*53/100;
-            root.RowStyles[1].Height=Math.Max(S(27),Math.Max(LabelHeight(text,left,text.Text),
-                LabelHeight(usage,body-left,"9.999,99 GB / 9.999,99 GB (100%)")));
-            root.RowStyles[2].Height=S(10);
-            // A altura anterior de 49px deixava apenas 20px de plot a 96 DPI.
-            // Reservar área útil real para as amostras, com margens escaladas.
-            root.RowStyles[3].Height=S(88);
-            _memoryChart.Margin=new Padding(0,S(3),0,S(3));
-            int statsLeft=body*42/100;
-            root.RowStyles[4].Height=Math.Max(S(29),Math.Max(
-                LabelHeight(ready,statsLeft,"Disponível: 9.999,99 GB"),
-                LabelHeight(candidates,body-statsLeft,"Detalhes do cache do Windows não disponíveis.")));
+            finally { fitting=false; }
         }
         root.SizeChanged+=(_,_)=>Fit();root.Tag=(Action)Fit;Fit();
         _memoryDashboardView=root;

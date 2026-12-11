@@ -14,6 +14,7 @@ internal sealed class V269SystemUpdateRow : Panel
     private sealed record RowMeasure(int Width,int Dpi,string Name,string Info,
         Font NameFont,Font InfoFont,int NameHeight,int InfoHeight);
     private RowMeasure? _rowMeasure;
+    private readonly V269TextMeasurementCache _textMeasurements = new();
     private bool _fitting;
 
     internal V269SystemUpdateRow(string name,string info,string? command,V269AppearanceOptions options)
@@ -55,7 +56,7 @@ internal sealed class V269SystemUpdateRow : Panel
         try
         {
             int pad=S(4),gap=S(7),bh=S(30);
-            int bw=Command is null?0:Math.Min(Math.Max(1,Width/2),Math.Max(S(89),TextRenderer.MeasureText(Command.Text,Command.Font).Width+S(26)));
+            int bw=Command is null?0:Math.Min(Math.Max(1,Width/2),Math.Max(S(89),_textMeasurements.Measure(Command.Text,Command.Font,DeviceDpi).Width+S(26)));
             bool stacked=Command is not null&&Width<S(260);
             int w=Math.Max(1,Width-pad*2-(stacked||Command is null?0:bw+gap));
             // Height/Resize e a reconciliação do viewport podem chamar Fit
@@ -67,17 +68,23 @@ internal sealed class V269SystemUpdateRow : Panel
             {
                 const TextFormatFlags flags=TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix;
                 measure=new RowMeasure(w,DeviceDpi,_name.Text,_info.Text,_name.Font,_info.Font,
-                    TextRenderer.MeasureText(_name.Text,_name.Font,new Size(w,1000),flags).Height,
-                    TextRenderer.MeasureText(_info.Text,_info.Font,new Size(w,1000),flags).Height);
+                    _textMeasurements.Measure(_name.Text,_name.Font,DeviceDpi,new Size(w,1000),flags).Height,
+                    _textMeasurements.Measure(_info.Text,_info.Font,DeviceDpi,new Size(w,1000),flags).Height);
                 _rowMeasure=measure;
             }
             int h1=measure.NameHeight,h2=measure.InfoHeight;
-            _name.Bounds=new Rectangle(pad,pad,w,h1);
-            _info.Bounds=new Rectangle(pad,pad+h1,w,h2);
+            var nameBounds=new Rectangle(pad,pad,w,h1);
+            var infoBounds=new Rectangle(pad,pad+h1,w,h2);
             int height=Math.Max(S(42),h1+h2+pad*2);
             if(stacked)height+=bh+gap;
+            if(_name.Bounds!=nameBounds)_name.Bounds=nameBounds;
+            if(_info.Bounds!=infoBounds)_info.Bounds=infoBounds;
             if(Height!=height)Height=height;
-            if(Command is not null)Command.Bounds=new Rectangle(Math.Max(0,Width-bw-pad),stacked?Height-bh-pad:(Height-bh)/2,bw,bh);
+            if(Command is not null)
+            {
+                var commandBounds=new Rectangle(Math.Max(0,Width-bw-pad),stacked?Height-bh-pad:(Height-bh)/2,bw,bh);
+                if(Command.Bounds!=commandBounds)Command.Bounds=commandBounds;
+            }
         }
         finally { _fitting=false; }
     }

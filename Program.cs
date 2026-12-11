@@ -1970,19 +1970,21 @@ internal sealed partial class MainForm : Form
 #endif
         root.Controls.Add(modePanel, 0, 2);
         bool fittingCommands=false;
-        string? previousToolbarGeometry=null;
+        (int Columns,int Height,int A,int B,int C,int Dpi,int Scale,int Heading,int Preview,int Summary)? previousToolbarGeometry=null;
+        var previewMeasurements = new V269TextMeasurementCache();
         void FitPreviewCommands()
         {
             if(fittingCommands||root.IsDisposed)return;
             fittingCommands=true;
             try
             {
-                root.Padding=new Padding(D(13),D(11),D(13),D(11));
+                var padding=new Padding(D(13),D(11),D(13),D(11));
+                if(root.Padding!=padding)root.Padding=padding;
                 var buttons=new[]{previewButton,fullAudit,_refreshDisksButton!};
                 int available=Math.Max(1,root.ClientSize.Width-root.Padding.Horizontal);
                 int gap=D(9);
                 int[] desired=buttons.Select(button=>
-                    Math.Max(D(80),TextRenderer.MeasureText(button.Text,button.Font,Size.Empty,
+                    Math.Max(D(80),previewMeasurements.Measure(button.Text,button.Font,root.DeviceDpi,Size.Empty,
                         TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding|TextFormatFlags.SingleLine).Width+D(36))).ToArray();
                 int columns=desired.Sum()+gap*2<=available?3:
                     Math.Max(desired[0],desired[1])*2+gap<=available?2:1;
@@ -1991,7 +1993,8 @@ internal sealed partial class MainForm : Form
                 // A largura decide apenas o número de colunas. Com a mesma grade,
                 // o TableLayoutPanel redimensiona as células sem remover os comandos.
                 // Preservar DPI/escala e métricas reais como chaves da reconstrução.
-                string geometry=$"{columns}:{height}:{string.Join(",",desired)}:{root.DeviceDpi}:{_v269Appearance.InterfacePercent}:{heading.Font.Height}:{cleanupPreview.Font.Height}:{summary.Font.Height}";
+                var geometry=(columns,height,desired[0],desired[1],desired[2],root.DeviceDpi,
+                    _v269Appearance.InterfacePercent,heading.Font.Height,cleanupPreview.Font.Height,summary.Font.Height);
                 if(previousToolbarGeometry==geometry)return;
                 previousToolbarGeometry=geometry;
                 previewRow.SuspendLayout();

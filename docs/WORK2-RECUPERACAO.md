@@ -201,3 +201,35 @@ não atribuir causalidade nem declarar ganho de desempenho. Nenhum teste
 produtivo ou integração oficial. Não repetir instalação ou sonda aprovada.
 Preservar pacote original e evidências; próxima intervenção focal apenas
 sobre distribuição vertical residual, antes de outra unidade.
+
+## Frente exclusiva de desempenho — correções de custo na thread gráfica
+
+Ordem do proprietário: suspender testes Windows e alterações de aparência.
+Foco exclusivo em frames, fluidez e latência. A correção lateral de 654fa35
+foi reprovada pelo proprietário; suas evidências e referência são preservadas,
+sem considerá-la aprovada visualmente. Nesta unidade a geometria existente
+permanece inalterada nas fórmulas; não é uma nova revisão visual.
+
+Correções concretas: (1) cache local limitado de métricas GDI por texto,
+identidade da fonte, DPI, restrições e flags; mantém resultados nas alternâncias
+de largura, não guarda falhas e preserva overloads; (2) Reflow evita
+PerformLayout duplicado por resize quando tamanho e visibilidade da barra
+não mudam, mantendo reconciliação explícita, DPI, inserções e reexibição;
+(3) linhas de Windows Update reutilizam medidas e só aplicam bounds diferentes;
+(4) comandos de Limpeza reutilizam medidas e chave de valor sem concatenação;
+(5) RAM evita reentrada e reaplicação da grade de comandos quando o plano
+não muda; Sistema só escreve novas alturas de linha quando diferem.
+
+PASS WORK2_FRAME_COST checks=625; executado no Linux contra a DLL real
+de GF experimental: seis chaves alternadas em 100 ciclos, 600 solicitações,
+seis chamadas à função sintética de medição, resultados idênticos.
+Verifica ainda limites, chaves novas, evicção e falhas. Não mede GDI,
+frames ou FPS reais. PASS WORK2_CROSS_COMPILE product=248 tests=72 refs=197,
+sete avisos idênticos aos anteriores, nenhum novo. 327 entradas de compilação
+anteriores intactas; seis fontes alterados, três adicionados; nenhuma entrada
+removida. Não executar Windows nem solicitar instalação ou execução ao
+proprietário por enquanto; acumular apenas correções de desempenho validadas
+em laboratório, preservando recibos. Testes nativos não repetidos.
+Próxima unidade: eliminar trabalho de layout/repintura duplicado em transições
+e temporizadores da UI, preservando cadência de operações, acessibilidade,
+estado e desenho. Integração oficial proibida; BRAVE e CODEX intocados.

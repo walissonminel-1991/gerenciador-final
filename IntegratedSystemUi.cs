@@ -198,29 +198,34 @@ internal sealed partial class MainForm
                 if(cards.Width!=body) cards.Width=body;
                 ResizeIntegratedCards();
             }
-            int summary = TextRenderer.MeasureText(summaryLabel.Text,summaryLabel.Font,
+            int summary = _systemMeasurements.Measure(summaryLabel.Text,summaryLabel.Font,summaryLabel.DeviceDpi,
                 new Size(body,600),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height+S(8);
             if(updates.Tag is Action fitHeader)fitHeader();
-            updates.RowStyles[1].Height = Math.Max(S(35),summary);
+            SetRowHeight(updates,1,Math.Max(S(35),summary));
             int rows = _systemPanelCards?.MeasureContentHeight(body) ?? 0;
-            root.RowStyles[0].Height = updates.RowStyles[0].Height+updates.RowStyles[1].Height+
-                Math.Max(S(12),rows)+updates.Padding.Vertical+updates.Margin.Vertical;
+            SetRowHeight(root,0,updates.RowStyles[0].Height+updates.RowStyles[1].Height+
+                Math.Max(S(12),rows)+updates.Padding.Vertical+updates.Margin.Vertical);
         }
         if (_v269EnergyView is TableLayoutPanel energy)
         {
             if(energy.Tag is Action fitEnergy)fitEnergy();
             energy.PerformLayout();
-            root.RowStyles[1].Height = Math.Max(S(190),
-                energy.RowStyles.Cast<RowStyle>().Where(x=>x.SizeType==SizeType.Absolute).Sum(x=>x.Height)+energy.Padding.Vertical+energy.Margin.Vertical);
+            SetRowHeight(root,1,Math.Max(S(190),
+                energy.RowStyles.Cast<RowStyle>().Where(x=>x.SizeType==SizeType.Absolute).Sum(x=>x.Height)+energy.Padding.Vertical+energy.Margin.Vertical));
         }
         if (_memoryDashboardView is TableLayoutPanel ram)
         {
             if(ram.Tag is Action fitRam)fitRam();
             ram.PerformLayout();
-            root.RowStyles[2].Height = Math.Max(S(224),
-                ram.RowStyles.Cast<RowStyle>().Where(x=>x.SizeType==SizeType.Absolute).Sum(x=>x.Height)+ram.Padding.Vertical+ram.Margin.Vertical);
+            SetRowHeight(root,2,Math.Max(S(224),
+                ram.RowStyles.Cast<RowStyle>().Where(x=>x.SizeType==SizeType.Absolute).Sum(x=>x.Height)+ram.Padding.Vertical+ram.Margin.Vertical));
         }
         return (int)Math.Ceiling(root.RowStyles.Cast<RowStyle>().Where(x=>x.SizeType==SizeType.Absolute).Sum(x=>x.Height));
+
+        static void SetRowHeight(TableLayoutPanel panel,int index,float height)
+        {
+            if(panel.RowStyles[index].Height!=height)panel.RowStyles[index].Height=height;
+        }
     }
 
     private void SetSystemView(string view)
@@ -272,6 +277,7 @@ internal sealed partial class MainForm
         (view == "startup" ? _nav.SelectedPage == V269Page.Inicializacao :
             _nav.SelectedPage == V269Page.Sistema && _activeSystemView == view);
 
+    private readonly V269TextMeasurementCache _systemMeasurements = new();
     private void FitSystemSummaryHeight() => _relayoutSystem?.Invoke();
 
     private void ReplaceSystemCards(IEnumerable<Control> cards, bool startup = false)
