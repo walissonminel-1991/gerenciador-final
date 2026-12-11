@@ -68,4 +68,32 @@ internal static class Work2FrameCostTests
         check(stamp.Matches(key,drift) && layouts==8, "Recuperação após falha exige novo layout");
     }
 
+    internal static void VerifyEquivalentDetails(Action<bool, string> check)
+    {
+        var id = Guid.NewGuid();
+        Action<Guid> dismiss = _ => { };
+        var model = new V269AppDetailModel("App", "Publisher", [("Tipo", "MSI"), ("Local", "Path")],
+            "Evidence", "icon", new V269MsixIconSource("family", "full"), "Description",
+            [new V269AppPreviousResult(id, "Title", "Result", true)], dismiss);
+        var equivalent = model with { Fields = model.Fields.ToArray(), PreviousResults = model.PreviousResults!.ToArray() };
+        check(!Equals(model, equivalent) && model.HasSamePresentation(equivalent), "New snapshots with identical fields/history do not rebuild controls");
+        check(model.HasSamePresentation(model) && !model.HasSamePresentation(null), "Identity and null handling");
+        foreach (var changed in new[] {
+            model with { Name = "Other" }, model with { Publisher = "Other" }, model with { Reasons = "Other" },
+            model with { IconSource = "Other" }, model with { MsixIcon = new V269MsixIconSource("other", "full") },
+            model with { Description = "Other" }, model with { DismissResult = null },
+            model with { CleanupGlyph = "Other" }, model with { CleanupDescriptionHeading = "Other" },
+            model with { RepairReport = "Other" }, model with { DriverGlyph = (V269DriverGlyph)0 },
+            model with { RepairGlyph = (V269RepairGlyph)0 },
+            model with { Fields = [("Tipo", "Win32"), ("Local", "Path")] },
+            model with { Fields = model.Fields.Reverse().ToArray() }, model with { Fields = [] },
+            model with { PreviousResults = [] },
+            model with { PreviousResults = [new V269AppPreviousResult(id, "Title", "Result", false)] },
+            model with { PreviousResults = [new V269AppPreviousResult(Guid.NewGuid(), "Title", "Result", true)] },
+            model with { PreviousResults = [new V269AppPreviousResult(id, "Other", "Result", true)] },
+            model with { PreviousResults = [new V269AppPreviousResult(id, "Title", "Other", true)] },
+        }) check(!model.HasSamePresentation(changed), "Any rendered data or dismiss action change requires reconstruction");
+        check((model with { PreviousResults = null }).HasSamePresentation(model with { PreviousResults = [] }), "Empty history has identical presentation");
+    }
+
 }

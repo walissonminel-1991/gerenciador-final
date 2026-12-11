@@ -7,7 +7,21 @@ internal sealed record V269AppPreviousResult(Guid Id,string Title,string Descrip
 internal sealed record V269AppDetailModel(string Name,string Publisher,
     IReadOnlyList<(string Label,string Value)> Fields,string Reasons,string IconSource="",V269MsixIconSource? MsixIcon=null,string Description="",
     IReadOnlyList<V269AppPreviousResult>? PreviousResults=null,Action<Guid>? DismissResult=null, V269DriverGlyph? DriverGlyph=null, string? CleanupGlyph=null, string? CleanupDescriptionHeading=null,
-    V269RepairGlyph? RepairGlyph = null, string? RepairReport = null);
+    V269RepairGlyph? RepairGlyph = null, string? RepairReport = null)
+{
+    // Record equality compares list references. Repeated inventory publications
+    // allocate new snapshots even when every rendered field remains identical.
+    internal bool HasSamePresentation(V269AppDetailModel? other) =>
+        ReferenceEquals(this, other) || other is not null &&
+        Name == other.Name && Publisher == other.Publisher && Reasons == other.Reasons &&
+        IconSource == other.IconSource && MsixIcon == other.MsixIcon && Description == other.Description &&
+        DismissResult == other.DismissResult && DriverGlyph == other.DriverGlyph &&
+        CleanupGlyph == other.CleanupGlyph && CleanupDescriptionHeading == other.CleanupDescriptionHeading &&
+        RepairGlyph == other.RepairGlyph && RepairReport == other.RepairReport &&
+        Fields.SequenceEqual(other.Fields) &&
+        (PreviousResults ?? Array.Empty<V269AppPreviousResult>()).SequenceEqual(
+            other.PreviousResults ?? Array.Empty<V269AppPreviousResult>());
+}
 
 // Superfícies exclusivas do painel estruturado, derivadas da cascata final
 // do HTML. Os motores e painéis de confirmação/progresso não usam estas cores.
@@ -603,7 +617,7 @@ internal sealed class V269AppDetailPanel : Panel
     }
     internal void Present(V269AppDetailModel? model)
     {
-        if(Equals(_model,model))return;
+        if(ReferenceEquals(_model,model)||_model?.HasSamePresentation(model)==true)return;
         _model=model;
         bool driver = model?.DriverGlyph is not null;
         bool cleanup = model?.CleanupGlyph is not null;

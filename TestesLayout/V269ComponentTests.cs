@@ -22,6 +22,19 @@ internal static class V269ComponentTests
         Work2SystemHeaderTests.Run(Check);
         Work2FrameCostTests.Run(Check);
         Work2FrameCostTests.VerifyReflowStamp(Check);
+        Work2FrameCostTests.VerifyEquivalentDetails(Check);
+        using (var details = new V269AppDetailPanel())
+        {
+            var model = new V269AppDetailModel("Synthetic", "Publisher", [("Tipo", "MSI")], "Evidence");
+            details.Present(model);
+            var note = details.Controls.Find("V269AppDetailNote", true).Single();
+            details.Present(model with { Fields = model.Fields.ToArray() });
+            Check(!note.IsDisposed && ReferenceEquals(note, details.Controls.Find("V269AppDetailNote", true).Single()),
+                "Equivalent detail publication preserves live controls");
+            details.Present(model with { Reasons = "New evidence" });
+            Check(note.IsDisposed && details.Controls.Find("V269AppDetailNote", true).Single().Text == "New evidence",
+                "Changed detail publication replaces stale controls");
+        }
         VerifyDeferredPageLifetime();
         VerifyAppSortViewportClip(host);
         VerifySearchAppearanceIdempotence(host);

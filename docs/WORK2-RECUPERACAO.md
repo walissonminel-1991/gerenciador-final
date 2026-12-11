@@ -259,3 +259,28 @@ Próxima unidade de desempenho: investigar custo repetido do layout do
 painel direito durante navegação/progresso, com invalidação conservadora
 e sem alterar a geometria. Não usar Sandbox, BRAVE, CODEX ou Windows Lab;
 não alterar versão oficial ou infraestrutura.
+
+## Desempenho — preservar controles de detalhes quando o conteúdo não muda
+
+O proprietário exige ganhos reais, não percentuais de chamadas sintéticas.
+A reconstrução anterior comparava listas por referência, mesmo com conteúdo
+idêntico; Present descartava controles e refazia layout nesses casos.
+HasSamePresentation compara todos os campos, ordem, histórico, ícones e
+delegate de dispensa. A igualdade semântica evita entrar no ramo de
+reconstrução; mudanças reais continuam a ser publicadas. Não altera aparência
+ou autorização. Escopo: publicações equivalentes no mesmo painel; não promete
+eliminar reconstruções ao trocar de página.
+
+PASS WORK2_EQUIVALENT_DETAILS checks=23, executado contra a DLL real do GF
+experimental. Comparação da DLL testada com a DLL final: SHA-256 idêntico
+926a4f6826fa98cf1c3819c63ca3207c116bd1b5e5e9818cd45bc7f1f643d429.
+PASS WORK2_CROSS_COMPILE product=248 tests=72 refs=197, mesmas sete advertências
+(conjunto idêntico, ordem variável). 336 entradas de compilação anteriores
+conferidas; três alteradas, nenhuma adicionada/removida. Dois testes WinForms
+de identidade e descarte dos controles compilados, NOT_RUN.
+Não há medição de FPS, CPU ou latência Windows nesta unidade. Benefício real
+ainda NÃO COMPROVADO. Nenhuma repetição dos testes históricos. Sem solicitação
+de execução ao proprietário, alteração de aparência ou integração oficial.
+Próxima unidade: localizar custos de publicação e layout do painel direito
+que sejam independentes de mudança de conteúdo; medir custos portáveis
+quando viável, sem extrapolar. Preservar todos os checkpoints.
