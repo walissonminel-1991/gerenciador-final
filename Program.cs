@@ -727,19 +727,19 @@ internal sealed partial class MainForm : Form
     private static readonly Color LightBorder = Color.FromArgb(61, 77, 93);
     private static readonly Color SelectionBackground = Color.FromArgb(42, 66, 92);
     private static readonly Color Accent = Color.FromArgb(111, 184, 255);
-    private readonly DarkProgramList _programList = new();
+    private DarkProgramList? _programList;
     private readonly LocalReliabilityHistory _reliability = new();
     private readonly UpdateOperationStore _updateOperations;
     private readonly UninstallOperationStore _uninstallOperations;
-    private readonly Label _emptyState = new();
-    private readonly V269AppSearchEditor _search = new();
+    private Label? _emptyState;
+    private V269AppSearchEditor? _search;
     private readonly DarkLogView _log = new();
 #if !GF_BETA
     private Button? _privacyStatusButton;
 #endif
     private readonly Label _status = new();
-    private readonly Label _listTitle = new();
-    private readonly Label _itemHint = new();
+    private Label? _listTitle;
+    private Label? _itemHint;
     private readonly GfDynamicProgressBar _progress = new() { AccessibleName = "Progresso da operação" };
     private double? _legacyOperationPercent;
     private GfMeterState _legacyOperationState = GfMeterState.Unavailable;
@@ -765,6 +765,23 @@ internal sealed partial class MainForm : Form
     private int _catalogoGeneration; // Descarta resultados de consultas anteriores ao recarregamento local.
     private string _appFilter = "Todos";
     private Button? _checkUpdatesButton;
+    private readonly AppCommandPresentation _appCommands = new();
+    private void SetAppActionsEnabled(bool enabled)
+    {
+        _appCommands.ActionsEnabled=enabled;
+        if (_programList is { IsDisposed:false } list && list.ActionsEnabled!=enabled) list.ActionsEnabled=enabled;
+    }
+    private void SetAppVerify(string? text=null, bool? enabled=null)
+    {
+        _appCommands.Update(text, enabled);
+        if (_checkUpdatesButton is not { IsDisposed:false } button) return;
+        if (button.Text!=_appCommands.Text) button.Text=_appCommands.Text;
+        if (enabled.HasValue) button.Enabled=_appCommands.Enabled;
+    }
+    private void RefreshAppOperations()
+    {
+        if (_programList is { IsDisposed:false } list) list.RefreshOperations();
+    }
     private string _operationResult = "Pronto";
 
     protected override void OnHandleCreated(EventArgs e)
@@ -789,6 +806,7 @@ internal sealed partial class MainForm : Form
     {
         _startupOnlineProbe = startupOnlineProbe;
         _deferAppProjection = startServices || deferAppProjectionForTests;
+        InitializeAppPreferences(startServices);
         BindMemoryMonitoringLifetime();
         _updateOperations = new(DiagnosticTrace.Write, _reliability.RecordUpdate);
         _uninstallOperations = new(_reliability.RecordUninstall);
@@ -866,12 +884,14 @@ internal sealed partial class MainForm : Form
             ApplyV269ContentAppearance(brandHeader);
         }
 
-        // Os serviços de inventário e estado usam controles já na inicialização.
-        // Montá-los em lote, sem recalcular a view visível a cada registro.
+        // Registrar as páginas em lote; os serviços do host não exigem a view de Aplicativos.
         _nav.PopulatePages(() =>
         {
             _nav.SetPageContent(V269Page.Inicio, BuildV269Home());
-            _nav.SetPageContent(V269Page.Aplicativos, BuildProgramsPanel(startServices));
+            if (_deferAppProjection)
+                _nav.RegisterDeferredPage(V269Page.Aplicativos, () => BuildProgramsPanel(startServices));
+            else
+                _nav.SetPageContent(V269Page.Aplicativos, BuildProgramsPanel(startServices));
             if (startServices)
                 _nav.RegisterDeferredPage(V269Page.Drivers, () => PrepareDeferredMenu(BuildDriversPlaceholder()));
             else
@@ -884,7 +904,6 @@ internal sealed partial class MainForm : Form
                 _nav.SetPageContent(V269Page.Configuracoes, BuildV269Settings(startServices));
         });
         _nav.ApplyAppearance(_v269Appearance.Theme, _v269Appearance.InterfacePercent, _v269Appearance.TextPercent);
-        _programList.V269Options().AnimateButtonFeedback=CanAnimateV269;
         _nav.SetOperationContent(BuildOperationsPanel());
         _nav.RightPane.PresentationChanged+=(_,_)=>ApplyV269AppOperationChrome();
         _nav.RightPane.ConfigureAppHistory(()=>_v269AppPreviousResults.ToArray(),DismissV269AppResult);
@@ -900,7 +919,7 @@ internal sealed partial class MainForm : Form
             if(e.Page==V269Page.Aplicativos)
             {
                 _appProjection.Flush(true, ProjectPrograms);
-                if(_programList.SelectedItem is {} app)PresentV269AppDetails(app);
+                if(_programList?.SelectedItem is {} app)PresentV269AppDetails(app);
             }
             if(e.Page==V269Page.Drivers) _presentV269DriverDetails?.Invoke(false);
             if(e.Page==V269Page.Limpeza) PresentV269CleanupRetained();
@@ -1175,7 +1194,7 @@ internal sealed partial class MainForm : Form
                 recorder?.Consent == TelemetryConsent.RemoteBeta && BetaTelemetryUploader.IsConfigured)) return;
             e.Cancel = true;
             // Bloquear novos trabalhos, mantendo o menu Privacidade acessivel.
-            _programList.ActionsEnabled = false;
+            SetAppActionsEnabled(false);
             recorder!.SaveOnNormalExit(DiagnosticTrace.VersionLabel);
             try { await BetaTelemetryUploader.TrySendAsync(recorder); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or
@@ -1271,10 +1290,10 @@ internal sealed partial class MainForm : Form
     private V269AppSort _v269AppSort=V269AppSort.NameAscending;
     private string[] _v269ManualOrder=[];
     private bool _v269OrderLive;
-    private readonly V269AppSortCombo _v269AppSortChoice=new() { Name="V269AppSort", DropDownStyle=ComboBoxStyle.DropDownList };
+    private V269AppSortCombo? _v269AppSortChoice;
     private Font? _v269AppSortFont;
 
-    private Control BuildProgramsPanel(bool loadPreferences)
+    private void InitializeAppPreferences(bool loadPreferences)
     {
         _v269OrderLive=loadPreferences;
         if(loadPreferences)
@@ -1282,130 +1301,155 @@ internal sealed partial class MainForm : Form
             var saved=V269AppOrderStore.ReadPreferences(V269AppOrderStore.PathForUser);
             _v269ManualOrder=saved.Keys;_v269AppSort=saved.Sort;
         }
+    }
+
+    private Control BuildProgramsPanel(bool loadPreferences)
+    {
         var root = new TableLayoutPanel
         {
-            Name="V269AppsPage",Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,
+            Visible=false,Name="V269AppsPage",Dock=DockStyle.Fill,ColumnCount=1,RowCount=2,
             Padding=Padding.Empty,Margin=Padding.Empty,BackColor=AppServices.Background
         };
-        root.RowStyles.Add(new RowStyle(SizeType.Absolute,44));
-        root.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-        var searchBar=new TableLayoutPanel{Name="V269AppsToolbar",Dock=DockStyle.Fill,
-            ColumnCount=4,RowCount=1,Margin=Padding.Empty,BackColor=AppServices.Background};
-        searchBar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,100));
-        searchBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-        searchBar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,150));
-        searchBar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,78));
-        _search.Name="V269AppsSearch";
-        _search.BorderStyle=BorderStyle.FixedSingle;_search.BackColor=Color.FromArgb(19,26,34);
-        _search.ForeColor=Ink;_search.PlaceholderText="Pesquisar aplicativo...";
-        _search.AccessibleName="Pesquisar aplicativo por nome, versão ou editor";
-        _search.Margin=new Padding(4,5,4,5);_search.Dock=DockStyle.Fill;
-        _search.TextChanged+=(_,_)=>RenderPrograms();
-        var searchFrame=new V269AppSearchBox(_search);
-        searchBar.Controls.Add(searchFrame,1,0);
-        _v269AppSortChoice.AccessibleName="Ordenar aplicativos";
-        _v269AppSortChoice.AccessibleDescription = "Instalados recentemente usa a data declarada pela fonte: instalação, atualização ou manutenção. Datas desconhecidas ficam no fim.";
-        _v269AppSortChoice.Items.AddRange(["Nome (A–Z)","Nome (Z–A)","Instalados recentemente","Atualizações primeiro","Ordem manual"]);
-        _v269AppSortChoice.SelectedIndex=(int)_v269AppSort;_v269AppSortChoice.Dock=DockStyle.Fill;
-        _v269AppSortChoice.SelectedIndexChanged+=(_,_)=>{
-            if(_v269AppSortChoice.SelectedIndex<0)return;
-            var next=(V269AppSort)_v269AppSortChoice.SelectedIndex;
-            if(next==_v269AppSort)return;
-            _v269AppSort=next;RenderPrograms();
-            if(!_v269OrderLive)return;
-            try{V269AppOrderStore.WritePreferences(V269AppOrderStore.PathForUser,next,_v269ManualOrder);}
-            catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
-            {Status("Ordenação aplicada nesta sessão; não foi possível salvar a preferência.");}
-        };
-        _v269AppSortChoice.Margin=new Padding(0,1,9,1);
-        _v269AppSortChoice.Disposed+=(_,_)=>_v269AppSortFont?.Dispose();
-        searchBar.Controls.Add(_v269AppSortChoice,2,0);
-        var details=new V269AppToolbarButton("Detalhes"){Name="V269AppsDetails"};details.Dock=DockStyle.Fill;
-        details.Margin=new Padding(3,3,0,3);
-        details.Click+=(_,_)=>{
-            if(_programList.SelectedItem is {} app)PresentV269AppDetails(app);
-            _nav.ShowV269AppPane();
-        };
-        searchBar.Controls.Add(details,3,0);
-        _checkUpdatesButton=new V269AppToolbarButton("Verificar",true);
-        _checkUpdatesButton.Name="V269AppsVerify";_checkUpdatesButton.AccessibleName="Verificar inventário e atualizações";
-        _checkUpdatesButton.Dock=DockStyle.Fill;_checkUpdatesButton.Margin=new Padding(0,3,9,3);
-        _checkUpdatesButton.Click+=(_,_)=>_ = CheckUpdatesFromButtonAsync();
-        _checkUpdatesButton.AccessibleDescription = "Renova inventário e consulta versões por HTTPS; não instala nada. Durante consulta, clique novamente para cancelar.";
-        searchBar.Controls.Add(_checkUpdatesButton,0,0);
-        root.Controls.Add(searchBar,0,0);
-
-        // HTML aprovado: somente barra superior e tabela. Nenhum comando
-        // complementar, rodapé, filtro extra ou atalho alternativo.
-        var adaptiveToolbar = new V269AdaptiveToolbar();
-        void FitToolbar()
+        var list = _programList = new DarkProgramList();
+        var search = _search = new V269AppSearchEditor();
+        var sort = _v269AppSortChoice = new V269AppSortCombo { Name="V269AppSort", DropDownStyle=ComboBoxStyle.DropDownList };
+        var empty = _emptyState = new Label();
+        var hint = _itemHint = new Label();
+        var title = _listTitle = new Label();
+        root.Disposed += (_,_) => { hint.Dispose(); title.Dispose(); };
+        try
         {
-            _programList.SetV269WindowWidth(_nav.LayoutWindowWidth);
-            adaptiveToolbar.Fit(root, searchBar, _checkUpdatesButton, searchFrame,
-                _v269AppSortChoice, details, _nav.UsesCompactSplit, _v269Appearance,
-                "Cancelar consulta", "Cancelar espera", "Cancelar download");
+            root.RowStyles.Add(new RowStyle(SizeType.Absolute,44));
+            root.RowStyles.Add(new RowStyle(SizeType.Percent,100));
+            var searchBar=new TableLayoutPanel{Name="V269AppsToolbar",Dock=DockStyle.Fill,
+                ColumnCount=4,RowCount=1,Margin=Padding.Empty,BackColor=AppServices.Background};
+            searchBar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,100));
+            searchBar.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
+            searchBar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,150));
+            searchBar.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,78));
+            search.Name="V269AppsSearch";
+            search.BorderStyle=BorderStyle.FixedSingle;search.BackColor=Color.FromArgb(19,26,34);
+            search.ForeColor=Ink;search.PlaceholderText="Pesquisar aplicativo...";
+            search.AccessibleName="Pesquisar aplicativo por nome, versão ou editor";
+            search.Margin=new Padding(4,5,4,5);search.Dock=DockStyle.Fill;
+            search.TextChanged+=(_,_)=>RenderPrograms();
+            var searchFrame=new V269AppSearchBox(search);
+            searchBar.Controls.Add(searchFrame,1,0);
+            sort.AccessibleName="Ordenar aplicativos";
+            sort.AccessibleDescription = "Instalados recentemente usa a data declarada pela fonte: instalação, atualização ou manutenção. Datas desconhecidas ficam no fim.";
+            sort.Items.AddRange(["Nome (A–Z)","Nome (Z–A)","Instalados recentemente","Atualizações primeiro","Ordem manual"]);
+            sort.SelectedIndex=(int)_v269AppSort;sort.Dock=DockStyle.Fill;
+            sort.SelectedIndexChanged+=(_,_)=>{
+                if(sort.SelectedIndex<0)return;
+                var next=(V269AppSort)sort.SelectedIndex;
+                if(next==_v269AppSort)return;
+                _v269AppSort=next;RenderPrograms();
+                if(!_v269OrderLive)return;
+                try{V269AppOrderStore.WritePreferences(V269AppOrderStore.PathForUser,next,_v269ManualOrder);}
+                catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+                {Status("Ordenação aplicada nesta sessão; não foi possível salvar a preferência.");}
+            };
+            sort.Margin=new Padding(0,1,9,1);
+            sort.Disposed+=(_,_)=>_v269AppSortFont?.Dispose();
+            searchBar.Controls.Add(sort,2,0);
+            var details=new V269AppToolbarButton("Detalhes"){Name="V269AppsDetails"};details.Dock=DockStyle.Fill;
+            details.Margin=new Padding(3,3,0,3);
+            details.Click+=(_,_)=>{
+                if(list.SelectedItem is {} app)PresentV269AppDetails(app);
+                _nav.ShowV269AppPane();
+            };
+            searchBar.Controls.Add(details,3,0);
+            var verify = _checkUpdatesButton=new V269AppToolbarButton(_appCommands.Text,true) { Enabled=_appCommands.Enabled };
+            verify.Name="V269AppsVerify";verify.AccessibleName="Verificar inventário e atualizações";
+            verify.Dock=DockStyle.Fill;verify.Margin=new Padding(0,3,9,3);
+            verify.Click+=(_,_)=>_ = CheckUpdatesFromButtonAsync();
+            verify.AccessibleDescription = "Renova inventário e consulta versões por HTTPS; não instala nada. Durante consulta, clique novamente para cancelar.";
+            searchBar.Controls.Add(verify,0,0);
+            root.Controls.Add(searchBar,0,0);
+
+            // HTML aprovado: somente barra superior e tabela. Nenhum comando
+            // complementar, rodapé, filtro extra ou atalho alternativo.
+            var adaptiveToolbar = new V269AdaptiveToolbar();
+            void FitToolbar()
+            {
+                list.SetV269WindowWidth(_nav.LayoutWindowWidth);
+                adaptiveToolbar.Fit(root, searchBar, verify, searchFrame,
+                    sort, details, _nav.UsesCompactSplit, _v269Appearance,
+                    "Cancelar consulta", "Cancelar espera", "Cancelar download");
+            }
+
+            void FitAppLayout()=>FitToolbar();
+            verify.TextChanged += (_, _) => FitAppLayout();
+            root.SizeChanged+=(_,_)=>FitAppLayout();root.DpiChangedAfterParent+=(_,_)=>FitAppLayout();
+            root.Tag=(Action)FitAppLayout;
+
+            list.Dock = DockStyle.Fill;
+            list.ApplyV269Table(_v269Appearance);
+            list.LoadLocalAppIcons=loadPreferences;
+            list.ActionsEnabled=_appCommands.ActionsEnabled;
+            list.V269Options().AnimateButtonFeedback=CanAnimateV269;
+            list.BackColor = V269AppTable.EmptySurface(_v269Appearance.Theme);
+            list.ForeColor = Ink;
+            list.OperationFor = _updateOperations.Find;
+            list.UninstallOperationFor = _uninstallOperations.Find;
+            list.DrawItem += DrawProgramCard;
+            list.ReorderRequested+=MoveV269App;
+            list.ItemActionClicked += (item, action) =>
+            {
+                if (_busy || _v269Confirming || _betaClose.IsClosing || !_installed.Contains(item)) return;
+                if (action == "uninstall" && item.CanUninstall)
+                    _ = ExecuteAsync("Desinstalando " + item.Name + "...", () => UninstallEntriesAsync(new[] { item }));
+                else if (action == "uninstall-manual" && !item.CanUninstall)
+                    OpenManualAppUninstall(item);
+                else if (action == "msix-uninstall")
+                    _ = ExecuteAsync("Conferindo aplicativo MSIX...", () => UninstallMsixAsync(item));
+                else if (action == "update")
+                    _ = UpdateThirdPartyAsync(item);
+                else if (action == "terminal")
+                    _ = UpdateWindowsTerminalAsync(item);
+                else if (action == "site")
+                    OpenOfficialSite(item);
+                else if (action == "guide")
+                    ShowUpdateGuidance(item);
+                else if (action == "store")
+                    OpenMicrosoftStore(item);
+                else if (action == "external-manage")
+                    OpenOriginalPackageManager(item);
+                else if (action == "windows-manage")
+                    OpenWindowsInstalledApps(item);
+            };
+            list.SelectedIndexChanged += (_, _) =>
+            {
+                hint.Text = list.SelectedItem is ProgramEntry entry
+                    ? "Selecionado: " + entry.Name : "Selecione um aplicativo";
+                if (list.SelectedItem is { } selected)
+                    PresentV269AppDetails(selected);
+            };
+            var host = new Panel { Name="V269AppsTableFrame",Dock = DockStyle.Fill, BackColor = PanelBackground, Margin = new Padding(0,10,0,0),Padding=new Padding(1) };
+            empty.Dock = DockStyle.Fill;
+            empty.TextAlign = ContentAlignment.MiddleCenter;
+            empty.Font = new Font("Segoe UI", 10F);
+            empty.ForeColor = Muted;
+            empty.BackColor = PanelBackground;
+            empty.Padding = new Padding(25);
+            empty.Visible = false;
+            host.Controls.Add(list);
+            host.Controls.Add(empty);
+            root.Controls.Add(host, 0, 1);
+            root.SizeChanged+=(_,_)=>host.Margin=new Padding(0,V269AppTable.Scale(10,_v269Appearance.InterfacePercent,root.DeviceDpi),0,0);
+            FitAppLayout();
+            RenderTitle();
+            _appProjection.MarkDirty();
+            return PrepareDeferredMenu(root);
         }
- 
-        void FitAppLayout()=>FitToolbar();
-        _checkUpdatesButton.TextChanged += (_, _) => FitAppLayout();
-        root.SizeChanged+=(_,_)=>FitAppLayout();root.DpiChangedAfterParent+=(_,_)=>FitAppLayout();
-        root.Tag=(Action)FitAppLayout;
-
-        _programList.Dock = DockStyle.Fill;
-        _programList.ApplyV269Table(_v269Appearance);
-        _programList.LoadLocalAppIcons=loadPreferences;
-        _programList.BackColor = V269AppTable.EmptySurface(_v269Appearance.Theme);
-        _programList.ForeColor = Ink;
-        _programList.OperationFor = _updateOperations.Find;
-        _programList.UninstallOperationFor = _uninstallOperations.Find;
-        _programList.DrawItem += DrawProgramCard;
-        _programList.ReorderRequested+=MoveV269App;
-        _programList.ItemActionClicked += (item, action) =>
+        catch
         {
-            if (_busy || _v269Confirming || _betaClose.IsClosing || !_installed.Contains(item)) return;
-            if (action == "uninstall" && item.CanUninstall)
-                _ = ExecuteAsync("Desinstalando " + item.Name + "...", () => UninstallEntriesAsync(new[] { item }));
-            else if (action == "uninstall-manual" && !item.CanUninstall)
-                OpenManualAppUninstall(item);
-            else if (action == "msix-uninstall")
-                _ = ExecuteAsync("Conferindo aplicativo MSIX...", () => UninstallMsixAsync(item));
-            else if (action == "update")
-                _ = UpdateThirdPartyAsync(item);
-            else if (action == "terminal")
-                _ = UpdateWindowsTerminalAsync(item);
-            else if (action == "site")
-                OpenOfficialSite(item);
-            else if (action == "guide")
-                ShowUpdateGuidance(item);
-            else if (action == "store")
-                OpenMicrosoftStore(item);
-            else if (action == "external-manage")
-                OpenOriginalPackageManager(item);
-            else if (action == "windows-manage")
-                OpenWindowsInstalledApps(item);
-        };
-        _programList.SelectedIndexChanged += (_, _) =>
-        {
-            _itemHint.Text = _programList.SelectedItem is ProgramEntry entry
-                ? "Selecionado: " + entry.Name : "Selecione um aplicativo";
-            if (_programList.SelectedItem is { } selected)
-                PresentV269AppDetails(selected);
-        };
-        var host = new Panel { Name="V269AppsTableFrame",Dock = DockStyle.Fill, BackColor = PanelBackground, Margin = new Padding(0,10,0,0),Padding=new Padding(1) };
-        _emptyState.Dock = DockStyle.Fill;
-        _emptyState.TextAlign = ContentAlignment.MiddleCenter;
-        _emptyState.Font = new Font("Segoe UI", 10F);
-        _emptyState.ForeColor = Muted;
-        _emptyState.BackColor = PanelBackground;
-        _emptyState.Padding = new Padding(25);
-        _emptyState.Visible = false;
-        host.Controls.Add(_programList);
-        host.Controls.Add(_emptyState);
-        root.Controls.Add(host, 0, 1);
-        root.SizeChanged+=(_,_)=>host.Margin=new Padding(0,V269AppTable.Scale(10,_v269Appearance.InterfacePercent,root.DeviceDpi),0,0);
-        FitAppLayout();
-        RenderTitle();
-        return root;
+            root.Dispose(); list.Dispose(); search.Dispose(); sort.Dispose(); empty.Dispose();
+            _checkUpdatesButton?.Dispose();
+            _programList=null; _search=null; _v269AppSortChoice=null; _emptyState=null;
+            _itemHint=null; _listTitle=null; _checkUpdatesButton=null;
+            throw;
+        }
     }
 
 
@@ -1432,11 +1476,7 @@ internal sealed partial class MainForm : Form
         if (_busy || _betaClose.IsClosing) return;
         bool appVerification=_nav.SelectedPage==V269Page.Aplicativos;
         bool loaded = false;
-        if (_checkUpdatesButton is { IsDisposed: false } initial)
-        {
-            initial.Text = "Atualizando lista...";
-            initial.Enabled = false; // Win32/MSIX pode entrar em chamada COM nao cancelavel.
-        }
+        SetAppVerify("Atualizando lista...", false); // Win32/MSIX pode entrar em chamada COM nao cancelavel.
         try
         {
             await ExecuteAsync("Atualizando inventário local...", async () =>
@@ -1447,11 +1487,7 @@ internal sealed partial class MainForm : Form
         }
         finally
         {
-            if (_checkUpdatesButton is { IsDisposed: false } done)
-            {
-                done.Text = "Verificar";
-                done.Enabled = true;
-            }
+            SetAppVerify("Verificar", true);
         }
         if (!loaded || IsDisposed) return;
         _appFilter = "Todos";
@@ -1485,7 +1521,7 @@ internal sealed partial class MainForm : Form
         }
         if(owned is not null)_v269AppRetainedResult=owned;
         _nav.RightPane.RefreshAppOperationHistory();
-        if(_nav.SelectedPage==V269Page.Aplicativos&&_programList.SelectedItem is {} item)
+        if(_nav.SelectedPage==V269Page.Aplicativos&&_programList?.SelectedItem is {} item)
         {
             PresentV269AppDetails(item);
             if(_nav.RightPane.Current?.Application is not null)_nav.EnsureV269AppPane();
@@ -1503,7 +1539,7 @@ internal sealed partial class MainForm : Form
         if (_nav.RightPane.Current?.FlowResult is { Page: V269Page.Aplicativos, HistoryId: var current } && current == id)
             _nav.PresentPanel(null);
         _nav.RightPane.RefreshAppOperationHistory();
-        if(_programList.SelectedItem is {} item)PresentV269AppDetails(item);
+        if(_programList?.SelectedItem is {} item)PresentV269AppDetails(item);
     }
 
     private void PresentV269AppDetails(ProgramEntry item)
@@ -1518,7 +1554,7 @@ internal sealed partial class MainForm : Form
         string location=Known(item.ObservedInstallLocation.Length>0?item.ObservedInstallLocation:item.InstallLocation);
         string kind=item.InventorySource.Contains("MSIX",StringComparison.OrdinalIgnoreCase)?"MSIX":
             item.MsiProductCode.Length>0?"MSI":item.InventorySource.StartsWith("Registro:",StringComparison.Ordinal)?"Win32 / registro":"Não confirmado";
-        var update=_programList.OperationFor?.Invoke(item);
+        var update=_updateOperations.Find(item);
         string evidence=ApplicationCapabilityInspection.Describe(item,update);
         // O relatório persistente contém apenas códigos/contagens; não
         // atribuir eventos anônimos a um aplicativo. Usar só estados da
@@ -1526,7 +1562,7 @@ internal sealed partial class MainForm : Form
         // operação pendente de família conserva a ressalva de identidade.
         if(update is {Active:false})
             evidence+="\r\nEstado da atualização nesta sessão: "+update.Details;
-        var uninstall=_programList.UninstallOperationFor?.Invoke(item);
+        var uninstall=_uninstallOperations.Find(item);
         if(uninstall is {Active:false})
             evidence+="\r\nDesinstalação nesta sessão: "+uninstall.Details;
         string details=$"{item.Name}\r\n{Known(item.Publisher)}\r\n\r\n"+
@@ -1542,21 +1578,22 @@ internal sealed partial class MainForm : Form
         _nav.PresentPanel(new(V269PanelKind.Details,"Detalhes do aplicativo",details,Application:
             new V269AppDetailModel(item.Name,Known(item.Publisher),fields,
                 evidence,
-                _programList.LoadLocalAppIcons?item.DisplayIcon:"",
-                _programList.LoadLocalAppIcons?V269MsixIconSource.From(item):null,
+                (_programList?.LoadLocalAppIcons==true)?item.DisplayIcon:"",
+                (_programList?.LoadLocalAppIcons==true)?V269MsixIconSource.From(item):null,
                 item.DeclaredDescription,_v269AppPreviousResults.ToArray(),DismissV269AppResult)));
     }
 
     private void DrawProgramCard(object? sender, DrawItemEventArgs e)
     {
-        if(e.Index<0||e.Index>=_programList.Items.Count)return;
-        ProgramEntry item=_programList.Items[e.Index];
+        if (_programList is not { IsDisposed:false } list) return;
+        if(e.Index<0||e.Index>=list.Items.Count)return;
+        ProgramEntry item=list.Items[e.Index];
         bool selected=(e.State&DrawItemState.Selected)!=0;
-        var options=_v269Appearance;var g=e.Graphics;int dpi=_programList.DeviceDpi;
+        var options=_v269Appearance;var g=e.Graphics;int dpi=list.DeviceDpi;
         int S(int n)=>V269AppTable.Scale(n,options.InterfacePercent,dpi);
         var colors=V269AppTable.Colors(options.Theme);
         var bounds=e.Bounds;
-        bool compact=_programList.TableCompact;
+        bool compact=list.TableCompact;
         int minimum=V269AppTable.MinimumWidth(options.InterfacePercent,dpi,compact);
         if(bounds.Width<minimum)bounds.Width=minimum;
         int padding=V269AppTable.CellPadding(options.InterfacePercent,dpi,compact);
@@ -1582,7 +1619,7 @@ internal sealed partial class MainForm : Form
         using(var border=new Pen(colors.Border))
         {g.FillPath(fill,shape);g.DrawPath(border,shape);}
         string initial=string.IsNullOrWhiteSpace(item.Name)?"?":item.Name.Trim()[0].ToString().ToUpperInvariant();
-        if(_programList.LocalAppIcon(item) is {} icon)
+        if(list.LocalAppIcon(item) is {} icon)
         {var inset=mark;inset.Inflate(-S(3),-S(3));if(inset.Width>0&&inset.Height>0)g.DrawImage(icon,inset);}
         else Text(initial,new Rectangle(mark.X+S(7),mark.Y,mark.Width-S(7),mark.Height),bold);
         int nameX=mark.Right+S(9);
@@ -1593,7 +1630,7 @@ internal sealed partial class MainForm : Form
         var update=_updateOperations.Find(item);var uninstall=_uninstallOperations.Find(item);
         string state=uninstall?.Text??update?.Text??(
             item.UpdateRequiresReview||Matching.IsUncertain(item.ComparisonState)?"Revisão necessária":
-            item.IsUpdate?(_programList.AllowsUpdate(item)?"Atualização disponível":"Oferta consultiva"):
+            item.IsUpdate?(list.AllowsUpdate(item)?"Atualização disponível":"Oferta consultiva"):
             item.InventoryOnly?"Somente inventário":_inventoryIncomplete?"Inventário parcial":
             !_catalogoVerificado?"Não verificado":"Sem oferta confirmada");
         var status=Inset(4);
@@ -1604,18 +1641,18 @@ internal sealed partial class MainForm : Form
                 GfUniversalMeter.Update(update!.Progress, options.Theme);
             DrawOperationMeter(g, new Rectangle(status.X,status.Bottom-S(5),status.Width,S(3)), frame, colors.Border);
         }
-        else Text(state,status,color:V269AppTable.StateInk(options.Theme,selected,item.IsUpdate&&_programList.AllowsUpdate(item)));
-        var u=_programList.ActionVisual(item,VerifiedUpdaters.GetPrimaryAction(item)??"");
-        var d=_programList.ActionVisual(item,item.UninstallAction);
-        V269AppTable.DrawAction(g,V269AppTable.Action(bounds,options.InterfacePercent,dpi,false,compact),options.Theme,false,_programList.AllowsUpdate(item),u.Hovered,u.Pressed);
-        V269AppTable.DrawAction(g,V269AppTable.Action(bounds,options.InterfacePercent,dpi,true,compact),options.Theme,true,_programList.AllowsRemoval(item),d.Hovered,d.Pressed);
-        if(selected&&_programList.Focused)
+        else Text(state,status,color:V269AppTable.StateInk(options.Theme,selected,item.IsUpdate&&list.AllowsUpdate(item)));
+        var u=list.ActionVisual(item,VerifiedUpdaters.GetPrimaryAction(item)??"");
+        var d=list.ActionVisual(item,item.UninstallAction);
+        V269AppTable.DrawAction(g,V269AppTable.Action(bounds,options.InterfacePercent,dpi,false,compact),options.Theme,false,list.AllowsUpdate(item),u.Hovered,u.Pressed);
+        V269AppTable.DrawAction(g,V269AppTable.Action(bounds,options.InterfacePercent,dpi,true,compact),options.Theme,true,list.AllowsRemoval(item),d.Hovered,d.Pressed);
+        if(selected&&list.Focused)
             ControlPaint.DrawFocusRectangle(g,new Rectangle(bounds.X+S(4),bounds.Y+1,Math.Max(1,bounds.Width-S(5)),Math.Max(1,bounds.Height-2)));
     }
 
     private void DrawOperationMeter(Graphics graphics, Rectangle track, GfMeterFrame frame, Color trackColor)
     {
-        double phase = CanAnimateV269 ? Math.Clamp(_programList.OperationFrame, 0, 17) / 17d : .5;
+        double phase = CanAnimateV269 ? Math.Clamp(_programList?.OperationFrame ?? 0, 0, 17) / 17d : .5;
         GfDynamicProgressBar.PaintFrame(graphics, track, frame, trackColor, phase);
         // Falha, cancelamento e resultado pendente mantêm texto real, sem preencher 100%.
     }
@@ -2311,7 +2348,7 @@ internal sealed partial class MainForm : Form
         RefreshV269RepairCommands();
         if (!quietStartup)
         {
-            _programList.ActionsEnabled = false;
+            SetAppActionsEnabled(false);
             // Somente operações explícitas exibem o progresso animado.
             // Pesquisa local continua acessivel durante manutencao longa.
             _progress.Visible = true;
@@ -2341,7 +2378,7 @@ internal sealed partial class MainForm : Form
                 {
                     _progress.Visible = false;
                     PresentLegacyOperationMeter(null, GfMeterState.Unavailable);
-                    _programList.ActionsEnabled = true;
+                    SetAppActionsEnabled(true);
                 }
                 _status.Text = _operationResult;
                 if (!quietStartup && _nav.RightPane.Current?.Kind == V269PanelKind.Progress)
@@ -2376,8 +2413,8 @@ internal sealed partial class MainForm : Form
                         outcome?.Complete == true);
                 }
                 RefreshV269RepairCommands();
-                if (_checkUpdatesButton is not null && _consultaCatalogoCts is null)
-                    _checkUpdatesButton.Enabled = true;
+                if (_consultaCatalogoCts is null)
+                    SetAppVerify(enabled:true);
                 RefreshWindowsRepairButton();
                 RefreshWindowsUpdateInstallButton();
                 if (_nav.SelectedPage == V269Page.Limpeza)
@@ -2538,7 +2575,7 @@ internal sealed partial class MainForm : Form
             PresentVerificationProgress("Consultando fontes de versões…");
         }
         RenderTitle();
-        if (_checkUpdatesButton is not null) _checkUpdatesButton.Text = "Cancelar consulta";
+        SetAppVerify("Cancelar consulta");
         DiagnosticTrace.Write("MULTIFONTES.CONSULTA_INICIO fontes=ruckzuck,github,mozilla");
         Log("Consultando fontes de versões por HTTPS: RuckZuck, fabricantes e índices comunitários.");
         Log(WingetConsultativeProvider.ProductionStatus);
@@ -2706,8 +2743,7 @@ internal sealed partial class MainForm : Form
                     PresentLegacyOperationMeter(null, GfMeterState.Unavailable);
                 }
                 RenderTitle();
-                if (_checkUpdatesButton is not null)
-                    _checkUpdatesButton.Text = "Verificar";
+                SetAppVerify("Verificar");
                 if (appVerification && outcome is bool complete && !Disposing)
                 {
                     var entry = new V269AppPreviousResult(Guid.NewGuid(), "Verificar aplicativos", _operationResult, complete);
@@ -2723,7 +2759,7 @@ internal sealed partial class MainForm : Form
                 else if (verification is not null && ReferenceEquals(_nav.RightPane.Current, verification))
                 {
                     _nav.PresentPanel(null);
-                    if (_programList.SelectedItem is { } item) PresentV269AppDetails(item);
+                    if (_programList?.SelectedItem is { } item) PresentV269AppDetails(item);
                 }
             }
         }
@@ -2786,13 +2822,14 @@ internal sealed partial class MainForm : Form
     {
         _appProjection.MarkDirty();
         // O inventário e o resumo continuam atuais; adiar somente a lista visual.
-        if (!_appProjection.Flush(!_deferAppProjection || _nav.SelectedPage == V269Page.Aplicativos, ProjectPrograms))
+        if (!_appProjection.Flush(_programList is { IsDisposed:false } && (!_deferAppProjection || _nav.SelectedPage == V269Page.Aplicativos), ProjectPrograms))
             RenderTitle();
     }
 
     private void ProjectPrograms()
     {
-        string query = _search.Text.Trim();
+        if (_programList is not { IsDisposed:false } list || _search is not { IsDisposed:false } search || _emptyState is not { IsDisposed:false } empty) return;
+        string query = search.Text.Trim();
         using var measurement = LocalDiagnosticReport.Session.MeasureUi(
             query.Length == 0 ? DiagnosticUiStage.AppListRender : DiagnosticUiStage.AppSearch);
         IEnumerable<ProgramEntry> filtered = _installed.Where(entry =>
@@ -2807,20 +2844,21 @@ internal sealed partial class MainForm : Form
             _ => filtered
         };
         var match = V269AppOrdering.Sort(filtered,_v269AppSort,_v269ManualOrder);
-        _programList.SetItems(match);
-        _emptyState.Text = query.Length > 0
+        list.SetItems(match);
+        empty.Text = query.Length > 0
             ? "Nenhum aplicativo corresponde à pesquisa."
             : _consultaCatalogoCts is not null
                 ? "Consulta online ativa; inventário local vazio."
                 : "Nenhum aplicativo identificado. Se o inventário estiver parcial, tente novamente.";
-        _emptyState.Visible = false; // a tabela conserva o cabeçalho, inclusive sem linhas
-        _programList.EmptyMessage=_emptyState.Text;
+        empty.Visible = false; // a tabela conserva o cabeçalho, inclusive sem linhas
+        list.EmptyMessage=empty.Text;
         RenderTitle();
     }
 
     private void MoveV269App(ProgramEntry item,ProgramEntry target)
     {
-        if(_busy||_v269Confirming||_betaClose.IsClosing||
+        if(_programList is not { IsDisposed:false } list || _v269AppSortChoice is not { IsDisposed:false } sort ||
+            _busy||_v269Confirming||_betaClose.IsClosing||
             _inventoryIncomplete||_consultaCatalogoCts is not null)return;
         var order=_v269AppSort==V269AppSort.Manual?_v269ManualOrder:
             V269AppOrdering.Sort(_installed,_v269AppSort,_v269ManualOrder).Select(V269AppOrdering.Key)
@@ -2831,9 +2869,9 @@ internal sealed partial class MainForm : Form
         {
             if(_v269OrderLive)V269AppOrderStore.Write(V269AppOrderStore.PathForUser,changed);
             _v269ManualOrder=changed;_v269AppSort=V269AppSort.Manual;
-            _v269AppSortChoice.SelectedIndex=(int)V269AppSort.Manual;
+            sort.SelectedIndex=(int)V269AppSort.Manual;
             RenderPrograms();
-            _programList.SelectedIndex=_programList.Items.ToList().FindIndex(x=>ReferenceEquals(x,item));
+            list.SelectedIndex=list.Items.ToList().FindIndex(x=>ReferenceEquals(x,item));
         }
         catch(Exception ex) when(ex is IOException or InvalidDataException or UnauthorizedAccessException or System.Security.SecurityException)
         {Status("Não foi possível salvar a ordem manual; ordem anterior preservada.");}
@@ -2844,6 +2882,7 @@ internal sealed partial class MainForm : Form
 
     private void RenderTitle()
     {
+        if (_programList is not { IsDisposed:false } list || _listTitle is not { IsDisposed:false } title) return;
         var summary = ActionableInventory.Summarize(_installed);
         int updates = summary.Updates;
         int displayed = summary.Actionable;
@@ -2854,16 +2893,16 @@ internal sealed partial class MainForm : Form
             windowsStatus;
         // Cabeçalho permanece de uma linha sem sobrepor os quatro filtros.
         // O resumo integral permanece disponível para o leitor de tela.
-        int width = _listTitle.ClientSize.Width;
+        int width = title.ClientSize.Width;
         // Preferir informacao essencial completa. Os detalhes adicionais,
         // inclusive o Windows Update, ficam acessíveis na descrição integral.
         string count = _catalogoVerificado ? updates.ToString() : "—";
-        _listTitle.Text = _inventoryIncomplete
+        title.Text = _inventoryIncomplete
             ? (width < 220 ? $"Apps: {summary.Total} · PARCIAL" : $"Apps: {summary.Total} · inventário PARCIAL")
             : width < 220 ? $"Apps: {summary.Total}"
             : $"Apps: {summary.Total} · Possíveis atualizações: {count}";
-        _listTitle.AccessibleDescription = full;
-        _programList.AccessibleDescription = full + " · Atualizar usa instalador oficial verificado quando há integração validada. Site abre o fabricante somente quando solicitado. Desinstalar exige confirmação.";
+        title.AccessibleDescription = full;
+        list.AccessibleDescription = full + " · Atualizar usa instalador oficial verificado quando há integração validada. Site abre o fabricante somente quando solicitado. Desinstalar exige confirmação.";
     }
 
     private string _windowsUpdateCheckingMessage()
@@ -3142,7 +3181,7 @@ internal sealed partial class MainForm : Form
         }
         if (operationOrigins.Count >= 256) operationOrigins.Remove(operationOrigins.Keys.First());
         operationOrigins[operation.Snapshot.Id] = entry;
-        _programList.RefreshOperations();
+        RefreshAppOperations();
         return operation;
     }
 
@@ -3185,7 +3224,7 @@ internal sealed partial class MainForm : Form
             FlowResult: new(V269Page.Aplicativos, state.Progress.Stage == UpdateStage.Confirmed, () =>
             {
                 _nav.PresentPanel(null);
-                if (_programList.SelectedItem is { } item) PresentV269AppDetails(item);
+                if (_programList?.SelectedItem is { } item) PresentV269AppDetails(item);
             }));
     }
 
@@ -3215,7 +3254,7 @@ internal sealed partial class MainForm : Form
             {
                 using var wait = new CancellationTokenSource();
                 _deploymentWaitCts = wait;
-                if (_checkUpdatesButton is not null) _checkUpdatesButton.Text = "Cancelar espera";
+                SetAppVerify("Cancelar espera");
                 Version? before = await WindowsTerminalUpdater.CurrentUserVersionAsync(wait.Token);
                 if (before is null)
                 {
@@ -3233,7 +3272,7 @@ internal sealed partial class MainForm : Form
                 using (var downloadCts = new CancellationTokenSource(TimeSpan.FromMinutes(6)))
                 {
                     _installerDownloadCts = downloadCts;
-                    if (_checkUpdatesButton is not null) _checkUpdatesButton.Text = "Cancelar download";
+                    SetAppVerify("Cancelar download");
                     try
                     {
                         bundle = await Task.Run(() => WindowsTerminalUpdater.DownloadAndVerifyAsync(
@@ -3242,8 +3281,7 @@ internal sealed partial class MainForm : Form
                     finally
                     {
                         FinishV269AppDownload(entry);
-                        if (!IsDisposed && _checkUpdatesButton is not null)
-                            _checkUpdatesButton.Text = "Cancelar espera";
+                        if (!IsDisposed) SetAppVerify("Cancelar espera");
                     }
                 }
                 DiagnosticTrace.Write("TERMINAL_GITHUB.MSIX_VALIDADO");
@@ -3263,7 +3301,7 @@ internal sealed partial class MainForm : Form
                 }
                 DiagnosticTrace.Write("TERMINAL_GITHUB.PROCESSOS_VERIFICADOS_FECHADOS");
                 deploymentPhase = true;
-                if (_checkUpdatesButton is not null) _checkUpdatesButton.Text = "Cancelar espera";
+                SetAppVerify("Cancelar espera");
                 UpdateAttemptResult result;
                 try
                 {
@@ -3274,9 +3312,9 @@ internal sealed partial class MainForm : Form
                         async () => await UpdateInstallationContract.ConfirmAfterAsync(async () =>
                             await WindowsTerminalUpdater.CurrentUserVersionAsync(wait.Token) is Version installed && installed >= targetVersion, wait.Token), wait.Token, operation.Report, () => installerStarted);
                 }
-                finally { _deploymentWaitCts = null; if (_checkUpdatesButton is not null) _checkUpdatesButton.Text = "Verificar"; }
+                finally { _deploymentWaitCts = null; SetAppVerify("Verificar"); }
                 operation.Complete(result);
-                _programList.RefreshOperations();
+                RefreshAppOperations();
                 bool confirmed = result.State == UpdateAttemptState.Confirmed;
                 if (!confirmed)
                 {
@@ -3309,10 +3347,10 @@ internal sealed partial class MainForm : Form
             finally
             {
                 _deploymentWaitCts = null;
-                if (_checkUpdatesButton is not null) _checkUpdatesButton.Text = "Verificar";
+                SetAppVerify("Verificar");
                 if (operation.Snapshot.Active) operation.Finish(installerStarted ? UpdateStage.Pending : UpdateStage.Blocked);
                 RecordV269UpdateOutcome(entry, operation.Snapshot);
-                if (!_programList.IsDisposed) _programList.RefreshOperations();
+                RefreshAppOperations();
                 try { if (!WindowsTerminalUpdater.IsFolderProtected(folder) && Directory.Exists(folder)) Directory.Delete(folder, recursive: true); }
                 catch (IOException) { Log("Nao foi possivel remover o pacote MSIX temporario."); }
                 catch (UnauthorizedAccessException) { Log("Sem permissao para remover o pacote MSIX temporario."); }
@@ -3373,7 +3411,7 @@ internal sealed partial class MainForm : Form
                 using (var downloadCts = new CancellationTokenSource(TimeSpan.FromMinutes(8)))
                 {
                     _installerDownloadCts = downloadCts;
-                    if (_checkUpdatesButton is not null) _checkUpdatesButton.Text = "Cancelar download";
+                    SetAppVerify("Cancelar download");
                     try
                     {
                         verifiedInstaller = await Task.Run(() => VerifiedUpdaters.DownloadAndVerifyAsync(recipe, folder, Status, downloadCts.Token, progress => ReportV269AppDownload(operation, entry, progress, downloadCts)));
@@ -3381,8 +3419,7 @@ internal sealed partial class MainForm : Form
                     finally
                     {
                         FinishV269AppDownload(entry);
-                        if (!IsDisposed && _checkUpdatesButton is not null)
-                            _checkUpdatesButton.Text = "Verificar";
+                        if (!IsDisposed) SetAppVerify("Verificar");
                     }
                 }
                 DiagnosticTrace.Write("INSTALACAO_OFICIAL.ARQUIVO_VALIDADO receita=" + recipe.Identifier);
@@ -3418,7 +3455,7 @@ internal sealed partial class MainForm : Form
                 Status("Instalador verificado. Aguardando conclusão...");
                 using var wait = new CancellationTokenSource();
                 _deploymentWaitCts = wait;
-                if (_checkUpdatesButton is not null) _checkUpdatesButton.Text = "Cancelar espera";
+                SetAppVerify("Cancelar espera");
                 var result = await new UpdateLaunchGate().RunAsync(
                     async () =>
                     {
@@ -3435,9 +3472,9 @@ internal sealed partial class MainForm : Form
                     wait.Token, progress: operation.Report,
                     hasConfirmedInstallerStart: () => installerStarted);
                 _deploymentWaitCts = null;
-                if (_checkUpdatesButton is not null) _checkUpdatesButton.Text = "Verificar";
+                SetAppVerify("Verificar");
                 operation.Complete(result);
-                _programList.RefreshOperations();
+                RefreshAppOperations();
                 DiagnosticTrace.Write("INSTALACAO_OFICIAL.EXECUCAO_FIM estado=" + result.State + " retorno=" + result.ExitCode);
                 if (result.State is UpdateAttemptState.Blocked or UpdateAttemptState.Cancelled or UpdateAttemptState.Failed)
                 {
@@ -3491,10 +3528,10 @@ internal sealed partial class MainForm : Form
             finally
             {
                 _deploymentWaitCts = null;
-                if (_checkUpdatesButton is not null) _checkUpdatesButton.Text = "Verificar";
+                SetAppVerify("Verificar");
                 if (operation.Snapshot.Active) operation.Finish(installerStarted ? UpdateStage.Pending : UpdateStage.Blocked);
                 RecordV269UpdateOutcome(entry, operation.Snapshot);
-                if (!_programList.IsDisposed) _programList.RefreshOperations();
+                RefreshAppOperations();
                 if (VerifiedUpdaters.IsFolderProtected(folder))
                     Log("Pacote temporario protegido nesta sessao. Mantenha o GF aberto ate todos os instaladores terminarem.");
                 else

@@ -11,23 +11,35 @@ internal static class Work9NavigationTests
         Work2CleanupPresentationTests.Run(check);
         Work2SettingsPersistenceTests.Run(check);
         Work2AppProjectionTests.Run(check);
+        Work2AppCommandTests.Run(check);
         using var form = new MainForm(startServices: false, deferSystemForTests: true, deferCleanupForTests: true, deferSettingsForTests: true, deferAppProjectionForTests: true);
         form.Show(); Application.DoEvents();
         var nav = (V269Shell)typeof(MainForm).GetField("_nav", Private)!.GetValue(form)!;
         var inventory = (List<ProgramEntry>)typeof(MainForm).GetField("_installed", Private)!.GetValue(form)!;
-        var list = (DarkProgramList)typeof(MainForm).GetField("_programList", Private)!.GetValue(form)!;
+        var listField = typeof(MainForm).GetField("_programList", Private)!;
+        var command = typeof(MainForm).GetMethod("SetAppVerify", Private)!;
+        var actions = typeof(MainForm).GetMethod("SetAppActionsEnabled", Private)!;
+        var verifyField = typeof(MainForm).GetField("_checkUpdatesButton", Private)!;
         var render = typeof(MainForm).GetMethod("RenderPrograms", Private)!;
         var first = new ProgramEntry { Name = "GF synthetic old", InventoryId = "synthetic-old" };
         var latest = new ProgramEntry { Name = "GF synthetic current", InventoryId = "synthetic-current" };
         inventory.Add(first); render.Invoke(form, null);
         inventory.Clear(); inventory.Add(latest); render.Invoke(form, null);
-        check(list.Items.Count == 0 && inventory.Count == 1, "Inventário atualizado sem projetar lista oculta");
+        command.Invoke(form, ["Cancelar consulta", true]);
+        actions.Invoke(form, [false]);
+        check(nav.PageContent(V269Page.Aplicativos) is null && listField.GetValue(form) is null && verifyField.GetValue(form) is null && inventory.Count == 1,
+            "Inventário e comandos atualizados sem criar view");
         nav.SelectPage(V269Page.Aplicativos);
+        var appPage = nav.PageContent(V269Page.Aplicativos);
+        var list = (DarkProgramList)listField.GetValue(form)!;
+        var verify = (Button)verifyField.GetValue(form)!;
+        check(verify.Text == "Cancelar consulta" && verify.Enabled && !list.ActionsEnabled, "Primeira entrada preserva estado operacional");
+        command.Invoke(form, ["Verificar", true]); actions.Invoke(form, [true]);
         check(list.Items.Count == 1 && ReferenceEquals(list.Items[0], latest), "Primeira entrada projeta apenas inventário vigente");
         nav.SelectPage(V269Page.Inicio);
         inventory.Clear(); render.Invoke(form, null);
         nav.SelectPage(V269Page.Aplicativos);
-        check(list.Items.Count == 0, "Reentrada reconcilia remoções sem preservar linhas obsoletas");
+        check(list.Items.Count == 0 && ReferenceEquals(appPage, nav.PageContent(V269Page.Aplicativos)) && ReferenceEquals(list,listField.GetValue(form)), "Reentrada conserva view e reconcilia remoções");
         nav.SelectPage(V269Page.Inicio);
         var settingsField = typeof(MainForm).GetField("_v269Settings", Private)!;
         check(nav.PageContent(V269Page.Configuracoes) is null && settingsField.GetValue(form) is null,

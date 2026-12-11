@@ -584,7 +584,7 @@ internal sealed partial class MainForm
                     if (_busy || _v269Confirming || !CurrentOffer()) return false;
                     ownsOperation = true;
                     _busy = true;
-                    _programList.ActionsEnabled = false;
+                    SetAppActionsEnabled(false);
                     progress = new(V269PanelKind.Progress, title, "Preparando atualização WUA.", CancelFlow: cancel);
                     _nav.PresentPanel(progress);
                     return true;
@@ -596,7 +596,7 @@ internal sealed partial class MainForm
                     _busy = false;
                     if (!IsDisposed && !Disposing)
                     {
-                        _programList.ActionsEnabled = true;
+                        SetAppActionsEnabled(true);
                         if (!root.IsDisposed && ReferenceEquals(_nav.RightPane.Current, progress))
                             PublishDriverResult(title, message, verified);
                         driverPilot?.Close();

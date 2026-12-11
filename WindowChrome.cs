@@ -283,7 +283,7 @@ internal sealed partial class MainForm
     {
         if (IsDisposed || Disposing) return;
         _memoryTimer.Start();
-        if (!_busy && !_betaClose.IsClosing) _programList.ActionsEnabled = true;
+        if (!_busy && !_betaClose.IsClosing) SetAppActionsEnabled(true);
     }
 
     private void InstallWindowCornerGrips(Action<Rectangle, Size, bool, bool> apply)

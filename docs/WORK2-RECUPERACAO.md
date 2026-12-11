@@ -67,3 +67,21 @@ Próxima unidade: avaliar materialização tardia de Aplicativos somente se os
 controles ainda referenciados por serviços tiverem ciclo de vida independente.
 Não alterar motores ou repetir regressões aprovadas. Validar Windows nativo
 antes de integrar com a linha principal.
+
+## Incremento posterior ao 62b7ae0 — materialização tardia de Aplicativos
+
+A sessão produtiva registra Aplicativos sob demanda. Inventário, preferências de
+ordenação, estado dos comandos e motores permanecem no host. A primeira entrada
+constrói controles e aplica o inventário vigente; reentradas conservam a view.
+AppCommandPresentation conserva legenda, habilitação e trava visual sem iniciar
+operações. Atualizações, cancelamentos, autorização e elegibilidade continuam nos
+fluxos originais; as chamadas de apresentação toleram ausência da view.
+PASS WORK2_APP_COMMANDS checks=61; 10.379 verificações históricas acumuladas.
+PASS WORK2_CROSS_COMPILE product=246 tests=71 refs=197; sete avisos anteriores
+idênticos, nenhum novo. Os testes de integração WinForms foram compilados,
+não executados. Nenhum teste aprovado anterior repetido.
+Sete dos oito menus agora têm fábrica sob demanda no modo produtivo.
+Início continua imediato. Próxima unidade: integração gráfica nativa e
+desempenho, apenas por rota existente elegível e autorizada; sem ampliar a
+arquitetura para mascarar a ausência de homologação. Não interferir no BRAVE/CODEX.
+Kit genérico e backup-base continuam válidos; aplicar os incrementos em ordem.

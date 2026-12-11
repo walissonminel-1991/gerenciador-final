@@ -828,7 +828,7 @@ internal sealed partial class MainForm
             _v269Appearance=appearance.GetOptions().Normalize();
             _v269MonitorHost?.Configure(_v269Appearance.Theme, CanAnimateV269);
             if(previousInterface!=_v269Appearance.InterfacePercent)_v269ResizeFromSettings?.Invoke();
-            _programList.V269Options().AnimateButtonFeedback=CanAnimateV269;
+            if (_programList is { IsDisposed:false } list) list.V269Options().AnimateButtonFeedback=CanAnimateV269;
             ApplyV269ContentAppearance(this);
             RefreshLegacyOperationMeter();
             if(saveAppearance is not null){dirtyAppearance=true;saveAppearance.Stop();saveAppearance.Start();}
@@ -1158,14 +1158,14 @@ internal sealed partial class MainForm
             }
         }
         if (root is DarkProgramList appsList) appsList.ApplyV269Table(_v269Appearance);
-        if(root==_v269AppSortChoice)
+        if(root is V269AppSortCombo sort && ReferenceEquals(sort,_v269AppSortChoice))
         {
             float size=9f*_v269Appearance.TextPercent/100f;
             if(_v269AppSortFont is null||Math.Abs(_v269AppSortFont.Size-size)>.01f)
-            {var old=_v269AppSortFont;_v269AppSortFont=new Font("Segoe UI",size);_v269AppSortChoice.Font=_v269AppSortFont;old?.Dispose();}
-            _v269AppSortChoice.ApplyOptions(_v269Appearance);
-            _v269AppSortChoice.ItemHeight=Math.Max(_v269AppSortChoice.Font.Height+2,V269AppTable.Scale(42,_v269Appearance.InterfacePercent,root.DeviceDpi)-6);
-            _v269AppSortChoice.DropDownHeight=_v269AppSortChoice.ItemHeight*5+4;
+            {var old=_v269AppSortFont;_v269AppSortFont=new Font("Segoe UI",size);sort.Font=_v269AppSortFont;old?.Dispose();}
+            sort.ApplyOptions(_v269Appearance);
+            sort.ItemHeight=Math.Max(sort.Font.Height+2,V269AppTable.Scale(42,_v269Appearance.InterfacePercent,root.DeviceDpi)-6);
+            sort.DropDownHeight=sort.ItemHeight*5+4;
         }
         if(root is V269AppSearchBox appSearch){appSearch.ApplyOptions(_v269Appearance);return;}
         if(root is V269AppToolbarButton appButton){appButton.ApplyOptions(_v269Appearance);return;}
@@ -1305,7 +1305,7 @@ internal sealed partial class MainForm
                 {
                     switch (_nav.SelectedPage)
                     {
-                        case V269Page.Aplicativos when _programList.SelectedItem is { } item:
+                        case V269Page.Aplicativos when _programList?.SelectedItem is { } item:
                             PresentV269AppDetails(item); break;
                         case V269Page.Drivers: _presentV269DriverDetails?.Invoke(false); break;
                         case V269Page.Limpeza: PresentV269CleanupRetained(); break;

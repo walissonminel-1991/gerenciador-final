@@ -19,10 +19,10 @@ internal sealed partial class MainForm
         if (IsDisposed || Disposing || !IsHandleCreated) return;
         if (InvokeRequired)
         {
-            try { BeginInvoke((Action)(() => { if (!_programList.IsDisposed) _programList.RefreshOperations(); })); }
+            try { BeginInvoke((Action)(() => { RefreshAppOperations(); })); }
             catch (InvalidOperationException) { }
         }
-        else _programList.RefreshOperations();
+        else RefreshAppOperations();
     }
 
     internal void ShowUninstallResult(string summary)
