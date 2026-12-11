@@ -785,9 +785,10 @@ internal sealed partial class MainForm : Form
     private readonly Action? _startupOnlineProbe;
     private Action? _releaseDisplayWatcher;
 
-    public MainForm(bool startServices = true, bool startInTray = false, Action? startupOnlineProbe = null, bool deferSystemForTests = false, bool deferCleanupForTests = false, bool deferSettingsForTests = false)
+    public MainForm(bool startServices = true, bool startInTray = false, Action? startupOnlineProbe = null, bool deferSystemForTests = false, bool deferCleanupForTests = false, bool deferSettingsForTests = false, bool deferAppProjectionForTests = false)
     {
         _startupOnlineProbe = startupOnlineProbe;
+        _deferAppProjection = startServices || deferAppProjectionForTests;
         BindMemoryMonitoringLifetime();
         _updateOperations = new(DiagnosticTrace.Write, _reliability.RecordUpdate);
         _uninstallOperations = new(_reliability.RecordUninstall);
@@ -896,7 +897,11 @@ internal sealed partial class MainForm : Form
             {
             ApplyHomeChrome();
             ApplyV269AppOperationChrome();
-            if(e.Page==V269Page.Aplicativos&&_programList.SelectedItem is {} app)PresentV269AppDetails(app);
+            if(e.Page==V269Page.Aplicativos)
+            {
+                _appProjection.Flush(true, ProjectPrograms);
+                if(_programList.SelectedItem is {} app)PresentV269AppDetails(app);
+            }
             if(e.Page==V269Page.Drivers) _presentV269DriverDetails?.Invoke(false);
             if(e.Page==V269Page.Limpeza) PresentV269CleanupRetained();
             if(e.Page==V269Page.Reparo) PresentV269RepairRetained();
@@ -2774,7 +2779,18 @@ internal sealed partial class MainForm : Form
         }
     }
 
+    private readonly AppListProjection _appProjection = new();
+    private readonly bool _deferAppProjection;
+
     private void RenderPrograms()
+    {
+        _appProjection.MarkDirty();
+        // O inventário e o resumo continuam atuais; adiar somente a lista visual.
+        if (!_appProjection.Flush(!_deferAppProjection || _nav.SelectedPage == V269Page.Aplicativos, ProjectPrograms))
+            RenderTitle();
+    }
+
+    private void ProjectPrograms()
     {
         string query = _search.Text.Trim();
         using var measurement = LocalDiagnosticReport.Session.MeasureUi(

@@ -51,3 +51,19 @@ Missão permanente: WIP=1, ZERO ACÚMULO, ZERO RETRABALHO, GASTO ZERO; preservar
 BRAVE/CODEX independentes; não usar Windows Lab sem autorização; não integrar
 à main sem autorização. Atualizar checkpoint leve por unidade concluída; manter
 kit pesado enquanto os pins não mudarem. Este commit contém somente documentação.
+
+## Incremento posterior ao backup f3a7300 — Aplicativos
+
+O kit genérico e o backup-base continuam válidos. Este incremento adia a projeção
+visual do inventário quando Aplicativos está fora da seleção; coleta, resumo,
+consulta online e motores permanecem ativos. A estrutura WinForms da página
+ainda é criada no startup. A reentrada aplica o estado atual uma única vez.
+PASS WORK2_APP_PROJECTION checks=108; 10.318 verificações históricas acumuladas.
+PASS WORK2_CROSS_COMPILE product=245 tests=70 refs=197; sete avisos preexistentes.
+Três novas verificações de navegação WinForms compiladas, não executadas.
+Arquivos de engenharia validados: Program.cs, AppListProjection.cs,
+TestesLayout/Work9NavigationTests.cs, TestesLayout/Work2AppProjectionTests.cs.
+Próxima unidade: avaliar materialização tardia de Aplicativos somente se os
+controles ainda referenciados por serviços tiverem ciclo de vida independente.
+Não alterar motores ou repetir regressões aprovadas. Validar Windows nativo
+antes de integrar com a linha principal.

@@ -10,9 +10,25 @@ internal static class Work9NavigationTests
         Work2MemorySamplingTests.Run(check);
         Work2CleanupPresentationTests.Run(check);
         Work2SettingsPersistenceTests.Run(check);
-        using var form = new MainForm(startServices: false, deferSystemForTests: true, deferCleanupForTests: true, deferSettingsForTests: true);
+        Work2AppProjectionTests.Run(check);
+        using var form = new MainForm(startServices: false, deferSystemForTests: true, deferCleanupForTests: true, deferSettingsForTests: true, deferAppProjectionForTests: true);
         form.Show(); Application.DoEvents();
         var nav = (V269Shell)typeof(MainForm).GetField("_nav", Private)!.GetValue(form)!;
+        var inventory = (List<ProgramEntry>)typeof(MainForm).GetField("_installed", Private)!.GetValue(form)!;
+        var list = (DarkProgramList)typeof(MainForm).GetField("_programList", Private)!.GetValue(form)!;
+        var render = typeof(MainForm).GetMethod("RenderPrograms", Private)!;
+        var first = new ProgramEntry { Name = "GF synthetic old", InventoryId = "synthetic-old" };
+        var latest = new ProgramEntry { Name = "GF synthetic current", InventoryId = "synthetic-current" };
+        inventory.Add(first); render.Invoke(form, null);
+        inventory.Clear(); inventory.Add(latest); render.Invoke(form, null);
+        check(list.Items.Count == 0 && inventory.Count == 1, "Inventário atualizado sem projetar lista oculta");
+        nav.SelectPage(V269Page.Aplicativos);
+        check(list.Items.Count == 1 && ReferenceEquals(list.Items[0], latest), "Primeira entrada projeta apenas inventário vigente");
+        nav.SelectPage(V269Page.Inicio);
+        inventory.Clear(); render.Invoke(form, null);
+        nav.SelectPage(V269Page.Aplicativos);
+        check(list.Items.Count == 0, "Reentrada reconcilia remoções sem preservar linhas obsoletas");
+        nav.SelectPage(V269Page.Inicio);
         var settingsField = typeof(MainForm).GetField("_v269Settings", Private)!;
         check(nav.PageContent(V269Page.Configuracoes) is null && settingsField.GetValue(form) is null,
             "Configurações não materializa a página na abertura");
