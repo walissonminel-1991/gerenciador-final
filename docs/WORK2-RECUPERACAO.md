@@ -179,3 +179,25 @@ Sandbox já operacional, reutilizando runtimes e GuestStart, mudando somente
 a identidade do pacote da sonda no launcher. Não reabrir a infraestrutura.
 Aprovações históricas e evidências anteriores preservadas. Não declarar
 PASS visual até inspeção das novas capturas. Proibida integração oficial.
+
+## Resultado nativo focal — barra lateral 654fa35
+
+WORK2-EVIDENCIAS(2).zip SHA-256
+11de7acfa1254419c25d36f5154c90aaf1b078ddbd949378b078fd3929a51a65.
+ZIP íntegro; pacote executado coincide com sonda-lateral-654fa35.zip SHA-256
+085bfe909a551e2cd45e51317a7b42650af409e0b7133e3a03b962a356713210.
+guest-terminal: EXITED/EXPORT, exitCode=0, elevated=false, integridade média.
+PASS_SIDEBAR_GEOMETRY: 1276 checks, zero failures, 24 PNGs reais, DPI 120.
+Inspeção das 24 capturas e comparação com evidência anterior: rótulos legíveis
+horizontalmente, sem barra branca; rolagem temática comprovada. Em 90/115,
+parte inferior exige rolagem, inclusive comando auxiliar Abrir painel em
+Sistema; não declarar todos os comandos simultaneamente visíveis. A sonda
+não comprova interação manual com a roda ou teclado. Limitação vertical
+residual deve ser tratada na mesma unidade se exigida eliminação do overflow.
+Comparação de medianas de reentrada (ms) anterior / atual: Início 102,6/125,7;
+Aplicativos 180,6/239,5; Configurações 146,4/183,3; Sistema 1760,9/2209,7.
+Sessões distintas, ordem/carga diferentes, sem controle de variabilidade;
+não atribuir causalidade nem declarar ganho de desempenho. Nenhum teste
+produtivo ou integração oficial. Não repetir instalação ou sonda aprovada.
+Preservar pacote original e evidências; próxima intervenção focal apenas
+sobre distribuição vertical residual, antes de outra unidade.
