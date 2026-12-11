@@ -9,7 +9,8 @@ namespace GerenciadorAplicativos;
 
 internal sealed partial class MainForm
 {
-    private readonly Label _cleanupPreview = new();
+    private Label? _cleanupPreview;
+    private readonly CleanupPresentationState _cleanupStatus = new();
     private readonly Dictionary<CleanupTarget, (Label Title, Label State)> _cleanupRows = new();
     private sealed record V269CleanupOutcome(string Title,string Description,bool Complete);
     private V269CleanupOutcome? _v269CleanupOutcome;
@@ -345,10 +346,10 @@ internal sealed partial class MainForm
                 Font = new Font("Segoe UI", 8.25F), Margin = new Padding(2, 2, 3, 2) };
             var state = new Label
             {
-                Text = "Aguardando análise", Dock = DockStyle.Fill, ForeColor = Ink,
+                Text = _cleanupStatus.Get(target.Task), Dock = DockStyle.Fill, ForeColor = Ink,
                 BackColor = Color.Transparent, TextAlign = ContentAlignment.MiddleRight,
                 Font = new Font("Segoe UI", 8.25F, FontStyle.Bold),
-                Margin = new Padding(2, 2, 7, 2), AccessibleName = target.Title + " — situação"
+                Margin = new Padding(2, 2, 7, 2), AccessibleName = target.Title + " — situação", AccessibleDescription = _cleanupStatus.Get(target.Task)
             };
             _cleanupRows.Add(target, (title, state));
             report.Controls.Add(title, 0, row);
@@ -505,7 +506,10 @@ internal sealed partial class MainForm
 
     private void SetCleanupRow(CleanupTarget target, string text)
     {
-        if (IsDisposed || Disposing || !_cleanupRows.TryGetValue(target, out var row)) return;
+        if (IsDisposed || Disposing) return;
+        _cleanupStatus.Set(target.Task, text);
+        if (!_cleanupRows.TryGetValue(target, out var row) || row.State.IsDisposed) return;
+        if (row.State.Text == text && row.State.AccessibleDescription == text) return;
         row.State.Text = text;
         row.State.AccessibleDescription = text;
         _relayoutCleaning?.Invoke();
@@ -515,8 +519,12 @@ internal sealed partial class MainForm
     private void ShowCleanupStatus(string text)
     {
         if (IsDisposed || Disposing) return;
-        _cleanupPreview.Text = "Estimativa por categoria";
-        _cleanupPreview.AccessibleDescription = text;
+        _cleanupStatus.Summary = text;
+        if (_cleanupPreview is { IsDisposed: false } preview)
+        {
+            preview.Text = "Estimativa por categoria";
+            preview.AccessibleDescription = text;
+        }
         Status(text);
     }
 
@@ -560,7 +568,7 @@ internal sealed partial class MainForm
         IProgress<CleanupProgress> reporter = new Progress<CleanupProgress>(current =>
         {
             if (!ReferenceEquals(_cleanupCancellation, operation) || operation.IsCancellationRequested || IsDisposed ||
-                !_cleanupRows[target].State.Text.StartsWith(preview ? "Analisando" : "Limpando", StringComparison.Ordinal))
+                !_cleanupStatus.IsWorking(target.Task, preview))
                 return;
             string prefix = preview ? "Analisando" : "Limpando";
             string text = $"{prefix} · {current.Examined:N0} examinados";

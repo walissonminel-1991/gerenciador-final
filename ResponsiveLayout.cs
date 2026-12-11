@@ -15,20 +15,21 @@ internal sealed partial class MainForm
     private TableLayoutPanel? _v269CleanupDiskSection;
     private int DiskPanelHeight(int width)
     {
+        if (_diskCards is not { IsDisposed: false } disks || _diskSummary is not { IsDisposed: false } summary) return 0;
         _fitV269CleanupDiskSection?.Invoke();
         int S(int x) => V269AppTable.Scale(x,_v269Appearance.InterfacePercent,DeviceDpi);
         int reportHeight=CleanupReportHeight(width);
         var section=_v269CleanupDiskSection;
         if(section is not null)
-            section.RowStyles[4].Height=_diskCards.Content.Controls.Count>0&&!_refreshingDisks&&
-                !_diskSummary.Text.StartsWith("Não foi possível",StringComparison.Ordinal)?0:
-                Math.Max(S(12),_diskSummary.Font.Height+2);
+            section.RowStyles[4].Height=disks.Content.Controls.Count>0&&!_refreshingDisks&&
+                !summary.Text.StartsWith("Não foi possível",StringComparison.Ordinal)?0:
+                Math.Max(S(12),summary.Font.Height+2);
         int fixedRows=section is null?S(160):section.Padding.Vertical+
             section.RowStyles.Cast<RowStyle>().Where((row,index)=>index!=3&&index!=5).Sum(row=>(int)Math.Ceiling(row.Height));
-        int area=Math.Max(1,width-(section?.Padding.Horizontal??S(26))-_diskCards.Content.Padding.Horizontal);
-        int cards=_diskCards.Content.Controls.OfType<V269CleanupDiskCard>()
+        int area=Math.Max(1,width-(section?.Padding.Horizontal??S(26))-disks.Content.Padding.Horizontal);
+        int cards=disks.Content.Controls.OfType<V269CleanupDiskCard>()
             .Sum(card=>card.HeightForWidth(area)+S(8));
-        return fixedRows + reportHeight + Math.Max(S(6),cards+_diskCards.Content.Padding.Vertical);
+        return fixedRows + reportHeight + Math.Max(S(6),cards+disks.Content.Padding.Vertical);
     }
 
     // A pagina inteira rola quando necessario, mas nunca acrescenta barras

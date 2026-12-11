@@ -8,9 +8,26 @@ internal static class Work9NavigationTests
     internal static void Run(Action<bool, string> check)
     {
         Work2MemorySamplingTests.Run(check);
-        using var form = new MainForm(startServices: false, deferSystemForTests: true);
+        Work2CleanupPresentationTests.Run(check);
+        using var form = new MainForm(startServices: false, deferSystemForTests: true, deferCleanupForTests: true);
         form.Show(); Application.DoEvents();
         var nav = (V269Shell)typeof(MainForm).GetField("_nav", Private)!.GetValue(form)!;
+        var diskField = typeof(MainForm).GetField("_diskCards", Private)!;
+        var summaryField = typeof(MainForm).GetField("_diskSummary", Private)!;
+        check(nav.PageContent(V269Page.Limpeza) is null && diskField.GetValue(form) is null && summaryField.GetValue(form) is null,
+            "Limpeza não constrói controles antes da entrada");
+        typeof(MainForm).GetMethod("SetCleanupRow", Private)!.Invoke(form, [CleanupTarget.UserTemp, "Prévia sintética"]);
+        nav.SelectPage(V269Page.Limpeza);
+        var cleanupPage = nav.PageContent(V269Page.Limpeza);
+        var diskView = diskField.GetValue(form);
+        var cleanupRows = (Dictionary<CleanupTarget, (Label Title, Label State)>)typeof(MainForm).GetField("_cleanupRows", Private)!.GetValue(form)!;
+        check(cleanupPage is not null && diskView is DarkScrollableFlow && cleanupRows[CleanupTarget.UserTemp].State.Text == "Prévia sintética",
+            "Primeira entrada projeta estado anterior sem consulta ou execução");
+        nav.SelectPage(V269Page.Inicio);
+        nav.SelectPage(V269Page.Limpeza);
+        check(ReferenceEquals(cleanupPage, nav.PageContent(V269Page.Limpeza)) && ReferenceEquals(diskView, diskField.GetValue(form)),
+            "Limpeza conserva identidade na reentrada");
+        nav.SelectPage(V269Page.Inicio);
         var titleField = typeof(MainForm).GetField("_v269StartupTitle", Private)!;
         var cardsField = typeof(MainForm).GetField("_v269StartupCards", Private)!;
         check(nav.PageContent(V269Page.Inicializacao) is null && titleField.GetValue(form) is null &&

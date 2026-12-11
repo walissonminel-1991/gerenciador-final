@@ -747,8 +747,8 @@ internal sealed partial class MainForm : Form
     private readonly List<ProgramEntry> _installed = new();
     private readonly List<ProgramEntry> _available = new();
     private readonly List<Control> _actionControls = new();
-    private readonly DarkScrollableFlow _diskCards = new();
-    private readonly Label _diskSummary = new();
+    private DarkScrollableFlow? _diskCards;
+    private Label? _diskSummary;
     private Button? _refreshDisksButton;
     private bool _refreshingDisks;
     private bool _resizingDiskCards;
@@ -785,7 +785,7 @@ internal sealed partial class MainForm : Form
     private readonly Action? _startupOnlineProbe;
     private Action? _releaseDisplayWatcher;
 
-    public MainForm(bool startServices = true, bool startInTray = false, Action? startupOnlineProbe = null, bool deferSystemForTests = false)
+    public MainForm(bool startServices = true, bool startInTray = false, Action? startupOnlineProbe = null, bool deferSystemForTests = false, bool deferCleanupForTests = false)
     {
         _startupOnlineProbe = startupOnlineProbe;
         BindMemoryMonitoringLifetime();
@@ -875,7 +875,7 @@ internal sealed partial class MainForm : Form
                 _nav.RegisterDeferredPage(V269Page.Drivers, () => PrepareDeferredMenu(BuildDriversPlaceholder()));
             else
                 _nav.SetPageContent(V269Page.Drivers, BuildDriversPlaceholder());
-            AddToolsPages(startServices, startServices || deferSystemForTests);
+            AddToolsPages(startServices, startServices || deferSystemForTests, startServices || deferCleanupForTests);
             _nav.RegisterDeferredPage(V269Page.Inicializacao, BuildV269StartupPage);
             _nav.SetPageContent(V269Page.Configuracoes, BuildV269Settings(startServices));
         });
@@ -1623,64 +1623,77 @@ internal sealed partial class MainForm : Form
         return view;
     }
 
-    private void AddToolsPages(bool deferRepair, bool deferSystem)
+    private void AddToolsPages(bool deferRepair, bool deferSystem, bool deferCleanup)
     {
-        var cleaning = new Panel { Name = "V269CleanupSurface", BackColor = Color.Transparent, Dock = DockStyle.Fill };
+        Control BuildCleaningSurface()
+        {
+            var cleaning = new Panel { Name = "V269CleanupSurface", BackColor = Color.Transparent, Dock = DockStyle.Fill, Visible = false };
+            try
+            {
+                // Cores de impacto: azul = rotina, cinza = baixo impacto/inspeção,
+                // âmbar = atenção, vermelho = interrupção sensível ou remoção definitiva.
+                var cleaningActions = CreateV269CleanupTools(new[]
+                {
+                    Tool("Temporários do usuário",
+                        "Remove temporários antigos, preservando arquivos recentes, protegidos e em uso.",
+                        AppServices.Blue,
+                        () => ConfirmThenRun("clean-user-temp", "Limpar arquivos temporários antigos do usuário?")),
+                    Tool("Temporários do Windows",
+                        "Remove temporários antigos do Windows. Arquivos ativos são preservados.",
+                        AppServices.Orange,
+                        () => ConfirmThenRun("clean-windows-temp", "Limpar arquivos temporários antigos do Windows? O UAC solicitará autorização.")),
+                    Tool("Cache do Windows Update",
+                        "Remove downloads antigos quando os serviços de atualização estão parados.",
+                        AppServices.Red,
+                        () => ConfirmThenRun("clear-update-cache", "Limpar arquivos antigos do cache do Windows Update?")),
+                    Tool("Esvaziar Lixeira",
+                        "Apaga permanentemente os itens da Lixeira. Não é possível desfazer.",
+                        AppServices.Red,
+                        EmptyRecycleBinAsync),
+                    Tool("Limpeza avançada",
+                        "Abre a ferramenta do Windows para revisar e escolher o que será removido.",
+                        AppServices.Blue,
+                        () => ConfirmThenRun("cleanmgr-auto", "Abrir a Limpeza de Disco do Windows?")),
+                    Tool("Cache de shaders DirectX",
+                        "Remove cache gráfico antigo. Jogos podem precisar recompilar shaders.",
+                        AppServices.Gray,
+                        () => ConfirmThenRun("clean-directx-cache", "Remover arquivos antigos do cache D3DSCache? Jogos poderão recompilar os shaders e ficar temporariamente mais lentos na primeira execução.")),
 
-        // Cores de impacto: azul = rotina, cinza = baixo impacto/inspeção,
-        // âmbar = atenção, vermelho = interrupção sensível ou remoção definitiva.
-        var cleaningActions = CreateV269CleanupTools(new[]
-        {
-            Tool("Temporários do usuário",
-                "Remove temporários antigos, preservando arquivos recentes, protegidos e em uso.",
-                AppServices.Blue,
-                () => ConfirmThenRun("clean-user-temp", "Limpar arquivos temporários antigos do usuário?")),
-            Tool("Temporários do Windows",
-                "Remove temporários antigos do Windows. Arquivos ativos são preservados.",
-                AppServices.Orange,
-                () => ConfirmThenRun("clean-windows-temp", "Limpar arquivos temporários antigos do Windows? O UAC solicitará autorização.")),
-            Tool("Cache do Windows Update",
-                "Remove downloads antigos quando os serviços de atualização estão parados.",
-                AppServices.Red,
-                () => ConfirmThenRun("clear-update-cache", "Limpar arquivos antigos do cache do Windows Update?")),
-            Tool("Esvaziar Lixeira",
-                "Apaga permanentemente os itens da Lixeira. Não é possível desfazer.",
-                AppServices.Red,
-                EmptyRecycleBinAsync),
-            Tool("Limpeza avançada",
-                "Abre a ferramenta do Windows para revisar e escolher o que será removido.",
-                AppServices.Blue,
-                () => ConfirmThenRun("cleanmgr-auto", "Abrir a Limpeza de Disco do Windows?")),
-            Tool("Cache de shaders DirectX",
-                "Remove cache gráfico antigo. Jogos podem precisar recompilar shaders.",
-                AppServices.Gray,
-                () => ConfirmThenRun("clean-directx-cache", "Remover arquivos antigos do cache D3DSCache? Jogos poderão recompilar os shaders e ficar temporariamente mais lentos na primeira execução.")),
-
-        });
-        var cleaningLayout = new TableLayoutPanel
-        {
-            Name = "V269CleanupPage", Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Margin = Padding.Empty,
-            BackColor = Color.Transparent
-        };
-        // A coluna deve seguir o viewport também ao alternar painel e resolução.
-        cleaningLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        cleaningLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 342));
-        cleaningLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 275));
-        cleaningLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        cleaningLayout.Controls.Add(cleaningActions, 0, 0);
-        cleaningLayout.Controls.Add(BuildDiskPanel(), 0, 1);
-        cleaning.Controls.Add(ScrollablePage(cleaningLayout, width =>
-        {
-            // Medir somente depois de ajustar os cartões à largura negociada pelo
-            // viewport; o SizeChanged de um filho dockado pode chegar depois.
-            if (cleaningActions.Width != width) cleaningActions.Width = width;
-            if (cleaningActions.Tag is Action fitCleanup) fitCleanup();
-            int cardsHeight = ((DarkScrollableFlow)cleaningActions).MeasureContentHeight(Math.Max(1,width));
-            int diskHeight = DiskPanelHeight(width);
-            cleaningLayout.RowStyles[0].Height = cardsHeight;
-            cleaningLayout.RowStyles[1].Height = diskHeight;
-            return cardsHeight + diskHeight;
-        }, trackCleaning: true));
+                });
+                var cleaningLayout = new TableLayoutPanel
+                {
+                    Name = "V269CleanupPage", Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3, Margin = Padding.Empty,
+                    BackColor = Color.Transparent
+                };
+                cleaning.Controls.Add(cleaningLayout);
+                // A coluna deve seguir o viewport também ao alternar painel e resolução.
+                cleaningLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+                cleaningLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 342));
+                cleaningLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 275));
+                cleaningLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+                cleaningLayout.Controls.Add(cleaningActions, 0, 0);
+                cleaningLayout.Controls.Add(BuildDiskPanel(), 0, 1);
+                cleaning.Controls.Add(ScrollablePage(cleaningLayout, width =>
+                {
+                    // Medir somente depois de ajustar os cartões à largura negociada pelo
+                    // viewport; o SizeChanged de um filho dockado pode chegar depois.
+                    if (cleaningActions.Width != width) cleaningActions.Width = width;
+                    if (cleaningActions.Tag is Action fitCleanup) fitCleanup();
+                    int cardsHeight = ((DarkScrollableFlow)cleaningActions).MeasureContentHeight(Math.Max(1,width));
+                    int diskHeight = DiskPanelHeight(width);
+                    cleaningLayout.RowStyles[0].Height = cardsHeight;
+                    cleaningLayout.RowStyles[1].Height = diskHeight;
+                    return cardsHeight + diskHeight;
+                }, trackCleaning: true));
+                return PrepareDeferredMenu(cleaning);
+            }
+            catch
+            {
+                cleaning.Dispose();
+                _actionControls.RemoveAll(control => control.IsDisposed);
+                throw;
+            }
+        }
         Control BuildRepairSurface()
         {
             var repair = new Panel { Name = "V269RepairSurface", BackColor = Color.Transparent, Dock = DockStyle.Fill };
@@ -1701,7 +1714,10 @@ internal sealed partial class MainForm : Form
             }
             catch { system.Dispose(); throw; }
         }
-        _nav.SetPageContent(V269Page.Limpeza, cleaning);
+        if (deferCleanup)
+            _nav.RegisterDeferredPage(V269Page.Limpeza, BuildCleaningSurface);
+        else
+            _nav.SetPageContent(V269Page.Limpeza, BuildCleaningSurface());
         if (deferRepair)
             _nav.RegisterDeferredPage(V269Page.Reparo, () => PrepareDeferredMenu(BuildRepairSurface()));
         else
@@ -1740,7 +1756,7 @@ internal sealed partial class MainForm : Form
             void Select()
             {
                 SelectV269CleanupItem(card,()=>new V269AppDetailModel(tool.Name,"Ferramenta de manutenção",
-                    [("Risco",risks[index]),("Estimativa",targets[index] is {} target&&_cleanupRows.TryGetValue(target,out var row)?row.State.Text:
+                    [("Risco",risks[index]),("Estimativa",targets[index] is {} target?_cleanupStatus.Get(target.Task):
                         index==4?"Definida na ferramenta do Windows":"Aguardando análise")],
                     "A operação real exige autorização e respeita as verificações de segurança do Windows.",
                     Description:tool.Description,CleanupGlyph:glyphs[index],CleanupDescriptionHeading:"O que faz"));
@@ -1809,6 +1825,9 @@ internal sealed partial class MainForm : Form
             Margin = Padding.Empty, Padding = new Padding(13, 11, 13, 11),
             BackColor = PanelBackground
         };
+        var disks = _diskCards = new DarkScrollableFlow();
+        var summary = _diskSummary = new Label();
+        var cleanupPreview = _cleanupPreview = new Label();
         int D(int x) => V269AppTable.Scale(x,_v269Appearance.InterfacePercent,root.DeviceDpi);
         _v269CleanupDiskSection=root;
         root.RowStyles.Add(new RowStyle(SizeType.Absolute, D(30)));
@@ -1866,14 +1885,15 @@ internal sealed partial class MainForm : Form
         modePanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         modePanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         modePanel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 0));
-        _cleanupPreview.Text = "Estimativa por categoria";
-        _cleanupPreview.Dock = DockStyle.Fill;
-        _cleanupPreview.ForeColor = Ink;
-        _cleanupPreview.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
-        _cleanupPreview.BackColor = Color.Transparent;
-        _cleanupPreview.TextAlign = ContentAlignment.MiddleLeft;
-        _cleanupPreview.AutoEllipsis = true;
-        modePanel.Controls.Add(_cleanupPreview, 0, 0);
+        cleanupPreview.Text = "Estimativa por categoria";
+        cleanupPreview.AccessibleDescription = _cleanupStatus.Summary;
+        cleanupPreview.Dock = DockStyle.Fill;
+        cleanupPreview.ForeColor = Ink;
+        cleanupPreview.Font = new Font("Segoe UI", 9F, FontStyle.Bold);
+        cleanupPreview.BackColor = Color.Transparent;
+        cleanupPreview.TextAlign = ContentAlignment.MiddleLeft;
+        cleanupPreview.AutoEllipsis = true;
+        modePanel.Controls.Add(cleanupPreview, 0, 0);
 #if !GF_BETA
         var testMode = new ComboBox
         {
@@ -1924,7 +1944,7 @@ internal sealed partial class MainForm : Form
                 // A largura decide apenas o número de colunas. Com a mesma grade,
                 // o TableLayoutPanel redimensiona as células sem remover os comandos.
                 // Preservar DPI/escala e métricas reais como chaves da reconstrução.
-                string geometry=$"{columns}:{height}:{string.Join(",",desired)}:{root.DeviceDpi}:{_v269Appearance.InterfacePercent}:{heading.Font.Height}:{_cleanupPreview.Font.Height}:{_diskSummary.Font.Height}";
+                string geometry=$"{columns}:{height}:{string.Join(",",desired)}:{root.DeviceDpi}:{_v269Appearance.InterfacePercent}:{heading.Font.Height}:{cleanupPreview.Font.Height}:{summary.Font.Height}";
                 if(previousToolbarGeometry==geometry)return;
                 previousToolbarGeometry=geometry;
                 previewRow.SuspendLayout();
@@ -1945,8 +1965,8 @@ internal sealed partial class MainForm : Form
                     }
                     root.RowStyles[0].Height=Math.Max(D(30),heading.Font.Height+D(5));
                     root.RowStyles[1].Height=rows*(height+D(9))+D(10);
-                    root.RowStyles[2].Height=Math.Max(D(32),_cleanupPreview.Font.Height+D(8));
-                    _diskCards.Content.Padding = new Padding(0,D(12),0,D(2));
+                    root.RowStyles[2].Height=Math.Max(D(32),cleanupPreview.Font.Height+D(8));
+                    disks.Content.Padding = new Padding(0,D(12),0,D(2));
                     // A altura da linha de estado é decidida por DiskPanelHeight conforme os dados disponíveis.
                 }
                 finally{previewRow.ResumeLayout(true);}
@@ -1958,21 +1978,21 @@ internal sealed partial class MainForm : Form
         _fitV269CleanupDiskSection=FitPreviewCommands;
         FitPreviewCommands();
         root.Controls.Add(BuildCleanupReport(reportRow), 0, 3);
-        _diskSummary.Text = "Consulte o espaço livre e ocupado das unidades locais.";
-        _diskSummary.Dock = DockStyle.Fill;
-        _diskSummary.ForeColor = Muted;
-        _diskSummary.Font = new Font("Segoe UI", 8.6F);
-        _diskSummary.TextAlign = ContentAlignment.MiddleLeft;
-        _diskSummary.BackColor = Color.Transparent;
-        root.Controls.Add(_diskSummary, 0, 4);
-        _diskCards.EmbeddedInPage = true;
-        _diskCards.Dock = DockStyle.Fill;
-        _diskCards.Content.Padding = new Padding(0, D(12), 0, D(2));
-        _diskCards.Margin = Padding.Empty;
-        _diskCards.Name = "V269CleanupDiskList";
-        _diskCards.ApplyCleanupSurface(_v269Appearance.Theme);
-        _diskCards.Resize += (_, _) => ResizeDiskCards();
-        root.Controls.Add(_diskCards, 0, 5);
+        summary.Text = "Consulte o espaço livre e ocupado das unidades locais.";
+        summary.Dock = DockStyle.Fill;
+        summary.ForeColor = Muted;
+        summary.Font = new Font("Segoe UI", 8.6F);
+        summary.TextAlign = ContentAlignment.MiddleLeft;
+        summary.BackColor = Color.Transparent;
+        root.Controls.Add(summary, 0, 4);
+        disks.EmbeddedInPage = true;
+        disks.Dock = DockStyle.Fill;
+        disks.Content.Padding = new Padding(0, D(12), 0, D(2));
+        disks.Margin = Padding.Empty;
+        disks.Name = "V269CleanupDiskList";
+        disks.ApplyCleanupSurface(_v269Appearance.Theme);
+        disks.Resize += (_, _) => ResizeDiskCards();
+        root.Controls.Add(disks, 0, 5);
         return root;
     }
 
@@ -2023,11 +2043,11 @@ internal sealed partial class MainForm : Form
 
     private void ResizeDiskCards()
     {
-        if (_resizingDiskCards || _diskCards.IsDisposed || _diskCards.Content.Controls.Count == 0) return;
-        int area = _diskCards.ClientSize.Width - _diskCards.Content.Padding.Horizontal;
+        if (_resizingDiskCards || _diskCards is not { IsDisposed: false } disks || disks.Content.Controls.Count == 0) return;
+        int area = disks.ClientSize.Width - disks.Content.Padding.Horizontal;
         if (area <= 0) return;
         _resizingDiskCards = true;
-        var flow = _diskCards.Content;
+        var flow = disks.Content;
         try
         {
             flow.SuspendLayout();
@@ -2044,7 +2064,7 @@ internal sealed partial class MainForm : Form
                 }
             }
             finally { flow.ResumeLayout(false); }
-            _diskCards.Reflow();
+            disks.Reflow();
         }
         finally { _resizingDiskCards = false; }
     }
@@ -2060,33 +2080,34 @@ internal sealed partial class MainForm : Form
 
     private async Task RefreshDiskUsageAsync()
     {
-        if (_refreshingDisks || IsDisposed) return;
+        if (_refreshingDisks || IsDisposed || Disposing ||
+            _diskCards is not { IsDisposed: false } disks || _diskSummary is not { IsDisposed: false } summary) return;
         using var measurement = LocalPerformanceMetrics.Measure(PerformanceStage.DiskUsage);
         _refreshingDisks = true;
         if (_refreshDisksButton is { IsDisposed: false }) _refreshDisksButton.Enabled = false;
-        _diskSummary.Text = "Consultando espaço das unidades...";
+        summary.Text = "Consultando espaço das unidades...";
         try
         {
             var volumes = await Task.Run(AppServices.GetLocalDiskUsage);
-            if (IsDisposed || _diskCards.IsDisposed) return;
+            if (IsDisposed || Disposing || disks.IsDisposed || summary.IsDisposed) return;
             // A leitura continua sendo real a cada solicitação. Se todos os
             // dados forem idênticos, não destruir cartões, fontes e seleção.
-            if (!V269DiskCardsMatch(_diskCards.Content.Controls, volumes))
+            if (!V269DiskCardsMatch(disks.Content.Controls, volumes))
             {
-                _diskCards.Content.SuspendLayout();
+                disks.Content.SuspendLayout();
                 try
                 {
-                    var oldCards = _diskCards.Content.Controls.Cast<Control>().ToArray();
-                    _diskCards.Content.Controls.Clear();
+                    var oldCards = disks.Content.Controls.Cast<Control>().ToArray();
+                    disks.Content.Controls.Clear();
                     foreach (Control oldCard in oldCards) oldCard.Dispose();
                     _actionControls.RemoveAll(control => control.IsDisposed);
                     foreach (DiskUsageInfo volume in volumes)
-                        _diskCards.Content.Controls.Add(CreateDiskCard(volume));
+                        disks.Content.Controls.Add(CreateDiskCard(volume));
                     ResizeDiskCards();
                 }
-                finally { _diskCards.Content.ResumeLayout(true); }
+                finally { disks.Content.ResumeLayout(true); }
             }
-            _diskSummary.Text = volumes.Count switch
+            summary.Text = volumes.Count switch
             {
                 0 => "Nenhuma unidade local disponível para consulta.",
                 1 => "1 unidade local — consulta somente de leitura.",
@@ -2098,9 +2119,9 @@ internal sealed partial class MainForm : Form
         }
         catch (Exception ex)
         {
-            if (!IsDisposed)
+            if (!IsDisposed && !Disposing && !summary.IsDisposed)
             {
-                _diskSummary.Text = "Não foi possível consultar o espaço em disco.";
+                summary.Text = "Não foi possível consultar o espaço em disco.";
                 Log("Consulta de discos: " + ex.Message);
             }
         }
