@@ -21,6 +21,7 @@ internal static class V269ComponentTests
         Work2LayoutPolicyTests.VerifyCompactNavigationBudget(Check);
         Work2SystemHeaderTests.Run(Check);
         Work2FrameCostTests.Run(Check);
+        Work2FrameCostTests.VerifyReflowStamp(Check);
         VerifyDeferredPageLifetime();
         VerifyAppSortViewportClip(host);
         VerifySearchAppearanceIdempotence(host);

@@ -24,3 +24,19 @@ internal sealed class LayoutMeasurementCache<TKey, TValue> where TKey : notnull
         return value;
     }
 }
+
+// Somente a última geometria efetivamente aplicada. Uma falha ou uma alteração
+// externa não autoriza reutilizar um resultado parcial.
+internal sealed class LayoutReflowStamp<TKey, TGeometry>
+    where TKey : notnull where TGeometry : notnull
+{
+    private (TKey Key, TGeometry Geometry)? _completed;
+
+    internal bool Matches(TKey key, TGeometry geometry) =>
+        _completed is { } done && EqualityComparer<TKey>.Default.Equals(done.Key, key) &&
+        EqualityComparer<TGeometry>.Default.Equals(done.Geometry, geometry);
+
+    internal void Invalidate() => _completed = null;
+
+    internal void Commit(TKey key, TGeometry geometry) => _completed = (key, geometry);
+}

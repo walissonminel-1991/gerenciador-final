@@ -705,6 +705,17 @@ internal static class V269IntegrationTests
             scroll.Value = scroll.MaximumValue;
             Require(editor.GetLineFromCharIndex(editor.GetCharIndexFromPosition(new Point(2,2))) > 0,
                 "barra temática alcança linhas inferiores do editor");
+            // Um novo pedido de layout sem alteração não pode provocar o
+            // ciclo full-width/overflow que repinta e reposiciona o editor.
+            int resizes = 0;
+            EventHandler onResize = (_, _) => resizes++;
+            editor.SizeChanged += onResize;
+            var stable = editor.Bounds;
+            int position = scroll.Value;
+            for (int repeat = 0; repeat < 20; repeat++) host.Reflow();
+            editor.SizeChanged -= onResize;
+            Require(resizes == 0 && editor.Bounds == stable && scroll.Value == position,
+                "REC-UX-SCROLL-STABLE: reflow idêntico não reabre quebra de linhas nem perde posição");
             host.Configure(theme, false);
             Require(!scroll.Visible && editor.ScrollBars == ScrollBars.None,
                 "fluxo externo não instala segunda barra");

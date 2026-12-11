@@ -233,3 +233,29 @@ em laboratório, preservando recibos. Testes nativos não repetidos.
 Próxima unidade: eliminar trabalho de layout/repintura duplicado em transições
 e temporizadores da UI, preservando cadência de operações, acessibilidade,
 estado e desenho. Integração oficial proibida; BRAVE e CODEX intocados.
+
+## Desempenho — eliminar reflow redundante do editor nativo
+
+V269TextScrollHost fazia full-width e overflow a cada Reflow, mesmo quando
+o texto e a geometria permaneciam iguais. Agora conserva somente a última
+geometria reconciliada, com chave de revisão de texto/fonte/HWND/DPI e
+propriedades do editor/viewport, confere bounds/visibilidade/alcance reais,
+e sincroniza a posição de leitura sem alternar larguras. Invalida antes de
+medir; não confirma uma revisão mudada durante a transação. Não altera
+fórmulas, aparência, autorização, motores, timers de operações ou scroll
+nativo de leitura. Adiciona teste focal à regressão WinForms já existente:
+20 Reflow idênticos, zero SizeChanged e mesma posição, ainda NOT_RUN.
+
+PASS WORK2_REFLOW_STAMP checks=615; executado contra a DLL real do GF no
+Linux. No modelo portátil, 600 solicitações estáveis exigem uma aplicação;
+mudanças de chave, geometria externa e invalidação exigem nova aplicação.
+Não mede FPS, TextBox, mensagens Windows ou latência real.
+PASS WORK2_CROSS_COMPILE product=248 tests=72 refs=197; 331 entradas
+anteriores idênticas, cinco modificadas; sete avisos anteriores, nenhum novo.
+GF SHA-256 e071f93be782036fca069581f529b13af5457bafcfef65a6312492f9b748e980.
+Nenhum teste anteriormente aprovado repetido. Correção validada no escopo
+portátil e compilada; validação nativa fica suspensa por ordem do proprietário.
+Próxima unidade de desempenho: investigar custo repetido do layout do
+painel direito durante navegação/progresso, com invalidação conservadora
+e sem alterar a geometria. Não usar Sandbox, BRAVE, CODEX ou Windows Lab;
+não alterar versão oficial ou infraestrutura.

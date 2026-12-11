@@ -17,6 +17,25 @@ internal sealed class V269TextScrollHost : Panel
     private bool _ownScroll = true, _arranging, _scheduled;
     private long _scheduleGeneration;
     private V269Theme _theme = V269Theme.AzulGf;
+    private long _layoutRevision;
+    private readonly LayoutReflowStamp<ReflowKey, ReflowGeometry> _reflowStamp = new();
+    private readonly record struct ReflowKey(long Revision, Size Viewport, int Dpi, int EditorDpi,
+        int ScrollWidth, bool OwnScroll, bool WordWrap, bool Multiline, BorderStyle Border,
+        RightToLeft Direction, ScrollBars ScrollBars, HorizontalAlignment TextAlign);
+    private readonly record struct ReflowGeometry(Rectangle Editor, Size EditorClient,
+        Rectangle Scroll, bool ScrollVisible, int Maximum);
+
+    private ReflowKey CurrentReflowKey() => new(_layoutRevision, ClientSize, DeviceDpi,
+        _editor.DeviceDpi, _scroll.Width, _ownScroll, _editor.WordWrap, _editor.Multiline,
+        _editor.BorderStyle, _editor.RightToLeft, _editor.ScrollBars, _editor.TextAlign);
+    private ReflowGeometry CurrentReflowGeometry() => new(_editor.Bounds, _editor.ClientSize,
+        _scroll.Bounds, _scroll.Visible, _scroll.MaximumValue);
+
+    private void InvalidateReflow()
+    {
+        ++_layoutRevision;
+        _reflowStamp.Invalidate();
+    }
 
     internal V269TextScrollHost(TextBox editor)
     {
@@ -29,10 +48,12 @@ internal sealed class V269TextScrollHost : Panel
         Controls.Add(_scroll);
         _scroll.ApplyAppScrollTheme(_theme);
         _scroll.ValueChanged += (_, _) => { if (!_arranging) ScrollTo(_scroll.Value); };
-        _editor.TextChanged += (_, _) => Reflow();
-        _editor.FontChanged += (_, _) => Reflow();
-        _editor.HandleCreated += (_, _) => Reflow();
-        _editor.HandleDestroyed += (_, _) => CancelScheduledPosition();
+        _editor.TextChanged += (_, _) => { InvalidateReflow(); Reflow(); };
+        _editor.FontChanged += (_, _) => { InvalidateReflow(); Reflow(); };
+        _editor.HandleCreated += (_, _) => { InvalidateReflow(); Reflow(); };
+        _editor.HandleDestroyed += (_, _) => { InvalidateReflow(); CancelScheduledPosition(); };
+        DpiChangedAfterParent += (_, _) => { InvalidateReflow(); Reflow(); };
+        _editor.DpiChangedAfterParent += (_, _) => { InvalidateReflow(); Reflow(); };
         _editor.MouseWheel += (_, _) => SchedulePosition();
         _editor.KeyUp += (_, _) => SchedulePosition();
         _editor.MouseUp += (_, _) => SchedulePosition();
@@ -67,30 +88,58 @@ internal sealed class V269TextScrollHost : Panel
     }
     internal void Reflow()
     {
-        if (_arranging || IsDisposed || Disposing || !_editor.IsHandleCreated || !Visible) return;
+        if (_arranging || IsDisposed || Disposing || _editor.IsDisposed || _editor.Disposing ||
+            !_editor.IsHandleCreated || !Visible) return;
         _arranging = true;
         try
         {
+            var key = CurrentReflowKey();
+            if (_reflowStamp.Matches(key, CurrentReflowGeometry()))
+            {
+                // O texto e a geometria já estão reconciliados. Sincronizar
+                // a posição nativa sem alargar e estreitar o editor novamente.
+                int firstVisible = Query(EM_GETFIRSTVISIBLELINE);
+                SynchronizeAfterReflow(firstVisible, firstVisible);
+                return;
+            }
+            _reflowStamp.Invalidate();
             int width = Math.Max(1, ClientSize.Width), height = Math.Max(1, ClientSize.Height);
             int first = Query(EM_GETFIRSTVISIBLELINE);
             // Medir primeiro sem reservar barra: nunca sustentar overflow
             // artificial causado pela própria largura da barra.
-            _editor.Bounds = new Rectangle(0,0,width,height);
+            var full = new Rectangle(0, 0, width, height);
+            if (_editor.Bounds != full) _editor.Bounds = full;
             int page = Math.Max(1, (_editor.ClientSize.Height - 2) / Math.Max(1,_editor.Font.Height));
             int lines = Query(EM_GETLINECOUNT);
             bool overflow = _ownScroll && lines > page;
             if (overflow)
             {
                 int scrollbarWidth = _scroll.Width;
-                _editor.Width = Math.Max(1,width-scrollbarWidth);
-                _scroll.Bounds = new Rectangle(width-scrollbarWidth,0,scrollbarWidth,height);
+                int editorWidth = Math.Max(1, width - scrollbarWidth);
+                if (_editor.Width != editorWidth) _editor.Width = editorWidth;
+                var scrollBounds = new Rectangle(width - scrollbarWidth, 0, scrollbarWidth, height);
+                if (_scroll.Bounds != scrollBounds) _scroll.Bounds = scrollBounds;
                 lines = Query(EM_GETLINECOUNT);
             }
             _scroll.SetMetrics(overflow ? lines : 0,page);
-            ScrollTo(_ownScroll ? Math.Clamp(first,0,_scroll.MaximumValue) : 0);
-            _scroll.Value = Query(EM_GETFIRSTVISIBLELINE);
+            SynchronizeAfterReflow(first);
+            // Um evento de texto, fonte, DPI ou HWND durante a transação
+            // invalida esta medição. Não publicar um stamp obsoleto.
+            if (key == CurrentReflowKey()) _reflowStamp.Commit(key, CurrentReflowGeometry());
         }
         finally { _arranging = false; }
+    }
+
+    private void SynchronizeAfterReflow(int first, int? knownCurrent = null)
+    {
+        int target = _ownScroll ? Math.Clamp(first, 0, _scroll.MaximumValue) : 0;
+        int current = knownCurrent ?? Query(EM_GETFIRSTVISIBLELINE);
+        if (current != target)
+        {
+            SendMessage(_editor.Handle, EM_LINESCROLL, IntPtr.Zero, (IntPtr)(target - current));
+            current = Query(EM_GETFIRSTVISIBLELINE);
+        }
+        _scroll.Value = current;
     }
     private bool CanSynchronizePosition() =>
         !IsDisposed && !Disposing && IsHandleCreated && Visible && _ownScroll &&
