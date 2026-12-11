@@ -9,9 +9,23 @@ internal static class Work9NavigationTests
     {
         Work2MemorySamplingTests.Run(check);
         Work2CleanupPresentationTests.Run(check);
-        using var form = new MainForm(startServices: false, deferSystemForTests: true, deferCleanupForTests: true);
+        Work2SettingsPersistenceTests.Run(check);
+        using var form = new MainForm(startServices: false, deferSystemForTests: true, deferCleanupForTests: true, deferSettingsForTests: true);
         form.Show(); Application.DoEvents();
         var nav = (V269Shell)typeof(MainForm).GetField("_nav", Private)!.GetValue(form)!;
+        var settingsField = typeof(MainForm).GetField("_v269Settings", Private)!;
+        check(nav.PageContent(V269Page.Configuracoes) is null && settingsField.GetValue(form) is null,
+            "Configurações não materializa a página na abertura");
+        nav.SelectPage(V269Page.Configuracoes);
+        var settingsPage = (V269SettingsPage)nav.PageContent(V269Page.Configuracoes)!;
+        check(ReferenceEquals(settingsPage, settingsField.GetValue(form)) &&
+            settingsPage.Appearance.GetOptions() == V269AppearanceOptions.Default,
+            "Primeira entrada projeta preferências da sessão sintética");
+        nav.SelectPage(V269Page.Inicio);
+        nav.SelectPage(V269Page.Configuracoes);
+        check(ReferenceEquals(settingsPage, nav.PageContent(V269Page.Configuracoes)),
+            "Configurações conserva a mesma página na reentrada");
+        nav.SelectPage(V269Page.Inicio);
         var diskField = typeof(MainForm).GetField("_diskCards", Private)!;
         var summaryField = typeof(MainForm).GetField("_diskSummary", Private)!;
         check(nav.PageContent(V269Page.Limpeza) is null && diskField.GetValue(form) is null && summaryField.GetValue(form) is null,

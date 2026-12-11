@@ -43,19 +43,37 @@ internal sealed partial class MainForm
         return options;
     }
 
-    private void BindV269Monitor(V269SettingsPage view)
+    // O Monitor é uma sessão do host, independente da página Configurações.
+    private void InitializeV269MonitorSession()
     {
-        var options = _v269MonitorOptions = MountV269MonitorOptions(view);
         _v269MonitorSaveTimer = new System.Windows.Forms.Timer { Interval = 250 };
         _v269MonitorSaveTimer.Tick += (_, _) => FlushV269MonitorPreferences();
         Disposed += (_, _) => StopV269Monitor();
+        Shown += (_, _) =>
+        {
+            _v269MonitorReady = true;
+            _v269MonitorAttachTimer = new System.Windows.Forms.Timer { Interval = 250 };
+            _v269MonitorAttachTimer.Tick += (_, _) => AttachV269Monitor();
+            AttachV269Monitor();
+            if (_v269MonitorHost is null)
+            {
+                _v269HardwareStatus.Text = "Aguardando disponibilidade dos sensores nesta sessão.";
+                _v269MonitorAttachTimer.Start();
+            }
+            SyncV269MonitorOptions();
+        };
+    }
+
+    private void BindV269Monitor(V269SettingsPage view)
+    {
+        var options = _v269MonitorOptions = MountV269MonitorOptions(view);
         options.PreferenceChanged += edit => ApplyV269MonitorPreferences(edit);
         options.DisplaySizeChanged += (scale, opacity) =>
         {
-            if (_v269MonitorHost is null) return;
+            if (_v269MonitorHost is null || _v269MonitorSaveTimer is not { } timer) return;
             _v269MonitorPending = (scale, opacity);
-            _v269MonitorSaveTimer.Stop();
-            _v269MonitorSaveTimer.Start();
+            timer.Stop();
+            timer.Start();
         };
         options.StartupChanged += enabled =>
         {
@@ -70,19 +88,6 @@ internal sealed partial class MainForm
             SyncV269MonitorOptions();
         };
         view.General.SectionChanged += (_, _) => { if (view.General.MonitorSelected) SyncV269MonitorOptions(); };
-        Shown += (_, _) =>
-        {
-            _v269MonitorReady = true;
-            _v269MonitorAttachTimer = new System.Windows.Forms.Timer { Interval = 250 };
-            _v269MonitorAttachTimer.Tick += (_, _) => AttachV269Monitor();
-            AttachV269Monitor();
-            if (_v269MonitorHost is null)
-            {
-                _v269HardwareStatus.Text = "Aguardando disponibilidade dos sensores nesta sessão.";
-                _v269MonitorAttachTimer.Start();
-            }
-            SyncV269MonitorOptions();
-        };
         SyncV269MonitorOptions();
     }
 

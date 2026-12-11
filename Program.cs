@@ -785,7 +785,7 @@ internal sealed partial class MainForm : Form
     private readonly Action? _startupOnlineProbe;
     private Action? _releaseDisplayWatcher;
 
-    public MainForm(bool startServices = true, bool startInTray = false, Action? startupOnlineProbe = null, bool deferSystemForTests = false, bool deferCleanupForTests = false)
+    public MainForm(bool startServices = true, bool startInTray = false, Action? startupOnlineProbe = null, bool deferSystemForTests = false, bool deferCleanupForTests = false, bool deferSettingsForTests = false)
     {
         _startupOnlineProbe = startupOnlineProbe;
         BindMemoryMonitoringLifetime();
@@ -806,7 +806,7 @@ internal sealed partial class MainForm : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         // A abertura conserva a preferência existente. O arraste pelos
         // cantos escolhe um tamanho da janela sem mudar fontes ou escala interna.
-        if(startServices)_v269Appearance=ReadV269Appearance();
+        InitializeV269SettingsSession(startServices);
         var startupScreen=Screen.PrimaryScreen;
         var display=startupScreen?.WorkingArea??SystemInformation.WorkingArea;
         Rectangle opening=StartupWindowSizing.Fit(display,startupScreen?.Bounds.Height??display.Height,
@@ -877,8 +877,13 @@ internal sealed partial class MainForm : Form
                 _nav.SetPageContent(V269Page.Drivers, BuildDriversPlaceholder());
             AddToolsPages(startServices, startServices || deferSystemForTests, startServices || deferCleanupForTests);
             _nav.RegisterDeferredPage(V269Page.Inicializacao, BuildV269StartupPage);
-            _nav.SetPageContent(V269Page.Configuracoes, BuildV269Settings(startServices));
+            if (startServices || deferSettingsForTests)
+                _nav.RegisterDeferredPage(V269Page.Configuracoes, () => BuildV269Settings(startServices));
+            else
+                _nav.SetPageContent(V269Page.Configuracoes, BuildV269Settings(startServices));
         });
+        _nav.ApplyAppearance(_v269Appearance.Theme, _v269Appearance.InterfacePercent, _v269Appearance.TextPercent);
+        _programList.V269Options().AnimateButtonFeedback=CanAnimateV269;
         _nav.SetOperationContent(BuildOperationsPanel());
         _nav.RightPane.PresentationChanged+=(_,_)=>ApplyV269AppOperationChrome();
         _nav.RightPane.ConfigureAppHistory(()=>_v269AppPreviousResults.ToArray(),DismissV269AppResult);

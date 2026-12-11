@@ -775,20 +775,34 @@ internal sealed partial class MainForm
         form.FormClosing+=Closing;
     }
 
+    // Preferências e ciclo do host são inicializados antes de qualquer página.
+    private void InitializeV269SettingsSession(bool live)
+    {
+        _v269SettingsLive=live;
+        if (!live) return;
+        _v269Appearance=ReadV269Appearance();
+        _v269General=V269GeneralSettingsStore.Read(V269GeneralSettingsStore.PathForUser);
+        FormClosing+=(_,e)=>
+        {
+            if(e.CloseReason!=CloseReason.UserClosing)_v269AdminRestartTicket=null;
+        };
+        FormClosed+=(_,e)=>
+        {
+            _v269AdminClosedNormally=e.CloseReason==CloseReason.UserClosing&&!_betaClose.IsShutdown;
+        };
+        InitializeV269MonitorSession();
+    }
+
     private Control BuildV269Settings(bool loadPreferences)
     {
-        _v269SettingsLive=loadPreferences;
-        if(loadPreferences)
+        var view=_v269Settings=new V269SettingsPage { Visible=false };
+        try
         {
-            _v269Appearance=ReadV269Appearance();
-            _v269General=V269GeneralSettingsStore.Read(V269GeneralSettingsStore.PathForUser);
-        }
-        var view=_v269Settings=new V269SettingsPage();
         var appearance=view.Appearance;
+        // Carregar antes de vincular: não aplicar o tema padrão ao shell durante a montagem.
+        appearance.SetOptions(_v269Appearance);
         var binder=new V269AppearanceBinder(_nav,appearance);
         view.Disposed+=(_,_)=>binder.Dispose();
-        binder.SetOptions(_v269Appearance);
-        _programList.V269Options().AnimateButtonFeedback=CanAnimateV269;
         System.Windows.Forms.Timer? saveAppearance=null;
         bool dirtyAppearance=false;
         void SaveAppearance()
@@ -804,17 +818,9 @@ internal sealed partial class MainForm
         if(loadPreferences)
         {
             saveAppearance=new System.Windows.Forms.Timer{Interval=250};
-            FormClosing+=(_,e)=>
-            {
-                if(e.CloseReason!=CloseReason.UserClosing)_v269AdminRestartTicket=null;
-            };
             BindV269AppearanceTimerLifetime(this,view,saveAppearance,()=>saveAppearance=null,
                 ()=>{if(saveAppearance is not null){saveAppearance.Stop();SaveAppearance();}});
             saveAppearance.Tick+=(_,_)=>{if(saveAppearance is null)return;saveAppearance.Stop();SaveAppearance();};
-            FormClosed+=(_,e)=>
-            {
-                _v269AdminClosedNormally=e.CloseReason==CloseReason.UserClosing&&!_betaClose.IsShutdown;
-            };
         }
         appearance.AppearanceChanged+=(_,_)=>
         {
@@ -936,6 +942,13 @@ internal sealed partial class MainForm
         if (loadPreferences) BindV269Monitor(view);
         view.ApplyAppearance(_v269Appearance);RefreshV269General();
         return view;
+        }
+        catch
+        {
+            _v269Settings=null;
+            view.Dispose();
+            throw;
+        }
     }
 
     private static bool? V269SessionIsAdministrator()
