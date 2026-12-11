@@ -97,11 +97,11 @@ internal sealed partial class MainForm
 {
     private Control? _memoryDashboardView;
     private MemoryRamChart? _memoryChart;
-    private readonly MemoryRamHistory _memoryHistory = new();
-    private readonly Label _memoryUsageLabel = new();
-    private readonly Label _memoryReadyLabel = new();
-    private readonly Label _memoryCleanedLabel = new();
-    private readonly Label _memoryCandidatesLabel = new();
+    private MemoryRamHistory _memoryHistory => _memorySamplingSession.History;
+    private Label? _memoryUsageLabel;
+    private Label? _memoryReadyLabel;
+    private Label? _memoryCleanedLabel;
+    private Label? _memoryCandidatesLabel;
     private readonly SafeMemoryOptimizationPolicy _memoryCleanupPolicy = new();
     private readonly AppCacheCleanupCounter _appCacheCounter = new();
     private readonly WindowsLowMemorySignal _memoryPressureSignal = new();
@@ -126,6 +126,10 @@ internal sealed partial class MainForm
     }
     private Control BuildMemoryRamDashboard()
     {
+        var usage = _memoryUsageLabel = new Label();
+        var ready = _memoryReadyLabel = new Label();
+        var cleaned = _memoryCleanedLabel = new Label();
+        var candidates = _memoryCandidatesLabel = new Label();
         var root=new V269CleanupSection
         {
             Name="MemoryRamDashboard",Dock=DockStyle.Fill,ColumnCount=1,RowCount=6,
@@ -139,8 +143,8 @@ internal sealed partial class MainForm
         top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,53));top.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,47));
         var text=new Label{Name="V269RamUsageCaption",Text="Uso da memória física nesta sessão",ForeColor=Muted,Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft};
         top.Controls.Add(text,0,0);
-        _memoryUsageLabel.Name="MemoryUsed";_memoryUsageLabel.Text="Aguardando leitura";_memoryUsageLabel.ForeColor=Ink;_memoryUsageLabel.Dock=DockStyle.Fill;_memoryUsageLabel.TextAlign=ContentAlignment.MiddleRight;
-        top.Controls.Add(_memoryUsageLabel,1,0);root.Controls.Add(top,0,1);
+        usage.Name="MemoryUsed";usage.Text="Aguardando leitura";usage.ForeColor=Ink;usage.Dock=DockStyle.Fill;usage.TextAlign=ContentAlignment.MiddleRight;
+        top.Controls.Add(usage,1,0);root.Controls.Add(top,0,1);
         _v269RamMeter = new GfDynamicProgressBar
         {
             Name = "V269RamUsageMeter", AccessibleName = "Uso da memória física",
@@ -152,14 +156,14 @@ internal sealed partial class MainForm
         root.Controls.Add(_memoryChart,0,3);
         var stats=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=2,RowCount=1,Margin=Padding.Empty,BackColor=Color.Transparent};
         stats.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,42));stats.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,58));
-        _memoryReadyLabel.Name="MemoryAvailable";_memoryReadyLabel.Text="Disponível: aguardando";_memoryReadyLabel.Dock=DockStyle.Fill;_memoryReadyLabel.ForeColor=Muted;
-        _memoryCandidatesLabel.Name="MemoryCandidates";_memoryCandidatesLabel.Text="Cache do Windows: aguardando";_memoryCandidatesLabel.Dock=DockStyle.Fill;_memoryCandidatesLabel.ForeColor=Muted;
-        stats.Controls.Add(_memoryReadyLabel,0,0);stats.Controls.Add(_memoryCandidatesLabel,1,0);root.Controls.Add(stats,0,4);
+        ready.Name="MemoryAvailable";ready.Text="Disponível: aguardando";ready.Dock=DockStyle.Fill;ready.ForeColor=Muted;
+        candidates.Name="MemoryCandidates";candidates.Text="Cache do Windows: aguardando";candidates.Dock=DockStyle.Fill;candidates.ForeColor=Muted;
+        stats.Controls.Add(ready,0,0);stats.Controls.Add(candidates,1,0);root.Controls.Add(stats,0,4);
         var commands=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=4,RowCount=1,Margin=Padding.Empty,BackColor=Color.Transparent};
         commands.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));commands.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,126));
         commands.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,78));commands.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,47));
-        _memoryCleanedLabel.Name="MemoryCleaned";_memoryCleanedLabel.Text="Cache GF: 0 KB";_memoryCleanedLabel.ForeColor=Muted;_memoryCleanedLabel.Dock=DockStyle.Fill;
-        commands.Controls.Add(_memoryCleanedLabel,0,0);
+        cleaned.Name="MemoryCleaned";cleaned.Text="Cache GF: 0 KB";cleaned.ForeColor=Muted;cleaned.Dock=DockStyle.Fill;
+        commands.Controls.Add(cleaned,0,0);
         var manual=new V269CleanupButton("Aliviar RAM","brush",true){Name="MemoryManualOptimization",Dock=DockStyle.Fill,Margin=new Padding(2,2,2,2)};
         manual.Click+=async (_,_)=>{SetSystemView("memory");await RunUserMemoryOptimization();};
         _actionControls.Add(manual);commands.Controls.Add(manual,1,0);
@@ -206,8 +210,8 @@ internal sealed partial class MainForm
                     mode=nextMode;
                     foreach(Control c in commands.Controls)commands.SetColumnSpan(c,1);
                     commands.RowCount=mode+1;
-                    commands.SetCellPosition(_memoryCleanedLabel,new TableLayoutPanelCellPosition(0,0));
-                    commands.SetColumnSpan(_memoryCleanedLabel,mode==0?1:4);
+                    commands.SetCellPosition(cleaned,new TableLayoutPanelCellPosition(0,0));
+                    commands.SetColumnSpan(cleaned,mode==0?1:4);
                     commands.SetCellPosition(manual,new TableLayoutPanelCellPosition(mode==0?1:0,mode==0?0:1));
                     commands.SetColumnSpan(manual,mode==0?1:mode==1?2:4);
                     commands.SetCellPosition(automaticLabel,new TableLayoutPanelCellPosition(mode==2?0:2,mode==0?0:mode));
@@ -221,7 +225,7 @@ internal sealed partial class MainForm
                 var switchSize=new Size(S(43),S(24));
                 if(_autoMemoryButton.Size!=switchSize)_autoMemoryButton.Size=switchSize;
                 int statusWidth=mode==0?Math.Max(1,body-manualWidth-automaticWidth-switchWidth):body;
-                int statusHeight=LabelHeight(_memoryCleanedLabel,statusWidth,"Ajustes de RAM: 999 · Cache GF: 999.999 KB");
+                int statusHeight=LabelHeight(cleaned,statusWidth,"Ajustes de RAM: 999 · Cache GF: 999.999 KB");
                 int actionHeight=Math.Max(S(34),Math.Max(manual.Font.Height+manual.Margin.Vertical+S(10),
                     Math.Max(LabelHeight(automaticLabel,mode==2?Math.Max(1,body-switchWidth):automaticWidth,"Automático"),switchSize.Height+S(4))));
                 int[] rowHeights=mode==0?[Math.Max(statusHeight,actionHeight)]:
@@ -234,7 +238,7 @@ internal sealed partial class MainForm
             root.RowStyles[0].Height=Math.Max(S(30),header.Font.Height+S(8));
             int left=body*53/100;
             root.RowStyles[1].Height=Math.Max(S(27),Math.Max(LabelHeight(text,left,text.Text),
-                LabelHeight(_memoryUsageLabel,body-left,"9.999,99 GB / 9.999,99 GB (100%)")));
+                LabelHeight(usage,body-left,"9.999,99 GB / 9.999,99 GB (100%)")));
             root.RowStyles[2].Height=S(10);
             // A altura anterior de 49px deixava apenas 20px de plot a 96 DPI.
             // Reservar área útil real para as amostras, com margens escaladas.
@@ -242,46 +246,54 @@ internal sealed partial class MainForm
             _memoryChart.Margin=new Padding(0,S(3),0,S(3));
             int statsLeft=body*42/100;
             root.RowStyles[4].Height=Math.Max(S(29),Math.Max(
-                LabelHeight(_memoryReadyLabel,statsLeft,"Disponível: 9.999,99 GB"),
-                LabelHeight(_memoryCandidatesLabel,body-statsLeft,"Detalhes do cache do Windows não disponíveis.")));
+                LabelHeight(ready,statsLeft,"Disponível: 9.999,99 GB"),
+                LabelHeight(candidates,body-statsLeft,"Detalhes do cache do Windows não disponíveis.")));
         }
         root.SizeChanged+=(_,_)=>Fit();root.Tag=(Action)Fit;Fit();
-        FormClosed+=(_,_)=>_memoryPressureSignal.Dispose();_memoryDashboardView=root;return root;
+        _memoryDashboardView=root;
+        if (_memoryHistory.Samples.LastOrDefault() is { } latest) PresentMemoryRamSample(latest);
+        return root;
     }
 
-    internal void PreviewMemoryRamForTests(MemoryRamSample sample) => ShowMemoryRamSample(sample);
+    internal void PreviewMemoryRamForTests(MemoryRamSample sample) =>
+        _memorySamplingSession.Collect(() => sample, value =>
+        {
+            _windowsMemoryDetails = WindowsMemoryDetailsReader.Capture();
+            PresentMemoryRamSample(value);
+        });
 
-    private void ShowMemoryRamSample(MemoryRamSample sample)
+    private void PresentMemoryRamSample(MemoryRamSample sample)
     {
-        if (IsDisposed) return;
-        _memoryHistory.Add(sample);
-        _windowsMemoryDetails = WindowsMemoryDetailsReader.Capture();
+        if (IsDisposed || Disposing || _memoryUsageLabel is not { IsDisposed: false } usage ||
+            _memoryReadyLabel is not { IsDisposed: false } ready) return;
         _memoryChart?.SetSamples(_memoryHistory.Samples);
         _v269RamUsagePercent = sample.TotalBytes > 0 && GfMeterScale.Valid(sample.UsedPercent, GfMeterKind.Usage)
             ? sample.UsedPercent : null;
         RefreshV269RamMeter();
         static string GiB(ulong bytes) =>
             (bytes / 1073741824d).ToString("N2", CultureInfo.CurrentCulture) + " GB";
-        _memoryUsageLabel.Text = $"{GiB(sample.UsedBytes)} / {GiB(sample.TotalBytes)} ({sample.UsedPercent:N0}%)";
-        _memoryReadyLabel.Text = $"Disponível: {GiB(sample.AvailableBytes)}";
+        usage.Text = $"{GiB(sample.UsedBytes)} / {GiB(sample.TotalBytes)} ({sample.UsedPercent:N0}%)";
+        ready.Text = $"Disponível: {GiB(sample.AvailableBytes)}";
         // Nao inferir limpeza de oscilacoes normais de memoria do Windows.
         UpdateMemoryCacheLabels();
     }
 
     private void UpdateMemoryCacheLabels()
     {
-        _memoryCleanedLabel.Text = $"Ajustes de RAM: {_memoryTrimOperations} · Cache GF: {_appCacheCounter.DiscardedBufferBytes / 1024d:N0} KB";
+        if (_memoryCleanedLabel is not { IsDisposed: false } cleaned ||
+            _memoryCandidatesLabel is not { IsDisposed: false } candidates) return;
+        cleaned.Text = $"Ajustes de RAM: {_memoryTrimOperations} · Cache GF: {_appCacheCounter.DiscardedBufferBytes / 1024d:N0} KB";
         if (_windowsMemoryDetails is { } info)
         {
             string cache = (info.CacheBytes / 1073741824d).ToString("N1", CultureInfo.CurrentCulture);
             string committed = (info.CommittedBytes / 1073741824d).ToString("N1", CultureInfo.CurrentCulture);
-            _memoryCandidatesLabel.Text = $"Cache: {cache} GB";
-            _memoryCandidatesLabel.AccessibleDescription=$"Memória comprometida: {committed} GB. Cache inclui dados em espera, reutilizáveis pelo Windows. Memória comprometida não é igual à memória física ocupada.";
+            candidates.Text = $"Cache: {cache} GB";
+            candidates.AccessibleDescription=$"Memória comprometida: {committed} GB. Cache inclui dados em espera, reutilizáveis pelo Windows. Memória comprometida não é igual à memória física ocupada.";
         }
         else
         {
-            _memoryCandidatesLabel.Text = "Detalhes do cache do Windows não disponíveis.";
-            _memoryCandidatesLabel.AccessibleDescription = _memoryCandidatesLabel.Text;
+            candidates.Text = "Detalhes do cache do Windows não disponíveis.";
+            candidates.AccessibleDescription = candidates.Text;
         }
         if (_autoMemoryButton is not null)
             _autoMemoryButton.AccessibleDescription = _memoryAuthorizedTarget is null

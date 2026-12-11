@@ -6,15 +6,14 @@ namespace GerenciadorAplicativos;
 
 internal sealed partial class MainForm
 {
-    private readonly Label _systemPanelTitle = new V269ModuleHeading("Windows Update","refresh");
-    private readonly Label _systemPanelSummary = new();
+    private Label? _systemPanelSummary;
     private DarkScrollableFlow? _systemPanelCards;
     private Control? _v269EnergyView;
     private TableLayoutPanel? _systemDetails;
     private readonly HashSet<string> _updateSelection = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<WinUpdateChoice> _updateCatalog = Array.Empty<WinUpdateChoice>();
     private readonly System.Windows.Forms.Timer _memoryTimer = new() { Interval = ProcessSamplingPolicy.BackgroundIntervalMs };
-    private bool _memorySampling;
+    private readonly MemoryRamSamplingSession _memorySamplingSession = new();
     private bool _windowsUpdateScanning;
     private bool _windowsUpdateChecked;
     private string? _windowsUpdateScanFailure;
@@ -59,13 +58,15 @@ internal sealed partial class MainForm
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,174));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,98));
-        _systemPanelTitle.Text = "Windows Update";
-        _systemPanelTitle.Dock = DockStyle.Fill;
-        _systemPanelTitle.Font = new Font("Segoe UI", 11.5F, FontStyle.Bold);
-        _systemPanelTitle.ForeColor = Ink;
-        _systemPanelTitle.TextAlign = ContentAlignment.MiddleLeft;
-        _systemPanelTitle.Click += (_,_) => SetSystemView("update");
-        header.Controls.Add(_systemPanelTitle,0,0);
+        var title = new V269ModuleHeading("Windows Update","refresh");
+        var summary = _systemPanelSummary = new Label();
+        title.Text = "Windows Update";
+        title.Dock = DockStyle.Fill;
+        title.Font = new Font("Segoe UI", 11.5F, FontStyle.Bold);
+        title.ForeColor = Ink;
+        title.TextAlign = ContentAlignment.MiddleLeft;
+        title.Click += (_,_) => SetSystemView("update");
+        header.Controls.Add(title,0,0);
         _searchWindowsUpdatesButton = new V269CleanupButton("Verificar atualizações", "refresh", true)
         { Name = "WindowsUpdateExplicitSearch", Dock = DockStyle.Fill, Margin = new Padding(3,1,3,1),
             AccessibleName = "Verificar atualizações do Windows", AccessibleDescription = "Consulta oficial somente sob comando." };
@@ -87,7 +88,7 @@ internal sealed partial class MainForm
             int S(int n)=>V269AppTable.Scale(n,_v269Appearance.InterfacePercent,updates.DeviceDpi);
             int width=Math.Max(1,updates.ClientSize.Width-updates.Padding.Horizontal);
             var next=V269SystemHeaderPolicy.Measure(width,S(475),S(270),S(174),S(98),
-                Math.Max(S(34),_systemPanelTitle.Font.Height+S(10)));
+                Math.Max(S(34),title.Font.Height+S(10)));
             if (lastHeader == next) return;
             fittingHeader=true;
             updates.SuspendLayout();
@@ -97,7 +98,7 @@ internal sealed partial class MainForm
                 int columns=next.Columns;
                 if (lastHeader?.Columns != columns)
                 {
-                    header.SetColumnSpan(_systemPanelTitle,1);
+                    header.SetColumnSpan(title,1);
                     header.ColumnCount=columns;header.RowCount=next.Rows;
                     header.ColumnStyles.Clear();header.RowStyles.Clear();
                     if(columns==3)
@@ -111,7 +112,7 @@ internal sealed partial class MainForm
                     else
                     {
                         for(int i=0;i<columns;i++)header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100f/columns));
-                        header.SetColumnSpan(_systemPanelTitle,columns);
+                        header.SetColumnSpan(title,columns);
                         header.SetCellPosition(_searchWindowsUpdatesButton,new TableLayoutPanelCellPosition(0,1));
                         header.SetCellPosition(_windowsUpdateHistoryButton,new TableLayoutPanelCellPosition(columns==2?1:0,columns==2?1:2));
                     }
@@ -134,12 +135,12 @@ internal sealed partial class MainForm
         updates.Tag=(Action)FitHeader;
         updates.SizeChanged+=(_,_)=>FitHeader();
         updates.DpiChangedAfterParent+=(_,_)=>FitHeader();
-        _systemPanelTitle.FontChanged+=(_,_)=>FitHeader();
-        _systemPanelSummary.Text = "Consulta sob comando do usuário · aguardando verificação.";
-        _systemPanelSummary.Dock = DockStyle.Fill;
-        _systemPanelSummary.ForeColor = Muted;
-        _systemPanelSummary.TextAlign = ContentAlignment.MiddleLeft;
-        updates.Controls.Add(_systemPanelSummary,0,1);
+        title.FontChanged+=(_,_)=>FitHeader();
+        summary.Text = "Consulta sob comando do usuário · aguardando verificação.";
+        summary.Dock = DockStyle.Fill;
+        summary.ForeColor = Muted;
+        summary.TextAlign = ContentAlignment.MiddleLeft;
+        updates.Controls.Add(summary,0,1);
         _systemPanelCards = new DarkScrollableFlow
         {
             Name = "V269SystemUpdateList", Dock = DockStyle.Fill, BackColor = Color.Transparent,
@@ -156,11 +157,16 @@ internal sealed partial class MainForm
         _v269EnergyView.Name = "V269EnergySection";
         root.Controls.Add(_v269EnergyView,0,1);
         root.Controls.Add(BuildMemoryRamDashboard(),0,2);
+        return root;
+    }
+
+    private void BindMemoryMonitoringLifetime()
+    {
         _memoryTimer.Tick += async (_,_) =>
         {
             if(IsDisposed)return;
             LocalDiagnosticReport.Session.ObserveUiCadence(_memoryTimer.Interval);
-            if (_memorySampling) return;
+            if (_memorySamplingSession.IsSampling) return;
             UpdateProcessSamplingCadence();
             LocalDiagnosticReport.Session.SampleProcess(IsInTray || !Visible,
                 _busy || _v269Confirming || _windowsUpdateInstalling ||
@@ -174,17 +180,17 @@ internal sealed partial class MainForm
             memoryTimerReleased = true;
             _memoryTimer.Stop();
             _memoryTimer.Dispose();
+            _memoryPressureSignal.Dispose();
         }
         FormClosed += (_,_) => ReleaseMemoryTimer();
         Disposed += (_,_) => ReleaseMemoryTimer();
-        return root;
     }
 
     private int SystemPageMinimumHeight(TableLayoutPanel root)
     {
         int S(int n) => V269AppTable.Scale(n,_v269Appearance.InterfacePercent,DeviceDpi);
         int width = Math.Max(1, root.ClientSize.Width);
-        if (_systemDetails is { } updates)
+        if (_systemDetails is { } updates && _systemPanelSummary is { } summaryLabel)
         {
             int body = Math.Max(1,width-updates.Padding.Horizontal);
             if (_systemPanelCards is { } cards)
@@ -192,7 +198,7 @@ internal sealed partial class MainForm
                 if(cards.Width!=body) cards.Width=body;
                 ResizeIntegratedCards();
             }
-            int summary = TextRenderer.MeasureText(_systemPanelSummary.Text,_systemPanelSummary.Font,
+            int summary = TextRenderer.MeasureText(summaryLabel.Text,summaryLabel.Font,
                 new Size(body,600),TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix).Height+S(8);
             if(updates.Tag is Action fitHeader)fitHeader();
             updates.RowStyles[1].Height = Math.Max(S(35),summary);
@@ -241,11 +247,11 @@ internal sealed partial class MainForm
             case "energy":
                 title="Planos de Energia"; sub="Perfis do Windows"; glyph="bolt";
                 description="Permite alternar perfis de energia, consultar a hibernação e restaurar o plano anterior da sessão.";
-                state=_currentPowerLabel.Text; break;
+                state=_currentPowerStatus; break;
             case "memory":
                 title="Memória RAM"; sub="Gerenciamento de memória"; glyph="memory";
                 description="Acompanha o uso da memória física. Aliviar RAM exige autorização para o aplicativo selecionado; não fecha programas.";
-                state=_memoryUsageLabel.Text; break;
+                state=_memoryUsageLabel?.Text ?? "Aguardando leitura"; break;
             default:
                 title="Windows Update"; sub="Atualizações do Windows"; glyph="refresh";
                 description="Consulta ofertas oficiais de software sob comando e permite instalação individual mediante confirmação.";
@@ -672,10 +678,9 @@ internal sealed partial class MainForm
 
     private void ShowWindowsUpdateStatus(string title, string summary)
     {
-        _systemPanelTitle.Text = "Windows Update";
-        if (_systemPanelSummary.Text != summary)
+        if (_systemPanelSummary is { IsDisposed: false } label && label.Text != summary)
         {
-            _systemPanelSummary.Text = summary;
+            label.Text = summary;
             FitSystemSummaryHeight();
         }
         if(WindowsUpdateViewActive&&_activeSystemView=="update")PresentV269SystemDetails();
@@ -854,27 +859,26 @@ internal sealed partial class MainForm
 
     private Task RefreshMemoryRamAsync()
     {
-        if (_memorySampling || IsDisposed) return Task.CompletedTask;
-        _memorySampling = true;
+        if (IsDisposed || Disposing) return Task.CompletedTask;
         try
         {
-            // GlobalMemoryStatusEx é consulta instantânea, não requer
-            // Task.Run nem cria threads para cada amostra.
-            var sample = MemoryRamReader.Capture();
-            if (!IsDisposed && sample is not null)
+            // A amostra e o histórico não dependem de uma página materializada.
+            _memorySamplingSession.Collect(MemoryRamReader.Capture, sample =>
             {
-                if (Visible && !IsInTray && _nav.SelectedPage == V269Page.Sistema)
-                    ShowMemoryRamSample(sample);
-                else
-                    _memoryHistory.Add(sample);
+                if (IsDisposed || Disposing) return;
+                if (Visible && !IsInTray && _nav.SelectedPage == V269Page.Sistema &&
+                    _memoryDashboardView is { IsDisposed: false })
+                {
+                    _windowsMemoryDetails = WindowsMemoryDetailsReader.Capture();
+                    PresentMemoryRamSample(sample);
+                }
                 EvaluateAutomaticMemoryCleanup(sample);
-            }
+            });
         }
         catch (Exception ex)
         {
             if (!IsDisposed) Log("RAM: consulta indisponível (" + ex.GetType().Name + ").");
         }
-        finally { _memorySampling = false; }
         return Task.CompletedTask;
     }
 }

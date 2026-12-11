@@ -188,8 +188,8 @@ internal sealed partial class MainForm
 {
     private readonly Dictionary<string, Button> _powerButtons = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, Label> _powerBadges = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Label _currentPowerLabel = new();
-    private readonly Label _hibernateStateLabel = new();
+    private string _currentPowerStatus = "Aguardando consulta ao Windows";
+    private Label? _hibernateStateLabel;
     private Button? _hibernateToggle;
     private Task<bool?>? _energyRefreshTask;
     private Guid? _activePowerGuid;
@@ -210,7 +210,6 @@ internal sealed partial class MainForm
         root.RowStyles.Add(new RowStyle(SizeType.Absolute,42));
         var heading=new V269ModuleHeading("Planos de Energia","bolt"){Dock=DockStyle.Fill};
         heading.Click+=(_,_)=>SetSystemView("energy");
-        _currentPowerLabel.Text="Aguardando consulta ao Windows";
         root.Controls.Add(heading,0,0);
         var grid = new TableLayoutPanel {Name="V269PowerPlans",Dock=DockStyle.Fill,ColumnCount=3,RowCount=1,Margin=Padding.Empty,BackColor=Color.Transparent};
         for(int i=0;i<3;i++)grid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100f/3));
@@ -227,6 +226,7 @@ internal sealed partial class MainForm
         _hibernateToggle=new V269SystemSwitch("V269Hibernation","Hibernação"){Dock=DockStyle.None,Anchor=AnchorStyles.Left,Size=new Size(43,24),Enabled=false,Margin=Padding.Empty};
         _hibernateToggle.Click+=async (_,_)=>{SetSystemView("energy");await ToggleHibernateAsync();};
         _actionControls.Add(_hibernateToggle);secondary.Controls.Add(_hibernateToggle,1,0);
+        _hibernateStateLabel = new Label();
         _hibernateStateLabel.Text="Aguardando consulta";_hibernateStateLabel.Dock=DockStyle.Fill;_hibernateStateLabel.TextAlign=ContentAlignment.MiddleLeft;_hibernateStateLabel.ForeColor=Muted;
         secondary.Controls.Add(_hibernateStateLabel,2,0);
         _restorePreviousPowerButton=new V269CleanupButton("Restaurar plano","refresh"){Dock=DockStyle.Fill,Margin=new Padding(1,5,0,5),Enabled=false,AccessibleName="Restaurar plano anterior"};
@@ -325,7 +325,7 @@ internal sealed partial class MainForm
         catch (Exception ex)
         {
             if (IsDisposed || Disposing) return null;
-            _currentPowerLabel.Text = "Erro na consulta de energia: " + ex.Message;
+            _currentPowerStatus = "Erro na consulta de energia: " + ex.Message;
             Log("Energia: " + ex.Message);
             // Nunca usar o estado da amostra anterior como confirmação.
             return null;
@@ -342,7 +342,7 @@ internal sealed partial class MainForm
             _activePowerGuid = snapshot.ActiveGuid;
             _hibernateEnabled = hibernate;
             string? activeKey = snapshot.Available.FirstOrDefault(p => p.Value == _activePowerGuid).Key;
-            _currentPowerLabel.Text = snapshot.Error ?? (activeKey switch
+            _currentPowerStatus = snapshot.Error ?? (activeKey switch
             {
                 "balanced" => "Plano ativo: Padrão (Equilibrado)",
                 "saver" => "Plano ativo: Economia de energia",
@@ -362,7 +362,7 @@ internal sealed partial class MainForm
             if (_restorePreviousPowerButton is not null)
                 _restorePreviousPowerButton.Enabled = !_busy && _previousPowerGuid is not null &&
                     snapshot.ActiveGuid != _previousPowerGuid;
-            if (_hibernateToggle is not null)
+            if (_hibernateToggle is not null && _hibernateStateLabel is { IsDisposed: false } hibernateLabel)
             {
                 if(_hibernateToggle is V269SystemSwitch toggle)toggle.SetState(_hibernateEnabled);
                 _hibernateToggle.Text = _hibernateEnabled switch
@@ -372,7 +372,7 @@ internal sealed partial class MainForm
                     _ => "Indisponível"
                 };
                 _hibernateToggle.Enabled = !_busy && _hibernateEnabled is not null;
-                _hibernateStateLabel.Text = _hibernateEnabled switch
+                hibernateLabel.Text = _hibernateEnabled switch
                 {
                     true => "Ativada",
                     false => "Desativada",

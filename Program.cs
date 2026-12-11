@@ -785,9 +785,10 @@ internal sealed partial class MainForm : Form
     private readonly Action? _startupOnlineProbe;
     private Action? _releaseDisplayWatcher;
 
-    public MainForm(bool startServices = true, bool startInTray = false, Action? startupOnlineProbe = null)
+    public MainForm(bool startServices = true, bool startInTray = false, Action? startupOnlineProbe = null, bool deferSystemForTests = false)
     {
         _startupOnlineProbe = startupOnlineProbe;
+        BindMemoryMonitoringLifetime();
         _updateOperations = new(DiagnosticTrace.Write, _reliability.RecordUpdate);
         _uninstallOperations = new(_reliability.RecordUninstall);
         FormClosed += (_, _) => _reliability.Dispose();
@@ -874,7 +875,7 @@ internal sealed partial class MainForm : Form
                 _nav.RegisterDeferredPage(V269Page.Drivers, () => PrepareDeferredMenu(BuildDriversPlaceholder()));
             else
                 _nav.SetPageContent(V269Page.Drivers, BuildDriversPlaceholder());
-            AddToolsPages(startServices);
+            AddToolsPages(startServices, startServices || deferSystemForTests);
             _nav.RegisterDeferredPage(V269Page.Inicializacao, BuildV269StartupPage);
             _nav.SetPageContent(V269Page.Configuracoes, BuildV269Settings(startServices));
         });
@@ -1622,10 +1623,9 @@ internal sealed partial class MainForm : Form
         return view;
     }
 
-    private void AddToolsPages(bool deferRepair)
+    private void AddToolsPages(bool deferRepair, bool deferSystem)
     {
         var cleaning = new Panel { Name = "V269CleanupSurface", BackColor = Color.Transparent, Dock = DockStyle.Fill };
-        var system = new Panel { Name="V269SystemSurface", BackColor = Color.Transparent, Dock = DockStyle.Fill };
 
         // Cores de impacto: azul = rotina, cinza = baixo impacto/inspeção,
         // âmbar = atenção, vermelho = interrupção sensível ou remoção definitiva.
@@ -1689,15 +1689,27 @@ internal sealed partial class MainForm : Form
         }
         // Painéis nativos do gerenciador: nenhum atalho para Task Manager,
         // MSConfig, Configurações, Windows Update ou MSInfo32.
-        var systemContent = BuildIntegratedSystemPanel();
-        system.Controls.Add(ScrollablePage(systemContent,
-            _ => SystemPageMinimumHeight(systemContent), trackSystem: true));
+        Control BuildSystemSurface()
+        {
+            var system = new Panel { Name="V269SystemSurface", BackColor = Color.Transparent, Dock = DockStyle.Fill, Visible = false };
+            try
+            {
+                var content = BuildIntegratedSystemPanel();
+                system.Controls.Add(content);
+                system.Controls.Add(ScrollablePage(content, _ => SystemPageMinimumHeight(content), trackSystem: true));
+                return PrepareDeferredMenu(system);
+            }
+            catch { system.Dispose(); throw; }
+        }
         _nav.SetPageContent(V269Page.Limpeza, cleaning);
         if (deferRepair)
             _nav.RegisterDeferredPage(V269Page.Reparo, () => PrepareDeferredMenu(BuildRepairSurface()));
         else
             _nav.SetPageContent(V269Page.Reparo, BuildRepairSurface());
-        _nav.SetPageContent(V269Page.Sistema, system);
+        if (deferSystem)
+            _nav.RegisterDeferredPage(V269Page.Sistema, BuildSystemSurface);
+        else
+            _nav.SetPageContent(V269Page.Sistema, BuildSystemSurface());
     }
 
     private sealed record ToolInfo(string Name, string Description, Color Color, Func<Task> Action);

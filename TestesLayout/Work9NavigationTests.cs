@@ -7,16 +7,29 @@ internal static class Work9NavigationTests
     private const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
     internal static void Run(Action<bool, string> check)
     {
-        using var form = new MainForm(startServices: false);
+        Work2MemorySamplingTests.Run(check);
+        using var form = new MainForm(startServices: false, deferSystemForTests: true);
         form.Show(); Application.DoEvents();
         var nav = (V269Shell)typeof(MainForm).GetField("_nav", Private)!.GetValue(form)!;
         var titleField = typeof(MainForm).GetField("_v269StartupTitle", Private)!;
         var cardsField = typeof(MainForm).GetField("_v269StartupCards", Private)!;
         check(nav.PageContent(V269Page.Inicializacao) is null && titleField.GetValue(form) is null &&
             cardsField.GetValue(form) is null, "Inicialização não cria controles antes da primeira entrada");
+        var memory = (MemoryRamSamplingSession)typeof(MainForm).GetField("_memorySamplingSession", Private)!.GetValue(form)!;
+        check(nav.PageContent(V269Page.Sistema) is null &&
+            typeof(MainForm).GetField("_memoryDashboardView", Private)!.GetValue(form) is null,
+            "Sistema não materializa a view RAM antes da entrada");
+        var sample = new MemoryRamSample(DateTime.UtcNow, 100, 40);
+        memory.Collect(() => sample, _ => { });
+        check(memory.History.Samples.Count == 1 && nav.PageContent(V269Page.Sistema) is null,
+            "A coleta em segundo plano independe da view");
         var setView = typeof(MainForm).GetMethod("SetSystemView", Private)!;
         var refresh = typeof(MainForm).GetMethod("RefreshStartupEntriesAsync", Private)!;
         nav.SelectPage(V269Page.Sistema);
+        var systemPage = nav.PageContent(V269Page.Sistema);
+        var chart = (MemoryRamChart)typeof(MainForm).GetField("_memoryChart", Private)!.GetValue(form)!;
+        check(systemPage is not null && chart.SampleCount == 1 && memory.History.Samples.Count == 1,
+            "Primeira abertura projeta histórico sem adicionar amostra duplicada");
         check(typeof(MainForm).GetFields(Private).All(field => field.FieldType != typeof(ToolTip)),
             "WU-UI1 nenhum componente tooltip na janela principal");
         setView.Invoke(form, ["update"]);
@@ -36,6 +49,7 @@ internal static class Work9NavigationTests
         check(page is not null && title.Parent == page && cards.Parent == page,
             "Inicialização materializa a página e os controles na primeira entrada");
         nav.SelectPage(V269Page.Sistema);
+        check(ReferenceEquals(systemPage, nav.PageContent(V269Page.Sistema)), "Sistema preserva view na reentrada");
         nav.SelectPage(V269Page.Inicializacao);
         check(ReferenceEquals(page, nav.PageContent(V269Page.Inicializacao)) &&
             ReferenceEquals(title, titleField.GetValue(form)) && ReferenceEquals(cards, cardsField.GetValue(form)),
