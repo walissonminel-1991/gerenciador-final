@@ -45,6 +45,14 @@ def recover(archive, sdk):
 
 
 def main():
+    import sys
+    if sys.argv[1:2] == ['--cross']:
+        import runpy
+        sys.argv.pop(1)
+        runpy.run_path(str(Path(__file__).with_name('cross-linux.py')),
+                       init_globals={'recover': recover, 'digest': digest, 'VERSION': VERSION, 'RUNTIME': RUNTIME},
+                       run_name='__main__')
+        return
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--archive', type=Path, required=True)
     parser.add_argument('--sdk', type=Path, required=True)

@@ -23,7 +23,7 @@ internal sealed partial class V269AdaptiveToolbar
         for (int i = 0; i < sort.Items.Count; i++)
         {
             int index = i;
-            object option = sort.Items[i];
+            object? option = sort.Items[i];
             var item = new ToolStripMenuItem(sort.GetItemText(option))
             {
                 Checked = sort.SelectedIndex == index,
@@ -83,8 +83,8 @@ internal sealed partial class V269AdaptiveToolbar
     {
         if (_applying || root.IsDisposed || bar.IsDisposed) return;
         int S(int n) => V269AppTable.Scale(n, appearance.InterfacePercent, root.DeviceDpi);
-        int TextWidth(Control control, string text) =>
-            TextRenderer.MeasureText(text, control.Font, Size.Empty,
+        int TextWidth(Control control, string? text) =>
+            TextRenderer.MeasureText(text ?? string.Empty, control.Font, Size.Empty,
                 TextFormatFlags.NoPadding | TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width;
         // Reservar também as legendas transitórias de cancelamento.
         int verifyWidth = Math.Max(S(115), TextWidth(verify, "Verificar") + S(33) + verify.Margin.Horizontal);
