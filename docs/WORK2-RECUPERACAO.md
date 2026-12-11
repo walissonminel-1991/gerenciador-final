@@ -118,3 +118,36 @@ registrado pelo manifesto desse ZIP. Sem nova arquitetura ou alteração de moto
 WinForms nativo e proteção dimensional real continuam NOT_RUN; Xvfb não
 implementa APIs Windows. Próxima unidade: homologação gráfica somente em
 rota isolada gratuita autorizada, sem interromper BRAVE/CODEX.
+
+## Preparação da homologação nativa — ef8e9ed
+
+Estado: COMPILED_NOT_RUN. Nenhum novo PASS funcional nem alteração do GF.
+Fonte tools/Work2LayoutProbe/native-geometry.cs.txt compilado separadamente
+com Roslyn 10.0.402, 197 referências e a DLL GF anterior intacta; zero avisos.
+A sonda se chama TestesLayout somente dentro de diretório isolado para acesso
+InternalsVisibleTo. Não substitui a suíte gráfica oficial nem o produto.
+GF SHA-256 ea160a49ac3f7ffdd80b10fbbfa1932179f73ec4792712cf142cf1638b3f1b8d;
+sonda SHA-256 ec4e9bc20db0fc145ad5989f35714fbb2026770a27645e4413615dec5a5cb6e2.
+Pacote privado WORK2-Homologacao-Nativa-ef8e9ed.zip (9081097 bytes),
+SHA-256 14f1397cf15f1635dcc7202b7c680805ce6d322a3defe4d27a80ba9dc8d14f00;
+11 arquivos internos verificados, manifesto e recibo COMPILED_NOT_RUN.
+Contém runtimeconfig, dependências gerenciadas fixadas, instruções e fonte.
+A suficiência das dependências em execução Windows ainda não foi comprovada.
+Sonda sintética startServices=false; Drivers e Reparo imediatos nesse modo.
+Oito páginas, interface 90/100/110 e texto 100/115, até 48 capturas reais
+previstas; geometria, identidade das views, contenção da janela, sobreposição
+dos cabeçalhos Aplicativos/Sistema e tempos sintéticos. Não mede startup
+produtivo e não valida todos os conteúdos, fontes ou DPI sem inspeção nativa.
+Executar somente em desktop Windows de teste dedicado, autorizado, sem
+elevação, desbloqueado e desobstruído, com .NET Desktop Runtime 10.0.13 x64.
+Comando no diretório extraído: dotnet .\TestesLayout.dll .\evidencia-nova
+A saída deve ser nova. Não utilizar pasta/perfil oficial, nem a VM em uso
+por BRAVE/CODEX. Não há watchdog externo nesse pacote; execução supervisionada.
+A ausência de captura elegível ou falha não permite PASS. Preservar imagens
+e JSON privados; inspeção visual ainda necessária.
+Linux verificado: Xvfb disponível; Wine, Mono e QEMU não encontrados;
+KVM indisponível, resolução DNS de repositório Debian sem resultado.
+Nenhuma instalação, infraestrutura paralela ou publicação de código oficial.
+10.619 verificações históricas e ganhos portáveis anteriores preservados.
+Próxima unidade WIP=1: execução nativa quando houver rota isolada elegível.
+Não gerar outras candidatas nem repetir probes para compensar a ausência de host.

@@ -1,0 +1,122 @@
+// Native-only, isolated synthetic GF session. Compile as TestesLayout (friend assembly).
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Windows.Forms;
+using GerenciadorAplicativos;
+
+internal static class Work2NativeGeometry
+{
+    [DllImport("user32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern IntPtr GetForegroundWindow();
+
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        if (!OperatingSystem.IsWindows() || args.Length != 1) return 2;
+        var output = Path.GetFullPath(args[0]);
+        if (Directory.Exists(output)) throw new IOException("Use a new evidence directory.");
+        Directory.CreateDirectory(output);
+        var rows = new List<object>();
+        var failures = new List<string>();
+        int checks = 0;
+        void Check(bool ok, string label) { checks++; if (!ok) failures.Add(label); }
+        void Pump(Form form) { Application.DoEvents(); form.Update(); Application.DoEvents(); }
+        void InspectBar(Control bar, string key)
+        {
+            var visible = bar.Controls.Cast<Control>().Where(c => c.Visible).ToArray();
+            Check(visible.Length >= 2, key + ": missing visible controls");
+            foreach (var c in visible)
+                Check(c.Width > 0 && c.Height > 0 && bar.ClientRectangle.Contains(c.Bounds),
+                    key + ": clipped " + c.Name + " " + c.Bounds);
+            for (int i = 0; i < visible.Length; i++)
+            for (int j = i + 1; j < visible.Length; j++)
+                Check(!visible[i].Bounds.IntersectsWith(visible[j].Bounds), key + ": overlap " + visible[i].Name + "/" + visible[j].Name);
+        }
+        Control Find(Control root, string name) => root.Controls.Find(name, true).Single();
+        try
+        {
+            Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+            Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
+            Application.EnableVisualStyles();
+            var clock = Stopwatch.StartNew();
+            using var form = new MainForm(startServices: false, deferSystemForTests: true,
+                deferCleanupForTests: true, deferSettingsForTests: true, deferAppProjectionForTests: true);
+            form.Show(); Pump(form);
+            double startupMs = clock.Elapsed.TotalMilliseconds;
+            var nav = (V269Shell)Find(form, "V269Shell");
+            var pages = Enum.GetValues<V269Page>();
+            var identity = new Dictionary<V269Page, Control>();
+            var first = new Dictionary<V269Page, double>();
+            var inventory = (List<ProgramEntry>)typeof(MainForm).GetField("_installed", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(form)!;
+            for (int i = 0; i < 200; i++) inventory.Add(new ProgramEntry { Name = $"WORK2 synthetic {i:D3}", InventoryId = $"SYNTH|{i}", Version = "1.0" });
+            typeof(MainForm).GetMethod("RenderPrograms", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(form, null);
+            foreach (var page in pages)
+            {
+                clock.Restart(); nav.SelectPage(page); Pump(form);
+                first[page] = clock.Elapsed.TotalMilliseconds;
+                identity[page] = nav.PageContent(page) ?? throw new InvalidOperationException("Missing page: " + page);
+                Check(identity[page].Visible, "Initial visibility: " + page);
+            }
+            var settings = identity[V269Page.Configuracoes];
+            var ui = (V269SettingsRange)Find(settings, "V269UiScale");
+            var text = (V269SettingsRange)Find(settings, "V269TextScale");
+            foreach (int scale in new[] { 90, 100, 110 })
+            foreach (int font in new[] { 100, 115 })
+            {
+                nav.SelectPage(V269Page.Configuracoes); ui.Value = scale; text.Value = font; Pump(form);
+                Check(nav.InterfaceScalePercent == scale && nav.TextScalePercent == font, "Scale not applied: " + scale + "/" + font);
+                foreach (var page in pages)
+                {
+                    clock.Restart(); nav.SelectPage(page); Pump(form);
+                    double revisitMs = clock.Elapsed.TotalMilliseconds;
+                    string key = $"{scale}-{font}-{page}";
+                    var view = nav.PageContent(page)!;
+                    Check(ReferenceEquals(view, identity[page]) && view.Visible, key + ": view identity/visibility");
+                    Check(view.Width > 0 && view.Height > 0, key + ": empty view");
+                    var screen = Screen.FromControl(form);
+                    Check(screen.WorkingArea.Contains(form.Bounds), key + ": outside work area");
+                    if (page == V269Page.Aplicativos) InspectBar(Find(view, "V269AppsToolbar"), key);
+                    if (page == V269Page.Sistema)
+                    {
+                        var search = Find(view, "WindowsUpdateExplicitSearch");
+                        InspectBar(search.Parent!, key);
+                    }
+                    string? screenshot = null;
+                    // Capture only the test window in a dedicated, unobstructed interactive desktop.
+                    var bounds = form.RectangleToScreen(form.ClientRectangle);
+                    if (GetForegroundWindow() == form.Handle && screen.Bounds.Contains(bounds) && bounds.Width > 0 && bounds.Height > 0)
+                    {
+                        using var bitmap = new Bitmap(bounds.Width, bounds.Height);
+                        using var graphics = Graphics.FromImage(bitmap);
+                        graphics.CopyFromScreen(bounds.Location, Point.Empty, bounds.Size);
+                        screenshot = key + ".png";
+                        bitmap.Save(Path.Combine(output, screenshot), ImageFormat.Png);
+                    }
+                    else failures.Add(key + ": no eligible foreground screenshot");
+                    rows.Add(new { page = page.ToString(), scale, font, dpi = form.DeviceDpi,
+                        monitor = screen.Bounds.ToString(), window = form.Bounds.ToString(), view = view.Bounds.ToString(),
+                        firstVisitMs = first[page], revisitMs, screenshot });
+                }
+            }
+            File.WriteAllText(Path.Combine(output, "result.json"), JsonSerializer.Serialize(new {
+                status = failures.Count == 0 ? "PASS_GEOMETRY" : "FAIL_OR_INCOMPLETE", checks, failures, startupMs, rows,
+                scope = "Synthetic services-disabled session; actual Windows screen capture; geometry only, screenshots require visual inspection; not productive startup benchmark"
+            }, new JsonSerializerOptions { WriteIndented = true }));
+            return failures.Count == 0 ? 0 : 1;
+        }
+        catch (Exception ex)
+        {
+            File.WriteAllText(Path.Combine(output, "result.json"), JsonSerializer.Serialize(new { status = "ERROR", checks, failures, error = ex.ToString(), rows }));
+            return 1;
+        }
+    }
+}
