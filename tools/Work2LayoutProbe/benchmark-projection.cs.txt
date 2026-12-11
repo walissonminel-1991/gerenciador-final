@@ -1,0 +1,61 @@
+// WORK2: integration probe of the actual cross-compiled GF assembly.
+// Synthetic inventory only; never call inventory providers, Windows APIs, or actions.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json;
+using GerenciadorAplicativos;
+
+CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("pt-BR");
+int checks = 0;
+void Check(bool ok, string name) { if (!ok) throw new InvalidOperationException(name); checks++; }
+var rows = new List<object>();
+foreach (int size in new[] { 200, 1000, 3000 })
+{
+    const int changes = 30;
+    var snapshots = Enumerable.Range(0,changes).Select(g => Enumerable.Range(0,size)
+        .Where(i => (i + g) % 19 != 0)
+        .Select(i => new ProgramEntry {
+            Name = i % 67 == 0 ? "VLC " + i : $"Aplicativo {(i * 17 + g) % size:D5}",
+            InventoryId = $"SYNTH|{i}", Version = $"{1+g%3}.{i%11}",
+            InstallDate = new DateOnly(2024,1,1).AddDays((i+g)%365),
+            CanUninstall = i % 3 == 0, IsUpdate = (i+g) % 7 == 0,
+        }).ToArray()).ToArray();
+    foreach (var sort in Enum.GetValues<V269AppSort>())
+    {
+        string[] manual = snapshots[0].Take(100).Reverse().Select(V269AppOrdering.Key).ToArray();
+        ProgramEntry[] Project(ProgramEntry[] source) => V269AppOrdering.Sort(source.Where(x => ActionableInventory.ShouldShowInMainList(x,"Com atualização") && x.IsUpdate),sort,manual);
+        var expected=Project(snapshots[^1]);
+        Check(expected.Length>0 && expected.All(x => x.IsUpdate && !ProtectedApplications.IsExcludedFromManagement(x.Name)),"Filtered inventory eligibility");
+        // Warm both paths outside measured samples.
+        var warm = new AppListProjection(); warm.MarkDirty(); warm.Flush(true,()=>{_ = Project(snapshots[0]);});
+        var eagerMs = new List<double>(); var lazyMs = new List<double>();
+        var eagerBytes = new List<long>(); var lazyBytes = new List<long>();
+        (double ms,long bytes,int calls,ProgramEntry[] result) Measure(bool defer)
+        {
+            var gate = new AppListProjection();
+            ProgramEntry[] shown=Array.Empty<ProgramEntry>(); int calls=0;
+            ProgramEntry[] current=snapshots[0];
+            void Present() { calls++; shown=Project(current); }
+            long bytes=GC.GetAllocatedBytesForCurrentThread(); long start=Stopwatch.GetTimestamp();
+            foreach (var snapshot in snapshots) { current=snapshot; gate.MarkDirty(); gate.Flush(!defer,Present); }
+            gate.Flush(true,Present);
+            return (Stopwatch.GetElapsedTime(start).TotalMilliseconds,GC.GetAllocatedBytesForCurrentThread()-bytes,calls,shown);
+        }
+        for(int run=0;run<5;run++)
+        {
+            var first=Measure(run%2!=0); var second=Measure(run%2==0);
+            var eager=run%2==0?first:second; var lazy=run%2==0?second:first;
+            Check(eager.calls==changes && lazy.calls==1,"Projection counts");
+            Check(eager.result.SequenceEqual(expected) && lazy.result.SequenceEqual(expected),"Same final references and order");
+            Check(lazy.result.All(x=>x.IsUpdate && !ProtectedApplications.IsExcludedFromManagement(x.Name)),"No protected action exposed");
+            eagerMs.Add(eager.ms); lazyMs.Add(lazy.ms); eagerBytes.Add(eager.bytes); lazyBytes.Add(lazy.bytes);
+        }
+        rows.Add(new {size, sort=sort.ToString(), changes, repeats=5, eagerProjections=changes, deferredProjections=1,
+            eagerMedianMs=eagerMs.Order().ElementAt(2), deferredMedianMs=lazyMs.Order().ElementAt(2),
+            eagerMedianBytes=eagerBytes.Order().ElementAt(2), deferredMedianBytes=lazyBytes.Order().ElementAt(2), finalCount=expected.Length});
+    }
+}
+Console.WriteLine(JsonSerializer.Serialize(new { status="PASS", scope="Actual GF binary; synthetic snapshots; no WinForms, no inventory providers, no native timing", checks, rows },new JsonSerializerOptions { WriteIndented=true }));

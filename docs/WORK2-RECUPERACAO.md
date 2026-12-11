@@ -85,3 +85,36 @@ Início continua imediato. Próxima unidade: integração gráfica nativa e
 desempenho, apenas por rota existente elegível e autorizada; sem ampliar a
 arquitetura para mascarar a ausência de homologação. Não interferir no BRAVE/CODEX.
 Kit genérico e backup-base continuam válidos; aplicar os incrementos em ordem.
+
+## Incremento de homologação portátil — e51e8ff
+
+Restrição permanente: PROIBIDA integração, alteração de branches oficiais,
+merge, cherry-pick ou substituição de executáveis oficiais sem autorização
+expressa do proprietário. BRAVE e CODEX permanecem independentes.
+
+Executado probe novo sobre a DLL real do GF cross-compilado, sem WinForms.
+Identidade: 333/333 entradas da compilação e 6/6 artefatos conferidos.
+GF SHA-256: ea160a49ac3f7ffdd80b10fbbfa1932179f73ec4792712cf142cf1638b3f1b8d.
+PASS 240 verificações em 15 cenários, 5 repetições por cenário; 30 snapshots,
+200/1000/3000 entradas de base e cinco modos de ordenação. Mesmas referências,
+ordem e filtro de atualizações no resultado final; exclusões preservadas.
+Projeção imediata simulada 30 vezes versus projeção adiada 1 vez.
+Medianas dos cinco modos (medianas de 5 amostras por modo):
+200 entradas: 0,6842 ms / 0,0158 ms; 66192 / 4120 bytes.
+1000 entradas: 3,0125 ms / 0,0794 ms; 209904 / 8888 bytes.
+3000 entradas: 12,5164 ms / 0,4385 ms; 569632 / 20896 bytes.
+Tempo e alocações da thread medidos apenas no filtro/ordenação/coalescência
+portáveis, não startup, RAM residente, WinForms ou desempenho global.
+10.619 verificações históricas acumuladas, não uma suíte integral do HEAD.
+Nenhum fonte do produto alterado; build GF anterior reutilizado. O probe
+foi compilado com Roslyn usando a DLL GF real, assembly de teste TestesLayout
+em diretório isolado para InternalsVisibleTo, sem substituir o TestesLayout
+gráfico. Fonte fora da inclusão automática do csproj para preservar recibos.
+Reprodução: compilar tools/Work2LayoutProbe/benchmark-projection.cs.txt com
+Roslyn, referências net10.0 e GerenciadorFinal.dll; executar com runtimeconfig
+net10.0/10.0.13 e manter ambos DLLs no mesmo diretório isolado.
+Recibo e medições completos no checkpoint incremental; SHA-256 do recibo
+registrado pelo manifesto desse ZIP. Sem nova arquitetura ou alteração de motores.
+WinForms nativo e proteção dimensional real continuam NOT_RUN; Xvfb não
+implementa APIs Windows. Próxima unidade: homologação gráfica somente em
+rota isolada gratuita autorizada, sem interromper BRAVE/CODEX.
