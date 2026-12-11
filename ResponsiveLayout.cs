@@ -21,9 +21,12 @@ internal sealed partial class MainForm
         int reportHeight=CleanupReportHeight(width);
         var section=_v269CleanupDiskSection;
         if(section is not null)
-            section.RowStyles[4].Height=disks.Content.Controls.Count>0&&!_refreshingDisks&&
+        {
+            int summaryHeight=disks.Content.Controls.Count>0&&!_refreshingDisks&&
                 !summary.Text.StartsWith("Não foi possível",StringComparison.Ordinal)?0:
                 Math.Max(S(12),summary.Font.Height+2);
+            if(section.RowStyles[4].Height!=summaryHeight)section.RowStyles[4].Height=summaryHeight;
+        }
         int fixedRows=section is null?S(160):section.Padding.Vertical+
             section.RowStyles.Cast<RowStyle>().Where((row,index)=>index!=3&&index!=5).Sum(row=>(int)Math.Ceiling(row.Height));
         int area=Math.Max(1,width-(section?.Padding.Horizontal??S(26))-disks.Content.Padding.Horizontal);

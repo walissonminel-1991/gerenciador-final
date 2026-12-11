@@ -1728,8 +1728,8 @@ internal sealed partial class MainForm : Form
                     if (cleaningActions.Tag is Action fitCleanup) fitCleanup();
                     int cardsHeight = ((DarkScrollableFlow)cleaningActions).MeasureContentHeight(Math.Max(1,width));
                     int diskHeight = DiskPanelHeight(width);
-                    cleaningLayout.RowStyles[0].Height = cardsHeight;
-                    cleaningLayout.RowStyles[1].Height = diskHeight;
+                    if (cleaningLayout.RowStyles[0].Height != cardsHeight) cleaningLayout.RowStyles[0].Height = cardsHeight;
+                    if (cleaningLayout.RowStyles[1].Height != diskHeight) cleaningLayout.RowStyles[1].Height = diskHeight;
                     return cardsHeight + diskHeight;
                 }, trackCleaning: true));
                 return PrepareDeferredMenu(cleaning);

@@ -284,3 +284,26 @@ de execução ao proprietário, alteração de aparência ou integração oficia
 Próxima unidade: localizar custos de publicação e layout do painel direito
 que sejam independentes de mudança de conteúdo; medir custos portáveis
 quando viável, sem extrapolar. Preservar todos os checkpoints.
+
+## Desempenho — relatório de Limpeza sem reconstrução de linhas estáveis
+
+CleanupReportHeight recalculava medidas GDI de todos os rótulos quando
+somente uma categoria mudava e removia/recriava RowStyles mesmo sem alteração
+da topologia. Reutilizar V269TextMeasurementCache por Label, com associação
+fraca e limite de 64 entradas por rótulo. Chaves existentes conservam texto,
+identidade da fonte, DPI, largura e flags. Mesmas fórmulas de altura e largura;
+manter RowStyles quando quantidade/topologia permanece, alterando só valores
+diferentes. Guardas equivalentes nas alturas do relatório e resumo de discos.
+Não altera conteúdo, cadência de progresso, autorizações, motor ou aparência.
+
+Laboratório recuperado: 336/336 entradas do recibo anterior íntegras.
+PASS WORK2_CROSS_COMPILE product=248 tests=72 refs=197; 333 entradas idênticas,
+três alteradas, nenhuma nova/removida. Ferramentas idênticas, sete avisos
+anteriores, nenhum novo. Todos seis artefatos conferidos por SHA-256.
+GF SHA-256 6705e8484eb2ec9d0943e7bba47f915d3e37f9a6a5c084034a7ee35d69ebf5dc.
+Não executar testes portáveis já aprovados sobre cache inalterado; nenhum
+teste funcional novo alegado. GDI, interação, latência e FPS nativos NOT_RUN.
+Benefício de desempenho NÃO COMPROVADO. Preservar resultados e recibos.
+Próxima unidade focal: Sistema e Reparo, trabalho de layout/repintura nas
+transições, sem execução Windows ou alteração visual. Integração oficial
+proibida. BRAVE e CODEX independentes.

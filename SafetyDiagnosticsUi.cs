@@ -373,6 +373,15 @@ internal sealed partial class MainForm
     private sealed record CleanupReportMetric(string Text, string FontFamily, float FontSize,
         FontStyle FontStyle, GraphicsUnit FontUnit, int Dpi, Padding Margin);
     private (int Width, int Gap, int Pairs, CleanupReportMetric[] Metrics, int Height)? _cleanupReportMeasurement;
+    // A atualização de uma categoria não invalida as medidas das demais.
+    // Cada rótulo tem cache limitado próprio: progresso dinâmico não expulsa
+    // as medidas estáveis das outras categorias nem retém controles descartados.
+    private readonly System.Runtime.CompilerServices.ConditionalWeakTable<Label, V269TextMeasurementCache>
+        _cleanupLabelMeasurements = new();
+
+    private Size MeasureCleanupLabel(Label label, Size constraint, TextFormatFlags flags) =>
+        _cleanupLabelMeasurements.GetValue(label, static _ => new V269TextMeasurementCache())
+            .Measure(label.Text, label.Font, label.DeviceDpi, constraint, flags);
 
     private int CleanupReportHeight(int pageWidth)
     {
@@ -407,14 +416,13 @@ internal sealed partial class MainForm
                 for (int i = 0; i < pairs * 2; i++)
                     report.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 0));
             }
-            report.RowStyles.Clear();
             // O HTML usa uma célula flexível por categoria, não reserva
             // sempre 35% para o valor. Estados reais incluem contagem e
             // tamanho. Comparar a grade histórica com uma divisão baseada
             // nas larguras de texto; só adotar a que reduz a altura medida.
             int[] baseline = new int[pairs * 2], flexible = new int[pairs * 2];
-            int Natural(Label label) => TextRenderer.MeasureText(label.Text, label.Font,
-                Size.Empty, TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width + S(10);
+            int Natural(Label label) => MeasureCleanupLabel(label, Size.Empty,
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix).Width + S(10);
             for (int p = 0; p < pairs; p++)
             {
                 int available = usable / pairs + (p < usable % pairs ? 1 : 0);
@@ -491,7 +499,20 @@ internal sealed partial class MainForm
                     report.Controls.Add(pair.Title, col, row);
                     report.Controls.Add(pair.State, col + 1, row);
                 }
-            foreach (int height in heights) report.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
+            // Conservar os RowStyle existentes quando a topologia não mudou.
+            // Alterar contagens no meio de um progresso força layout da grade.
+            if (rebuild || report.RowStyles.Count != heights.Length)
+            {
+                report.RowStyles.Clear();
+                foreach (int height in heights) report.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
+            }
+            else
+                for (int row = 0; row < heights.Length; row++)
+                {
+                    var style = report.RowStyles[row];
+                    if (style.SizeType != SizeType.Absolute) style.SizeType = SizeType.Absolute;
+                    if (style.Height != heights[row]) style.Height = heights[row];
+                }
             int total = heights.Sum();
             if(_cleanupReportRow.Height!=total)_cleanupReportRow.Height = total;
             _cleanupReportMeasurement=(usable,gap,pairs,metrics,total);
@@ -500,8 +521,8 @@ internal sealed partial class MainForm
         finally { report.ResumeLayout(true); }
     }
 
-    private static int ReportTextHeight(Label label, int width) =>
-        TextRenderer.MeasureText(label.Text, label.Font, new Size(width, int.MaxValue),
+    private int ReportTextHeight(Label label, int width) =>
+        MeasureCleanupLabel(label, new Size(width, int.MaxValue),
             TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.NoPrefix).Height;
 
     private void SetCleanupRow(CleanupTarget target, string text)
