@@ -18,6 +18,7 @@ internal static class V269ComponentTests
         Work2LayoutPolicyTests.VerifyAdaptiveToolbarBudget(Check);
         VerifyAdaptiveToolbarSortMenu();
         Work2LayoutPolicyTests.VerifyNavigationViewportBudget(Check);
+        Work2SystemHeaderTests.Run(Check);
         VerifyDeferredPageLifetime();
         VerifyAppSortViewportClip(host);
         VerifySearchAppearanceIdempotence(host);

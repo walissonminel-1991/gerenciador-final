@@ -79,25 +79,32 @@ internal sealed partial class MainForm
         _actionControls.Add(_windowsUpdateHistoryButton);
         header.Controls.Add(_windowsUpdateHistoryButton,2,0);
         updates.Controls.Add(header,0,0);
-        int lastColumns=3;
+        V269SystemHeaderPolicy.Plan? lastHeader = null;
+        bool fittingHeader = false;
         void FitHeader()
         {
+            if (fittingHeader || updates.IsDisposed || header.IsDisposed) return;
             int S(int n)=>V269AppTable.Scale(n,_v269Appearance.InterfacePercent,updates.DeviceDpi);
-            int width=Math.Max(1,updates.Width-updates.Padding.Horizontal);
-            int columns=width>=S(475)?3:width>=S(270)?2:1;
-            if(lastColumns!=columns)
+            int width=Math.Max(1,updates.ClientSize.Width-updates.Padding.Horizontal);
+            var next=V269SystemHeaderPolicy.Measure(width,S(475),S(270),S(174),S(98),
+                Math.Max(S(34),_systemPanelTitle.Font.Height+S(10)));
+            if (lastHeader == next) return;
+            fittingHeader=true;
+            updates.SuspendLayout();
+            header.SuspendLayout();
+            try
             {
-                lastColumns=columns;header.SuspendLayout();
-                try
+                int columns=next.Columns;
+                if (lastHeader?.Columns != columns)
                 {
                     header.SetColumnSpan(_systemPanelTitle,1);
-                    header.ColumnCount=columns;header.RowCount=columns==3?1:columns==2?2:3;
+                    header.ColumnCount=columns;header.RowCount=next.Rows;
                     header.ColumnStyles.Clear();header.RowStyles.Clear();
                     if(columns==3)
                     {
                         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100));
-                        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,S(174)));
-                        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,S(98)));
+                        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,next.SearchWidth));
+                        header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,next.HistoryWidth));
                         header.SetCellPosition(_searchWindowsUpdatesButton,new TableLayoutPanelCellPosition(1,0));
                         header.SetCellPosition(_windowsUpdateHistoryButton,new TableLayoutPanelCellPosition(2,0));
                     }
@@ -110,11 +117,24 @@ internal sealed partial class MainForm
                     }
                     for(int i=0;i<header.RowCount;i++)header.RowStyles.Add(new RowStyle(SizeType.Percent,100f/header.RowCount));
                 }
-                finally{header.ResumeLayout(true);}
+                else if(columns==3)
+                {
+                    if(header.ColumnStyles[1].Width!=next.SearchWidth)header.ColumnStyles[1].Width=next.SearchWidth;
+                    if(header.ColumnStyles[2].Width!=next.HistoryWidth)header.ColumnStyles[2].Width=next.HistoryWidth;
+                }
+                if(updates.RowStyles[0].Height!=next.Height)updates.RowStyles[0].Height=next.Height;
+                lastHeader=next;
             }
-            updates.RowStyles[0].Height=header.RowCount*Math.Max(S(34),_systemPanelTitle.Font.Height+S(10));
+            finally
+            {
+                try { header.ResumeLayout(true); updates.ResumeLayout(true); }
+                finally { fittingHeader=false; }
+            }
         }
-        updates.Tag=(Action)FitHeader;updates.SizeChanged+=(_,_)=>FitHeader();
+        updates.Tag=(Action)FitHeader;
+        updates.SizeChanged+=(_,_)=>FitHeader();
+        updates.DpiChangedAfterParent+=(_,_)=>FitHeader();
+        _systemPanelTitle.FontChanged+=(_,_)=>FitHeader();
         _systemPanelSummary.Text = "Consulta sob comando do usuário · aguardando verificação.";
         _systemPanelSummary.Dock = DockStyle.Fill;
         _systemPanelSummary.ForeColor = Muted;
