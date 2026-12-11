@@ -151,3 +151,31 @@ Nenhuma instalação, infraestrutura paralela ou publicação de código oficial
 10.619 verificações históricas e ganhos portáveis anteriores preservados.
 Próxima unidade WIP=1: execução nativa quando houver rota isolada elegível.
 Não gerar outras candidatas nem repetir probes para compensar a ausência de host.
+
+## Correção focal — barra lateral, posterior às capturas nativas
+
+Evidência de base WORK2-EVIDENCIAS(1).zip SHA-256
+d07f6e453707025f845ae32ed53432efa82eef665921932dc69123a52561f955.
+48 PNGs originais, DPI 120, 258 verificações geométricas anteriores PASS,
+mas inspeção visual REPROVADA: rótulos cortados e rolagem branca.
+Não confundir geometria anterior com homologação visual.
+
+A barra lateral agora reserva a palavra mais larga, mede o texto em negrito,
+adota ícones compactos quando largura/altura insuficientes, prioriza os oito
+comandos sobre o rodapé opcional e utiliza DarkVScrollBar existente se houver
+overflow. Viewport explícito, rolagem por roda e foco, sem AutoScroll nativo.
+A largura reservada também é usada na negociação do painel de detalhes.
+Nenhum motor, serviço, ferramenta Windows, token ou política de segurança alterado.
+
+PASS WORK2_COMPACT_NAVIGATION checks=6537 (somente nova política dimensional).
+PASS WORK2_CROSS_COMPILE product=246 tests=71 refs=197; sete avisos anteriores,
+nenhum novo. GF SHA-256 bee8874fb0c3db1df510a6d1d209633ea46e10000afabe4d5dbd6312de8053d1.
+A sonda existente foi refocada em rótulos, linhas, viewport e rolagem da barra
+lateral, quatro páginas por seis escalas (24 PNGs previstos), sem repetir
+verificações alheias ao defeito; compilada com zero avisos.
+Sonda SHA-256 9a67580256be8b5469a3a21f4a1f13f71a422d7b2a794e7d64e20330fe4c355e.
+Estado WIP=1: COMPILED_NOT_RUN para a correção visual. Executar apenas com o
+Sandbox já operacional, reutilizando runtimes e GuestStart, mudando somente
+a identidade do pacote da sonda no launcher. Não reabrir a infraestrutura.
+Aprovações históricas e evidências anteriores preservadas. Não declarar
+PASS visual até inspeção das novas capturas. Proibida integração oficial.

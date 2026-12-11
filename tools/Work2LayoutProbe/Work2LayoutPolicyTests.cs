@@ -47,4 +47,29 @@ internal static class Work2LayoutPolicyTests
                 "navegação preserva o piso dimensional antes de acionar rolagem");
         }
     }
+    internal static void VerifyCompactNavigationBudget(Action<bool, string> check)
+    {
+        const int count = 8;
+        foreach (int fixedHeight in new[] { 8, 42, 60 })
+        foreach (int desired in new[] { 40, 58, 75 })
+        foreach (int minimum in new[] { 32, 44, 62 })
+        foreach (int footer in new[] { 0, 39 })
+        {
+            for (int available = 200; available <= 800; available += 5)
+            {
+                var p = V269LayoutPolicy.FitNavigationRows(available, fixedHeight, count, desired, minimum, footer);
+                bool footerFits = footer > 0 && available >= fixedHeight + count * minimum + footer;
+                check(p.RowHeight >= minimum && p.RowHeight <= Math.Max(minimum, desired) &&
+                    p.Footer == footerFits && p.RequiredHeight == fixedHeight + count*p.RowHeight + (footerFits?footer:0) &&
+                    p.Scroll == (available < fixedHeight + count*minimum),
+                    "Navigation prioritizes complete labels and actions before optional footer.");
+            }
+        }
+        var compact = V269LayoutPolicy.FitNavigationRows(425, 9, count, 65, 42, 44);
+        check(!compact.Scroll && compact.Footer && compact.RequiredHeight <= 425, "Compact row budget fits 425 px viewport.");
+        var noFooter = V269LayoutPolicy.FitNavigationRows(365, 9, count, 65, 42, 44);
+        check(!noFooter.Scroll && !noFooter.Footer, "Optional footer is omitted before scrolling actions.");
+        var fallback = V269LayoutPolicy.FitNavigationRows(300, 9, count, 65, 42, 44);
+        check(fallback.Scroll && !fallback.Footer && fallback.RequiredHeight == 345, "Scroll retains complete minimum rows.");
+    }
 }

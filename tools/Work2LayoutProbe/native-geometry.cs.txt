@@ -30,16 +30,42 @@ internal static class Work2NativeGeometry
         int checks = 0;
         void Check(bool ok, string label) { checks++; if (!ok) failures.Add(label); }
         void Pump(Form form) { Application.DoEvents(); form.Update(); Application.DoEvents(); }
-        void InspectBar(Control bar, string key)
+        void InspectNavigation(V269Shell nav, string key)
         {
-            var visible = bar.Controls.Cast<Control>().Where(c => c.Visible).ToArray();
-            Check(visible.Length >= 2, key + ": missing visible controls");
-            foreach (var c in visible)
-                Check(c.Width > 0 && c.Height > 0 && bar.ClientRectangle.Contains(c.Bounds),
-                    key + ": clipped " + c.Name + " " + c.Bounds);
-            for (int i = 0; i < visible.Length; i++)
-            for (int j = i + 1; j < visible.Length; j++)
-                Check(!visible[i].Bounds.IntersectsWith(visible[j].Bounds), key + ": overlap " + visible[i].Name + "/" + visible[j].Name);
+            var sidebar = (Panel)Find(nav, "V269Sidebar");
+            var viewport = Find(nav, "V269NavigationViewport");
+            var layout = Find(nav, "V269Navigation");
+            var scroll = (DarkVScrollBar)Find(nav, "V269NavigationScroll");
+            Check(!sidebar.AutoScroll, key + ": native white scrollbar disabled");
+            Check(layout.Width == viewport.ClientSize.Width, key + ": navigation width matches viewport");
+            Check(scroll.Visible == (layout.Height > viewport.ClientSize.Height), key + ": overflow is explicit");
+            if (scroll.Visible)
+                Check(scroll.MaximumValue >= layout.Height - viewport.ClientSize.Height &&
+                    scroll.BackColor == V269AppTable.ScrollColors(nav.Theme).Track,
+                    key + ": themed overflow and complete extent");
+            var buttons = new List<Button>();
+            foreach (var page in Enum.GetValues<V269Page>())
+            {
+                var button = (Button)Find(nav, "V269Nav" + page);
+                buttons.Add(button);
+                var text = nav.NavigationTextBounds(page);
+                using var bold = new Font(button.Font, FontStyle.Bold);
+                var flags = TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding;
+                int longest = button.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Max(word =>
+                    TextRenderer.MeasureText(word, bold, Size.Empty, flags | TextFormatFlags.SingleLine).Width);
+                int height = TextRenderer.MeasureText(button.Text, bold, new Size(text.Width, 32767), flags | TextFormatFlags.WordBreak).Height;
+                Check(button.Width > 0 && button.Height > 0 && button.ClientRectangle.Contains(text) &&
+                    longest <= text.Width && height <= text.Height, key + ": clipped label " + button.Text + " " + text);
+                Check(button.Left >= 0 && button.Right <= layout.Width, key + ": clipped row horizontally " + button.Text);
+                if (!scroll.Visible || page == nav.SelectedPage)
+                {
+                    var bounds = new Rectangle(button.Left + layout.Left, button.Top + layout.Top, button.Width, button.Height);
+                    Check(viewport.ClientRectangle.Contains(bounds), key + ": row outside viewport " + button.Text);
+                }
+            }
+            for (int i = 0; i < buttons.Count; i++)
+            for (int j = i + 1; j < buttons.Count; j++)
+                Check(!buttons[i].Bounds.IntersectsWith(buttons[j].Bounds), key + ": rows overlap");
         }
         Control Find(Control root, string name) => root.Controls.Find(name, true).Single();
         try
@@ -53,7 +79,7 @@ internal static class Work2NativeGeometry
             form.Show(); Pump(form);
             double startupMs = clock.Elapsed.TotalMilliseconds;
             var nav = (V269Shell)Find(form, "V269Shell");
-            var pages = Enum.GetValues<V269Page>();
+            var pages = new[] { V269Page.Inicio, V269Page.Aplicativos, V269Page.Sistema, V269Page.Configuracoes };
             var identity = new Dictionary<V269Page, Control>();
             var first = new Dictionary<V269Page, double>();
             var inventory = (List<ProgramEntry>)typeof(MainForm).GetField("_installed", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(form)!;
@@ -80,16 +106,8 @@ internal static class Work2NativeGeometry
                     double revisitMs = clock.Elapsed.TotalMilliseconds;
                     string key = $"{scale}-{font}-{page}";
                     var view = nav.PageContent(page)!;
-                    Check(ReferenceEquals(view, identity[page]) && view.Visible, key + ": view identity/visibility");
-                    Check(view.Width > 0 && view.Height > 0, key + ": empty view");
+                    InspectNavigation(nav, key);
                     var screen = Screen.FromControl(form);
-                    Check(screen.WorkingArea.Contains(form.Bounds), key + ": outside work area");
-                    if (page == V269Page.Aplicativos) InspectBar(Find(view, "V269AppsToolbar"), key);
-                    if (page == V269Page.Sistema)
-                    {
-                        var search = Find(view, "WindowsUpdateExplicitSearch");
-                        InspectBar(search.Parent!, key);
-                    }
                     string? screenshot = null;
                     // Capture only the test window in a dedicated, unobstructed interactive desktop.
                     var bounds = form.RectangleToScreen(form.ClientRectangle);
@@ -108,8 +126,8 @@ internal static class Work2NativeGeometry
                 }
             }
             File.WriteAllText(Path.Combine(output, "result.json"), JsonSerializer.Serialize(new {
-                status = failures.Count == 0 ? "PASS_GEOMETRY" : "FAIL_OR_INCOMPLETE", checks, failures, startupMs, rows,
-                scope = "Synthetic services-disabled session; actual Windows screen capture; geometry only, screenshots require visual inspection; not productive startup benchmark"
+                status = failures.Count == 0 ? "PASS_SIDEBAR_GEOMETRY" : "FAIL_OR_INCOMPLETE", checks, failures, startupMs, rows,
+                scope = "Focal sidebar validation; actual Windows screen capture; measure complete words, wrapped height, viewport and themed overflow; visual inspection still required; not a productive startup benchmark"
             }, new JsonSerializerOptions { WriteIndented = true }));
             return failures.Count == 0 ? 0 : 1;
         }

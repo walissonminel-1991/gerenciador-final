@@ -28,6 +28,17 @@ internal sealed partial class V269AdaptiveToolbar
 
 internal static class V269LayoutPolicy
 {
+    // Keep the navigation actions visible before allocating space to the optional footer.
+    internal static (int RowHeight, int RequiredHeight, bool Scroll, bool Footer) FitNavigationRows(
+        int available, int fixedHeight, int count, int desiredRow, int minimumRow, int footerHeight)
+    {
+        bool footer = footerHeight > 0 && fixedHeight + count * minimumRow + footerHeight <= available;
+        int fixedBudget = fixedHeight + (footer ? footerHeight : 0);
+        int row = Math.Max(minimumRow, Math.Min(desiredRow, (available - fixedBudget) / count));
+        int required = fixedBudget + count * row;
+        return (row, required, required > available, footer);
+    }
+
     internal static (int RowHeight, int RequiredHeight, bool Scroll) NavigationViewport(
         int available, int fixedHeight, int count, int requestedRow, int minimumRow)
     {

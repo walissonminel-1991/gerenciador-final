@@ -981,6 +981,9 @@ internal sealed class V269Shell : UserControl
     private readonly TableLayoutPanel _columns;
     private readonly TableLayoutPanel _navigationLayout;
     private readonly Panel _sidebar;
+    private readonly Panel _navigationViewport;
+    private readonly DarkVScrollBar _navigationScroll = new() { Name = "V269NavigationScroll", Dock = DockStyle.Right, Visible = false, AccessibleName = "Rolagem da navegação principal" };
+    private readonly WheelDeltaAccumulator _navigationWheel = new();
     private readonly Label _homeCopyright;
     private readonly Panel _homeNavRule;
     private readonly Panel _bodyHost;
@@ -1045,6 +1048,7 @@ internal sealed class V269Shell : UserControl
             ApplyDimensions();
         };
         _navigationLayout.Controls.Add(toggle, 0, Pages.Length);
+        toggle.Enter += (_, _) => { if (toggle.Parent == _navigationLayout) RevealNavigationButton(toggle); };
         ApplyDimensions();
     }
 
@@ -1112,7 +1116,28 @@ internal sealed class V269Shell : UserControl
             TextAlign = ContentAlignment.MiddleLeft, AutoEllipsis = true, Visible = false
         };
         _navigationLayout.Controls.Add(_homeCopyright, 0, Pages.Length + 3);
-        _sidebar.Controls.Add(_navigationLayout);
+        _navigationViewport = new Panel { Name = "V269NavigationViewport", Dock = DockStyle.Fill,
+            BackColor = Color.Transparent, Margin = Padding.Empty, TabStop = false };
+        _navigationViewport.Controls.Add(_navigationLayout);
+        _sidebar.Controls.Add(_navigationViewport);
+        _sidebar.Controls.Add(_navigationScroll);
+        _navigationScroll.BringToFront();
+        _navigationScroll.ValueChanged += (_, _) => _navigationLayout.Top = -_navigationScroll.Value;
+        _navigationViewport.SizeChanged += (_, _) => FitNavigationViewport();
+        void ScrollNavigation(object? sender, MouseEventArgs e)
+        {
+            if (!_navigationScroll.Visible || e is HandledMouseEventArgs { Handled: true }) return;
+            int notches = _navigationWheel.Consume(e.Delta);
+            if (notches != 0) _navigationScroll.Value -= notches * Math.Max(1, _navigationRowHeight);
+            if (e is HandledMouseEventArgs handled) handled.Handled = true;
+        }
+        _navigationViewport.MouseWheel += ScrollNavigation;
+        _navigationLayout.MouseWheel += ScrollNavigation;
+        foreach (var button in _navigation.Values)
+        {
+            button.MouseWheel += ScrollNavigation;
+            button.Enter += (_, _) => RevealNavigationButton(button);
+        }
 
         _content = new V269HomeSurfacePanel(false) { Name = "V269Main", Dock = DockStyle.Fill, Margin = new Padding(0, 0, 7, 0) };
         var central = new TableLayoutPanel
@@ -1295,6 +1320,7 @@ internal sealed class V269Shell : UserControl
             }
             finally { _selectingPage = false; }
             ApplyDimensions();
+            RevealNavigationButton(_navigation[page]);
             // Expor a view somente depois da reconciliação de dimensões evita
             // erase/paint intermediário em bounds da página anterior.
             RefreshVisiblePage();
@@ -1413,9 +1439,8 @@ internal sealed class V269Shell : UserControl
         get
         {
             int windowWidth = LayoutWindowWidth;
-            int sidebarCss = windowWidth <= 1040 ? 175 : windowWidth <= 1250 ? 195 : 236;
-            return windowWidth <= 1040 || ClientSize.Width <
-                V269VisualTokens.Scale(sidebarCss + 11 + 18 + 26 + 25 + 210 + 360, InterfaceScalePercent);
+            return windowWidth <= 1040 || ClientSize.Width < NavigationSidebarWidth() +
+                V269VisualTokens.Scale(18 + 26 + 25 + 210 + 360, InterfaceScalePercent);
         }
     }
 
@@ -1468,25 +1493,83 @@ internal sealed class V269Shell : UserControl
         else if (identityChanged) _homeGlyph.Invalidate();
     }
 
-    private (int Width, int Dpi, int Scale, Font Font, int Height)? _navigationMeasure;
-
-    private int NavigationMinimumRowHeight(int width)
+    private (int Dpi, int Scale, Font Font, int Width)? _navigationWordMeasure;
+    private readonly Dictionary<(int Width, int Dpi, int Scale, Font Font, bool Compact), int> _navigationRowMeasures = new();
+    private int _navigationContentHeight, _navigationRowHeight;
+    private bool _navigationUsesScroll, _fittingNavigationViewport;
+    private int NavigationPx(int value) => V269AppTable.Scale(value, InterfaceScalePercent, DeviceDpi);
+    private int NavigationWordWidth()
     {
         var font = _navigation.Values.First().Font;
-        if (_navigationMeasure is { } cached && cached.Width == width &&
-            cached.Dpi == DeviceDpi && cached.Scale == InterfaceScalePercent &&
-            ReferenceEquals(cached.Font, font)) return cached.Height;
-        int S(int n) => V269AppTable.Scale(n, InterfaceScalePercent, DeviceDpi);
-        // Mesmo cálculo do ícone e do espaço de texto usados na pintura.
-        // Medir todos em negrito: a seleção não pode alterar o tamanho da linha.
-        int textWidth = Math.Max(1, width - S(9) - S(36) - S(8) - S(12));
+        if (_navigationWordMeasure is { } cached && cached.Dpi == DeviceDpi &&
+            cached.Scale == InterfaceScalePercent && ReferenceEquals(cached.Font, font)) return cached.Width;
         using var bold = new Font(font, FontStyle.Bold);
-        int textHeight = _navigation.Values.Max(b =>
-            TextRenderer.MeasureText(b.Text, bold, new Size(textWidth, 32767),
-                TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.WordBreak).Height);
-        int height = Math.Max(S(28), textHeight + S(4)) + 2;
-        _navigationMeasure = (width, DeviceDpi, InterfaceScalePercent, font, height);
+        int width = _navigation.Values.SelectMany(b => b.Text.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+            .Max(word => TextRenderer.MeasureText(word, bold, Size.Empty,
+                TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding).Width) + 2;
+        _navigationWordMeasure = (DeviceDpi, InterfaceScalePercent, font, width);
+        _navigationRowMeasures.Clear();
+        return width;
+    }
+
+    private int NavigationSidebarWidth()
+    {
+        int S(int n) => V269VisualTokens.Scale(n, InterfaceScalePercent);
+        int css = LayoutWindowWidth <= 1040 ? 175 : LayoutWindowWidth <= 1250 ? 195 : 236;
+        // Reserve the longest complete word even in the fallback scroll viewport.
+        return Math.Max(S(css + 11), S(11) + S(8)*2 + 2 + 12 +
+            NavigationWordWidth() + NavigationPx(6) + NavigationPx(24) + NavigationPx(6) + NavigationPx(6));
+    }
+
+    private int NavigationMinimumRowHeight(int width, bool compact)
+    {
+        var font = _navigation.Values.First().Font;
+        var key = (width, DeviceDpi, InterfaceScalePercent, font, compact);
+        if (_navigationRowMeasures.TryGetValue(key, out int cached)) return cached;
+        int S(int n) => NavigationPx(n);
+        int textWidth = Math.Max(1, width - (compact ? S(6)+S(24)+S(6)+S(6) : S(9)+S(36)+S(8)+S(4)));
+        using var bold = new Font(font, FontStyle.Bold);
+        int textHeight = _navigation.Values.Max(b => TextRenderer.MeasureText(b.Text, bold, new Size(textWidth, 32767),
+            TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding | TextFormatFlags.WordBreak).Height);
+        int height = Math.Max(compact ? S(24)+S(8) : S(36)+S(10), textHeight + S(6)) + 2;
+        if (_navigationRowMeasures.Count >= 16) _navigationRowMeasures.Clear();
+        _navigationRowMeasures[key] = height;
         return height;
+    }
+
+    private void FitNavigationViewport()
+    {
+        if (_navigationContentHeight <= 0 || _fittingNavigationViewport) return;
+        _fittingNavigationViewport = true;
+        try
+        {
+            int height = Math.Max(1, _navigationViewport.ClientSize.Height);
+            if (_navigationUsesScroll)
+            {
+                _navigationLayout.Dock = DockStyle.None;
+                _navigationScroll.SetMetrics(_navigationContentHeight, height);
+                var bounds = new Rectangle(0, -_navigationScroll.Value,
+                    Math.Max(1, _navigationViewport.ClientSize.Width), _navigationContentHeight);
+                if (_navigationLayout.Bounds != bounds) _navigationLayout.Bounds = bounds;
+            }
+            else
+            {
+                _navigationScroll.SetMetrics(0, height);
+                if (_navigationLayout.Dock != DockStyle.Fill) _navigationLayout.Dock = DockStyle.Fill;
+            }
+        }
+        finally { _fittingNavigationViewport = false; }
+    }
+
+    internal Rectangle NavigationTextBounds(V269Page page) => _navigation[page].TextBounds();
+
+    private void RevealNavigationButton(Control button)
+    {
+        if (!_navigationUsesScroll || button.Parent != _navigationLayout) return;
+        int offset = _navigationScroll.Value;
+        int height = _navigationViewport.ClientSize.Height;
+        if (button.Top < offset) _navigationScroll.Value = button.Top;
+        else if (button.Bottom > offset + height) _navigationScroll.Value = button.Bottom - height;
     }
 
     internal static (int RowHeight, int RequiredHeight, bool Scroll) NavigationViewport(
@@ -1507,14 +1590,13 @@ internal sealed class V269Shell : UserControl
         int S(int n) => V269VisualTokens.Scale(n, InterfaceScalePercent);
         // O breakpoint nominal não basta quando a escala consome a área útil.
         // Reservar a largura mínima do corpo, painel, divisor e paddings.
-        int sidebarCss = windowWidth <= 1040 ? 175 : windowWidth <= 1250 ? 195 : 236;
-        bool splitCompact = UsesCompactSplit;
         if (_homeGeometry != home)
         {
             _homeGeometry = home;
             _appliedTextScale = 0;
         }
         ApplyFonts();
+        bool splitCompact = UsesCompactSplit;
         ApplyHomeSurfaces(home);
         // SelectPage já preparou a identidade do destino antes de
         // revelar a view; resize/tema fora da transição mantêm o percurso.
@@ -1592,7 +1674,7 @@ internal sealed class V269Shell : UserControl
         if (home)
         {
             // As medidas CSS já incluem borda e padding da barra lateral.
-            sidebar = S(sidebarCss + 11);
+            sidebar = NavigationSidebarWidth();
             _columns.Padding = new Padding(S(9));
             _sidebar.Margin = new Padding(0, 0, S(11), 0);
             _content.Margin = new Padding(0,0,showRight&&!split?S(10):0,0);
@@ -1617,47 +1699,45 @@ internal sealed class V269Shell : UserControl
             ruleRow = Pages.Length + 1, settingsRow = Pages.Length + 2,
             copyrightRow = Pages.Length + 3;
         int available = Math.Max(1, ClientSize.Height - _columns.Padding.Vertical -
-            _navigationLayout.Padding.Vertical);
+            _sidebar.Padding.Vertical - _navigationLayout.Padding.Vertical);
         bool compactHome = home && windowWidth <= 850;
         int copyrightHeight = compactHome ? S(31) : S(39);
         bool footerFits = home && available >= S(compactHome ? 455 : 500);
-        int toggleHeight = _paneToggle?.Visible == true && _paneToggle.Parent == _navigationLayout ? S(34) : 0;
-        if (home)
-        {
-            int desired = windowWidth <= 1250 ? 58 : 60;
-            int fixedHeight = toggleHeight + S(8) + (footerFits ? copyrightHeight : 0);
-            navHeight = Math.Min(desired, Math.Max(20, (int)Math.Floor(
-                Math.Max(1, available - fixedHeight) * 100d / InterfaceScalePercent / Pages.Length)));
-        }
+        int toggleHeight = _paneToggle?.Visible == true && _paneToggle.Parent == _navigationLayout ?
+            Math.Max(S(34), _paneToggle.Font.Height + 12) : 0;
         int rowPixels = S(navHeight);
+        bool compactNavigation = false;
         if (home)
         {
-            int viewportHeight = Math.Max(1, available - _sidebar.Padding.Vertical);
-            int fixedHeight = toggleHeight + S(8) + (footerFits ? copyrightHeight : 0);
-            int buttonWidth = Math.Max(1, sidebar - _sidebar.Margin.Horizontal -
+            int fixedHeight = toggleHeight + S(8);
+            int widthBudget = Math.Max(1, sidebar - _sidebar.Margin.Horizontal -
                 _sidebar.Padding.Horizontal - _navigationLayout.Padding.Horizontal);
-            var plan = NavigationViewport(viewportHeight, fixedHeight, Pages.Length,
-                rowPixels, NavigationMinimumRowHeight(buttonWidth));
+            int desired = S(windowWidth <= 1250 ? 58 : 60);
+            int word = NavigationWordWidth();
+            int normalChrome = NavigationPx(9)+NavigationPx(36)+NavigationPx(8)+NavigationPx(4);
+            int normalMin = NavigationMinimumRowHeight(widthBudget, false);
+            compactNavigation = widthBudget - normalChrome < word ||
+                fixedHeight + Pages.Length * normalMin > available;
+            int minimum = compactNavigation ? NavigationMinimumRowHeight(widthBudget, true) : normalMin;
+            var plan = V269LayoutPolicy.FitNavigationRows(available, fixedHeight, Pages.Length,
+                desired, minimum, footerFits ? copyrightHeight : 0);
             if (plan.Scroll)
-                plan = NavigationViewport(viewportHeight, fixedHeight, Pages.Length,
-                    rowPixels, NavigationMinimumRowHeight(Math.Max(1, buttonWidth - SystemInformation.VerticalScrollBarWidth)));
+            {
+                compactNavigation = true;
+                minimum = NavigationMinimumRowHeight(Math.Max(1, widthBudget - 12), true);
+                plan = V269LayoutPolicy.FitNavigationRows(available, fixedHeight, Pages.Length,
+                    desired, minimum, 0);
+            }
             rowPixels = plan.RowHeight;
-            if (plan.Scroll)
-            {
-                int height = plan.RequiredHeight + _navigationLayout.Padding.Vertical;
-                if (!_sidebar.AutoScroll) _sidebar.AutoScroll = true;
-                if (_navigationLayout.Dock != DockStyle.Top) _navigationLayout.Dock = DockStyle.Top;
-                if (_navigationLayout.Height != height) _navigationLayout.Height = height;
-                var extent = new Size(0, height + _sidebar.Padding.Vertical);
-                if (_sidebar.AutoScrollMinSize != extent) _sidebar.AutoScrollMinSize = extent;
-            }
-            else if (_sidebar.AutoScroll)
-            {
-                _sidebar.AutoScrollPosition = Point.Empty;
-                _sidebar.AutoScrollMinSize = Size.Empty;
-                _sidebar.AutoScroll = false;
-                _navigationLayout.Dock = DockStyle.Fill;
-            }
+            footerFits = plan.Footer;
+            _navigationRowHeight = rowPixels;
+            _navigationContentHeight = plan.RequiredHeight + _navigationLayout.Padding.Vertical;
+            _navigationUsesScroll = plan.Scroll;
+            _navigationScroll.ApplyAppScrollTheme(Theme);
+            _navigationScroll.Visible = plan.Scroll;
+            FitNavigationViewport();
+            if (_paneToggle is { } paneToggle && paneToggle.Parent == _navigationLayout && toggleHeight > 0)
+                paneToggle.Height = toggleHeight - paneToggle.Margin.Vertical;
         }
         var settings = _navigation[V269Page.Configuracoes];
         _navigationLayout.SuspendLayout();
@@ -1699,7 +1779,7 @@ internal sealed class V269Shell : UserControl
         var navigationPalette = V269VisualTokens.ForTheme(Theme);
         foreach (var button in _navigation.Values)
         {
-            button.ApplyPresentation(home, InterfaceScalePercent, Theme);
+            button.ApplyPresentation(home, InterfaceScalePercent, Theme, compactNavigation);
             // O botão desenha a superfície do menu explicitamente.
             button.BackColor = !home && button.IsSelected ? navigationPalette.Selection : navigationPalette.Sidebar;
         }
@@ -1756,8 +1836,7 @@ internal sealed class V269Shell : UserControl
         }
         if(placement==1)
         {
-            int sidebarCss=LayoutWindowWidth<=1250?195:236;
-            int available=Math.Max(1,ClientSize.Width-S(sidebarCss+11+18+26));
+            int available=Math.Max(1,ClientSize.Width-NavigationSidebarWidth()-S(18+26));
             // Limitar o painel antes de consumir o espaço mínimo da view principal.
             int capacity=Math.Max(1,available-S(25)-S(360));
             int width=Math.Min(S(_appPaneWidth),Math.Min(capacity,Math.Max(S(210),(int)(available*.45))));
@@ -1787,7 +1866,7 @@ internal sealed class V269Shell : UserControl
         if (home)
         {
             _columns.BackColor = V269VisualTokens.WorkspaceBase(Theme);
-            _navigationLayout.BackColor = Color.Transparent;
+            _navigationViewport.BackColor = _navigationLayout.BackColor = Color.Transparent;
             _centralLayout.BackColor = _headingLayout.BackColor = _bodyHost.BackColor = Color.Transparent;
             _pageTitle.ForeColor = ColorTranslator.FromHtml(Theme switch {
                 V269Theme.Dark => "#dce0e4", V269Theme.Claro => "#17374c", _ => "#e4edf6" });
@@ -1797,7 +1876,7 @@ internal sealed class V269Shell : UserControl
         else
         {
             _columns.BackColor = palette.Background;
-            _navigationLayout.BackColor = palette.Sidebar;
+            _navigationViewport.BackColor = _navigationLayout.BackColor = palette.Sidebar;
             _centralLayout.BackColor = _headingLayout.BackColor = _bodyHost.BackColor = palette.Content;
             _pageTitle.ForeColor = palette.Text;
             _pageSubtitle.ForeColor = palette.SecondaryText;
@@ -1884,6 +1963,7 @@ internal sealed class V269Shell : UserControl
         private Color IconColor;
         private bool HomePresentation;
         private int HomeScale = 100;
+        private bool CompactNavigation;
         private V269Theme CurrentTheme;
 
         internal void ApplySelection(bool selected, Color iconColor)
@@ -1895,9 +1975,10 @@ internal sealed class V269Shell : UserControl
             Invalidate();
         }
 
-        internal void ApplyPresentation(bool home, int scale, V269Theme theme)
+        internal void ApplyPresentation(bool home, int scale, V269Theme theme, bool compact = false)
         {
-            if (HomePresentation == home && HomeScale == scale && CurrentTheme == theme) return;
+            if (HomePresentation == home && HomeScale == scale && CurrentTheme == theme && CompactNavigation == compact) return;
+            CompactNavigation = compact;
             HomePresentation = home;
             HomeScale = scale;
             CurrentTheme = theme;
@@ -1965,6 +2046,13 @@ internal sealed class V269Shell : UserControl
         internal static Color HomeIconColor(V269Theme theme, V269Page page, bool selected) =>
             V269VisualTokens.NavigationGlyph(theme,page,selected);
 
+        internal Rectangle TextBounds()
+        {
+            int S(int px) => Math.Max(1, (int)Math.Round(px * HomeScale * DeviceDpi / 9600d));
+            int x = CompactNavigation ? S(6)+S(24)+S(6) : S(9)+S(36)+S(8);
+            return new Rectangle(x, 1, Math.Max(1, Width-x-S(CompactNavigation ? 6 : 4)), Math.Max(1, Height-2));
+        }
+
         private void PaintHomeNavigation(Graphics g)
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
@@ -2001,8 +2089,8 @@ internal sealed class V269Shell : UserControl
                 g.DrawPath(border,shape);
             }
             int S(int px) => Math.Max(1, (int)Math.Round(px * HomeScale * DeviceDpi / 9600d));
-            int iconSize = Math.Min(S(36), Math.Max(S(18), Height - S(10)));
-            var icon = new Rectangle(S(9), (Height-iconSize)/2, iconSize, iconSize);
+            int iconSize = S(CompactNavigation ? 24 : 36);
+            var icon = new Rectangle(S(CompactNavigation ? 6 : 9), (Height-iconSize)/2, iconSize, iconSize);
             using var iconShape = Rounded(icon, 11);
             // Cores efetivas de .nav-item .ic e .nav-item.active .ic,
             // verificadas nos três temas da referência congelada.
@@ -2014,8 +2102,7 @@ internal sealed class V269Shell : UserControl
             var glyph = new Rectangle(icon.X+(icon.Width-glyphSize)/2,icon.Y+(icon.Height-glyphSize)/2,glyphSize,glyphSize);
             V269HomeHeadingIcon.DrawGlyph(g, glyph, Page, HomeIconColor(theme, Page, IsSelected));
             using var textFont = new Font(Font, IsSelected ? FontStyle.Bold : FontStyle.Regular);
-            TextRenderer.DrawText(g, Text, textFont,
-                new Rectangle(icon.Right+S(8), 1, Math.Max(1,Width-icon.Right-S(12)), Math.Max(1,Height-2)),
+            TextRenderer.DrawText(g, Text, textFont, TextBounds(),
                 V269VisualTokens.NavigationPaintInk(theme,IsSelected),
                 TextFormatFlags.WordBreak | TextFormatFlags.VerticalCenter |
                 TextFormatFlags.NoPrefix | TextFormatFlags.NoPadding |
