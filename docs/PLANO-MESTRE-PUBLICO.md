@@ -45,7 +45,7 @@ A integração é feita de forma incremental e verificável:
 | Dimensão | Direção e verificações |
 | --- | --- |
 | Funcionalidade | Reaproveitar os serviços originais; conferir ação por ação, inclusive estados indisponíveis, cancelamento, resultado e histórico. |
-| Desempenho | Meta de navegação abaixo de 5 ms, medindo separadamente seleção, recibo nativo, primeiro quadro apresentado, duração da animação e disponibilidade dos dados. Não confundir um recebimento nativo rápido com apresentação física. |
+| Desempenho | Metas de até 2 ms sem animação e 5 ms com animação até o envio nativo do quadro. Medir separadamente seleção, layout, envio nativo, apresentação física e disponibilidade dos dados. 720p/60 Hz é o piso de compatibilidade, com foco em 1080p e QHD e atenção a computadores modestos. Não confundir um envio nativo rápido com apresentação física. |
 | Interface e acessibilidade | Conferir temas claro, escuro e Azul GF, navegação por teclado, foco, legibilidade, redimensionamento e diferentes escalas de DPI. |
 | Segurança | Limitar operações ao escopo autorizado, preservar dados, validar identidades e integridade, separar leitura de mutação e informar limitações. |
 | Distribuição | Compilação rastreável, manifesto e SHA-256, execução independente em instalação Windows limpa, avaliação de assinatura e antivírus antes de release estável. |

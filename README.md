@@ -4,6 +4,8 @@
 
 **Gratuito · Código aberto · Windows 10/11 x64**
 
+[English version](README.en.md) · [Primeira contribuição / First contribution](CONTRIBUTING.md)
+
 [História e evolução](docs/HISTORIA-E-EVOLUCAO.md) · [Plano Mestre](docs/PLANO-MESTRE-PUBLICO.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md) · [Contribuir](CONTRIBUTING.md) · [Reportar problema](https://github.com/walissonminel-1991/gerenciador-final/issues)
 
 </div>
@@ -14,6 +16,10 @@
 ## O que é o GF?
 
 O Gerenciador Final reúne manutenção, diagnóstico e informações do computador em uma interface que busca ser acessível até para quem não tem experiência técnica. O usuário deve saber o que será alterado, autorizar a operação e compreender seu resultado.
+
+O GF é mantido por [Walisson Minel](https://github.com/walissonminel-1991), que iniciou o projeto de forma independente. Colaborações em documentação, acessibilidade, compatibilidade e testes são bem-vindas, mesmo sem experiência em C# ou WPF.
+
+**[Veja como ajudar em poucos minutos →](CONTRIBUTING.md)** · [Relate um problema](https://github.com/walissonminel-1991/gerenciador-final/issues/new/choose) · [Método de desenvolvimento e evidências](docs/DESENVOLVIMENTO-E-QUALIDADE.md)
 
 | Manutenção | Informações e monitoramento | Segurança e controle |
 | --- | --- | --- |
@@ -50,7 +56,7 @@ O trabalho inclui monitoramento compartilhado de CPU/RAM/GPU; ações de aplicat
 
 ## Nossa direção
 
-- **Fluidez:** consultas pesadas fora da navegação, com meta de troca de abas abaixo de 5 ms a validar até o quadro apresentado.
+- **Fluidez:** consultas pesadas fora da navegação, com metas de 2 ms sem animação e 5 ms com animação até o envio nativo do quadro. A apresentação física é medida separadamente. O objetivo é funcionar a partir de 720p/60 Hz, com foco em 1080p e QHD, inclusive em computadores modestos.
 - **Confiabilidade:** preservar motores, identidades e contratos, sem transformar leituras incompletas em permissões de manutenção.
 - **Independência:** compilar e exportar uma versão Windows x64 do GF que não precise do ambiente de autoria.
 - **Transparência:** distinguir testes de código, compilação, execução real e aprovação de release.
@@ -122,7 +128,9 @@ Se o projeto for aceito, a política será atualizada para registrar o provedor 
 
 ## Como contribuir
 
-Leia [CONTRIBUTING.md](CONTRIBUTING.md) antes de abrir uma contribuição. Relatos de vulnerabilidades devem seguir [SECURITY.md](SECURITY.md). O projeto está sob a [licença MIT](LICENSE), sujeita à revisão final pelo titular do código e dos recursos gráficos antes de sua primeira publicação.
+Comece pelo [guia de contribuição](CONTRIBUTING.md): não é necessário saber programar. Um relato reproduzível com a versão, resolução e comportamento observado já ajuda. Para código, abra uma Issue antes de mudanças grandes e faça PRs pequenos, com evidências. Relatos de vulnerabilidades devem seguir [SECURITY.md](SECURITY.md).
+
+O projeto utiliza a [licença MIT](LICENSE). Licenças de dependências e recursos de terceiros continuam aplicáveis; a candidata WPF passa por auditoria própria antes da publicação.
 
 ## Sobre o nome e o ícone
 
