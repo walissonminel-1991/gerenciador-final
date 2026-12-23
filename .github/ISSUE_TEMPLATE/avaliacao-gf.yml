@@ -1,0 +1,109 @@
+name: Avaliação do GF — Testadores
+description: Questionário de satisfação e sugestões sobre a versão de testes do Gerenciador Final.
+title: "[Testador] Avaliação de usabilidade"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por testar o GF! Esta avaliação leva cerca de dois minutos. Não é preciso saber programar.
+
+        Use este formulário somente depois de testar uma versão oficialmente liberada para avaliação. Não execute operações que alterem o Windows apenas para preencher a pesquisa.
+
+        **Atenção: esta Issue é pública.** Seu nome de usuário GitHub, respostas e anexos poderão ser vistos ou copiados por qualquer pessoa. O relatório GF-DIAG-1 inclui configurações de hardware, Windows, horários e histórico técnico de uso do GF. Leia o TXT antes de compartilhar. Não publique nomes de pessoas, caminhos locais, credenciais, dados pessoais, capturas ou logs brutos. O anexo é opcional; se preferir, compartilhe o diagnóstico apenas por um canal privado combinado com o mantenedor.
+
+        Use o código que aparece ao gerar o diagnóstico. Ele identifica somente aquela exportação, não seu computador ou sua conta.
+  - type: input
+    id: report_code
+    attributes:
+      label: Código da exportação
+      description: Copie os 12 caracteres da linha Código desta exportação, no relatório TXT ou na janela do GF.
+      placeholder: Exemplo A1B2C3D4E5F6
+    validations:
+      required: true
+      min_length: 12
+  - type: dropdown
+    id: satisfaction
+    attributes:
+      label: Qual foi sua satisfação geral?
+      options:
+        - "1 — Muito insatisfeito"
+        - "2 — Insatisfeito"
+        - "3 — Neutro"
+        - "4 — Satisfeito"
+        - "5 — Muito satisfeito"
+    validations:
+      required: true
+  - type: dropdown
+    id: ease
+    attributes:
+      label: Foi fácil encontrar e usar as ferramentas?
+      options:
+        - "1 — Muito difícil"
+        - "2 — Difícil"
+        - "3 — Razoável"
+        - "4 — Fácil"
+        - "5 — Muito fácil"
+    validations:
+      required: true
+  - type: dropdown
+    id: responsiveness
+    attributes:
+      label: Como você percebeu a velocidade e a fluidez do GF?
+      options:
+        - "1 — Muito lento"
+        - "2 — Lento"
+        - "3 — Razoável"
+        - "4 — Rápido"
+        - "5 — Muito rápido"
+        - "Não consegui avaliar"
+    validations:
+      required: true
+  - type: checkboxes
+    id: pages
+    attributes:
+      label: Quais telas você utilizou?
+      description: Marque apenas as que conseguiu explorar. Não execute uma manutenção apenas para responder.
+      options:
+        - label: Início
+        - label: Aplicativos
+        - label: Drivers
+        - label: Limpeza e Desempenho
+        - label: Reparo e Rede
+        - label: Sistema
+        - label: Inicialização
+        - label: Configurações
+  - type: dropdown
+    id: errors
+    attributes:
+      label: O GF apresentou falha, travamento ou texto cortado?
+      options:
+        - "Não percebi"
+        - "Sim"
+        - "Não sei avaliar"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: Se teve dificuldade, em que tela ou ação aconteceu?
+      description: Descreva em suas palavras, sem dados privados. Não é necessário enviar imagens ou logs.
+  - type: textarea
+    id: suggestions
+    attributes:
+      label: O que você gostou e o que gostaria que mudasse?
+      description: Sugestões livres; não inclua dados pessoais.
+  - type: upload
+    id: diagnostic_attachment
+    attributes:
+      label: Anexar diagnóstico GF-DIAG-1 (opcional)
+      description: Se quiser tornar o diagnóstico público, selecione apenas o TXT gerado pelo botão Gerar diagnóstico, já revisado. Ele inclui o histórico técnico de uso do GF. Não envie logs brutos nem outros arquivos. O código deve corresponder ao relatório acima.
+    validations:
+      required: false
+      accept: ".txt"
+  - type: checkboxes
+    id: public_notice
+    attributes:
+      label: Divulgação da avaliação
+      options:
+        - label: Entendo que meu nome de usuário, respostas e qualquer anexo ficarão públicos. Se optar por anexar o GF-DIAG-1, revisei o arquivo e concordo com a divulgação das informações técnicas; não incluirei dados pessoais ou logs brutos.
+          required: true
