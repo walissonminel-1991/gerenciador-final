@@ -19,6 +19,7 @@ Avanços do trabalho em andamento:
 
 **Próximo marco:** concluir a integração e homologar um único pacote Windows x64 independente, com procedência, hashes, fidelidade visual, segurança e desempenho medido até a apresentação do quadro. A publicação será feita apenas quando as verificações exigidas forem atendidas.
 
+- **[Plano Mestre público — visão, arquitetura e critérios](docs/PLANO-MESTRE-PUBLICO.md)**
 - [Roadmap atualizado](docs/ROADMAP.md)
 - [Histórico de desenvolvimento](CHANGELOG.md)
 - [Revisão pública anterior da interface WinForms (PR #113, rascunho)](https://github.com/walissonminel-1991/gerenciador-final/pull/113)

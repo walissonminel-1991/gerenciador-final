@@ -1,5 +1,7 @@
 # GERENCIADOR FINAL — progresso verificável
 
+A visão de longo prazo, arquitetura e critérios de evolução estão no [Plano Mestre público](PLANO-MESTRE-PUBLICO.md).
+
 ## Roadmap em andamento — 22/12/2026
 
 A interface da próxima geração está em reconstrução WPF, e o código nesta branch pública continua sendo a candidata WinForms anterior. Os checkpoints históricos abaixo descrevem aquela base, não a proporção concluída da nova geração.
