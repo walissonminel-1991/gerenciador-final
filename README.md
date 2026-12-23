@@ -2,11 +2,30 @@
 
 **Ferramenta gratuita e de código aberto para Windows 10/11 x64**, destinada a tornar tarefas de manutenção de aplicativos e do sistema mais compreensíveis para pessoas sem experiência técnica.
 
-![Prévia da identidade visual GF](Assets/GerenciadorFinal-preview.png)
+![Prévia histórica da identidade visual GF](Assets/GerenciadorFinal-preview.png)
 
-**Versão do código em desenvolvimento:** v5.13.11.0 CANDIDATA · **[Histórico de versões](CHANGELOG.md)** · **Estado:** testes automatizados; não é uma versão estável nem aprovada pelo AVG.
+**Código desta branch pública:** v5.13.11.0 CANDIDATA (WinForms) · **[Histórico de versões e desenvolvimento](CHANGELOG.md)** · **Estado:** não é uma versão estável nem aprovada pelo AVG.
 
-## Recursos
+## Desenvolvimento atual — 22 de dezembro de 2026
+
+O Gerenciador Final continua em desenvolvimento ativo. A próxima geração da interface foi reconstruída em **WPF**, com foco em responsividade, acessibilidade e preservação dos motores de manutenção existentes. A candidata em desenvolvimento ainda não está disponível nesta branch nem nos downloads públicos.
+
+Avanços do trabalho em andamento:
+
+- Reconstrução da navegação e das áreas de manutenção, com consultas pesadas fora da troca de abas e painel contextual para confirmação, progresso, cancelamento antes da execução e histórico de operações.
+- Reintegração das fontes de inventário e monitoramento de CPU, RAM e GPU, com dados indisponíveis apresentados como N/D em vez de estimativas.
+- Reintegração controlada de operações de aplicativos Win32/MSIX, drivers elegíveis, inicialização, Windows Update, limpeza seletiva, otimização individual de volumes, diagnósticos e reparo. As operações continuam condicionadas à identidade do alvo, às permissões e à confirmação.
+- Evolução da compilação e dos testes automatizados: até esta data, uma linha de desenvolvimento acumulou **365 verificações** de integração, contratos e regressões (incluindo casos sintéticos), e compilação cruzada sem erros ou avisos. Isso não é um resultado da branch pública atual, nem comprova execução gráfica ou homologação Windows da candidata consolidada.
+
+**Próximo marco:** concluir a integração e homologar um único pacote Windows x64 independente, com procedência, hashes, fidelidade visual, segurança e desempenho medido até a apresentação do quadro. A publicação será feita apenas quando as verificações exigidas forem atendidas.
+
+- [Roadmap atualizado](docs/ROADMAP.md)
+- [Histórico de desenvolvimento](CHANGELOG.md)
+- [Revisão pública anterior da interface WinForms (PR #113, rascunho)](https://github.com/walissonminel-1991/gerenciador-final/pull/113)
+
+A imagem acima e os recursos abaixo documentam a base pública anterior, não a aparência final da nova interface.
+
+## Recursos da base pública
 
 - Inventário independente do catálogo de atualizações (Win32 e MSIX/Store), busca de versões por RuckZuck e fontes oficiais HTTPS com identidade de produto/editor, ações de atualização verificadas e desinstalação com confirmação.
 - Limpeza seletiva de arquivos temporários, Lixeira e caches, com informações de unidades e otimização pelo Windows.

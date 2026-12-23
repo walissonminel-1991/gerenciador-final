@@ -1,5 +1,30 @@
 # GERENCIADOR FINAL — progresso verificável
 
+## Roadmap em andamento — 22/12/2026
+
+A interface da próxima geração está em reconstrução WPF, e o código nesta branch pública continua sendo a candidata WinForms anterior. Os checkpoints históricos abaixo descrevem aquela base, não a proporção concluída da nova geração.
+
+| Frente | Estado nesta data |
+| --- | --- |
+| Interface WPF e navegação | Reconstruída; ajustes e validação comparativa ainda em andamento. |
+| Início, Monitor e fontes de hardware | Reintegração e verificação de contratos em andamento; dados não comprovados devem permanecer N/D. |
+| Motores de manutenção | Reintegração em andamento, reutilizando operações e guardas existentes; compilação cruzada e testes automatizados avançaram. |
+| Entrega independente | Consolidar e exportar pacote Windows x64 a partir do fluxo de compilação do projeto; validar procedência e execução sem ferramentas de desenvolvimento. |
+| Homologação | Pendente para o candidato consolidado: operações, fidelidade, acessibilidade, desempenho e segurança em ambiente Windows autorizado. |
+| Publicação | Pendente de homologação e preservação das condições de segurança e licença. |
+
+### Critérios para a próxima entrega
+
+- [ ] Concluir a ligação de funções e sensores aos controles da nova interface, preservando identidades e confirmações originais.
+- [ ] Validar os fluxos de revisão, cancelamento, resultado e histórico de cada operação; não confundir consulta ou fixture com execução real.
+- [ ] Comparar a interface em resoluções e escalas representativas; distinguir tempo de seleção, recibo nativo, quadro apresentado e disponibilidade de dados.
+- [ ] Gerar um pacote Windows x64 independente com manifesto de build, revisão exata das fontes, SHA-256 e instruções.
+- [ ] Executar e verificar o mesmo pacote em Windows limpo, registrar limitações e revisar a situação de assinatura e antivírus antes de publicar.
+
+A linha de desenvolvimento registrou 365 verificações cumulativas de integração, contratos e regressões e compilação cruzada sem erros ou avisos. A homologação nativa é um marco separado. Nenhum resultado desta atualização deve ser interpretado como aprovação de uma operação real ou garantia de desempenho.
+
+O plano anterior segue abaixo como histórico de desenvolvimento, mantendo as evidências e pendências de segurança.
+
 ## Complemento de desenvolvimento — v5.13.11.0 CANDIDATA (20/10/2026)
 
 O marcador original de 30/45 checkpoints (67%) permanece inalterado: testes de código e aprovação em hardware real não são equivalentes. A partir de v5.13.10.19, novas entregas em branches de desenvolvimento incluem revisão de resíduos do Driver Booster, diagnóstico de AVG/MSIX, painel de RAM e otimização conservadora de cache do próprio aplicativo, SHA-256 e identificação versionada de pacotes.

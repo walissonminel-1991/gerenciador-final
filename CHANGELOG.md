@@ -1,5 +1,17 @@
 # Histórico de versões — Gerenciador Final
 
+## Desenvolvimento não publicado — 22/12/2026
+
+Esta entrada registra o progresso de manutenção posterior à candidata pública v5.13.11.0; **não anuncia uma release** e não altera a versão do código desta branch.
+
+- Reconstrução da interface em WPF para reduzir o custo da navegação, preservando os motores e contratos funcionais do Gerenciador Final.
+- Evolução de Início e Monitor com fontes de hardware compartilhadas e identificação de dados indisponíveis; integração de ações de aplicativos, drivers, inicialização, Windows Update, limpeza, reparo e energia.
+- Recuperação do painel integrado de confirmação, progresso e histórico, com revalidação de identidade, escopo e permissões antes de operações administrativas.
+- Verificações acumuladas em uma linha de desenvolvimento: 365 verificações de integração/contratos e casos sintéticos; compilação cruzada sem erros ou avisos. Esses resultados não equivalem à homologação do executável final.
+- Pendentes: conclusão da integração, fidelidade visual, medição de apresentação física, validação das operações no Windows, auditoria de segurança, procedência do pacote e entrega oficial. Não é declarada aprovação pelo AVG, assinatura digital ou estabilidade pública.
+
+O histórico da base pública está preservado abaixo.
+
 ## v5.13.11.0 CANDIDATA — novas fontes e consolidação para GitHub
 - Quatro novas consultas oficiais somente leitura: ShareX, HandBrake, Rufus e qBittorrent. URLs fixas GitHub Releases; nomes e editores conferidos em catálogo interno antes da chamada. Nenhuma instalação automática habilitada pelas novas fontes.
 - Regressões com fontes simuladas: candidatos, versões oficiais, falso editor, nomes parecidos, cache, pré-lançamento, falha de provedor e fusão sem duplicar linhas.
