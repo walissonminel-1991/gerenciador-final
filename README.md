@@ -1,30 +1,66 @@
-# Gerenciador Final · GF
+<div align="center">
 
-**Ferramenta gratuita e de código aberto para Windows 10/11 x64**, destinada a tornar tarefas de manutenção de aplicativos e do sistema mais compreensíveis para pessoas sem experiência técnica.
+<img src="Assets/GF-public-banner.svg" alt="Gerenciador Final — manutenção do Windows com clareza e controle" width="100%" />
 
-![Prévia histórica da identidade visual GF](Assets/GerenciadorFinal-preview.png)
+**Gratuito · Código aberto · Windows 10/11 x64**
 
-**Código desta branch pública:** v5.13.11.0 CANDIDATA (WinForms) · **[Histórico de versões e desenvolvimento](CHANGELOG.md)** · **Estado:** não é uma versão estável nem aprovada pelo AVG.
+[História e evolução](docs/HISTORIA-E-EVOLUCAO.md) · [Plano Mestre](docs/PLANO-MESTRE-PUBLICO.md) · [Roadmap](docs/ROADMAP.md) · [Changelog](CHANGELOG.md) · [Contribuir](CONTRIBUTING.md) · [Reportar problema](https://github.com/walissonminel-1991/gerenciador-final/issues)
 
-## Desenvolvimento atual — 22 de dezembro de 2026
+</div>
 
-O Gerenciador Final continua em desenvolvimento ativo. A próxima geração da interface foi reconstruída em **WPF**, com foco em responsividade, acessibilidade e preservação dos motores de manutenção existentes. A candidata em desenvolvimento ainda não está disponível nesta branch nem nos downloads públicos.
+> [!IMPORTANT]
+> **O GF está em desenvolvimento ativo.** A próxima geração WPF está em integração e homologação. O código desta branch pública é a candidata anterior WinForms **v5.13.11.0**. Não há lançamento estável público da nova geração.
 
-Avanços do trabalho em andamento:
+## O que é o GF?
 
-- Reconstrução da navegação e das áreas de manutenção, com consultas pesadas fora da troca de abas e painel contextual para confirmação, progresso, cancelamento antes da execução e histórico de operações.
-- Reintegração das fontes de inventário e monitoramento de CPU, RAM e GPU, com dados indisponíveis apresentados como N/D em vez de estimativas.
-- Reintegração controlada de operações de aplicativos Win32/MSIX, drivers elegíveis, inicialização, Windows Update, limpeza seletiva, otimização individual de volumes, diagnósticos e reparo. As operações continuam condicionadas à identidade do alvo, às permissões e à confirmação.
-- Evolução da compilação e dos testes automatizados: até esta data, uma linha de desenvolvimento acumulou **365 verificações** de integração, contratos e regressões (incluindo casos sintéticos), e compilação cruzada sem erros ou avisos. Isso não é um resultado da branch pública atual, nem comprova execução gráfica ou homologação Windows da candidata consolidada.
+O Gerenciador Final reúne manutenção, diagnóstico e informações do computador em uma interface que busca ser acessível até para quem não tem experiência técnica. O usuário deve saber o que será alterado, autorizar a operação e compreender seu resultado.
 
-**Próximo marco:** concluir a integração e homologar um único pacote Windows x64 independente, com procedência, hashes, fidelidade visual, segurança e desempenho medido até a apresentação do quadro. A publicação será feita apenas quando as verificações exigidas forem atendidas.
+| Manutenção | Informações e monitoramento | Segurança e controle |
+| --- | --- | --- |
+| Aplicativos e drivers, atualizações, limpeza seletiva, energia e reparo do Windows. | Início com dados de hardware, Monitor GF, uso de recursos e diagnóstico consultivo. | Confirmações, identidade do alvo, revalidação, histórico e indicação clara de dados indisponíveis. |
 
-- **[Plano Mestre público — visão, arquitetura e critérios](docs/PLANO-MESTRE-PUBLICO.md)**
-- [Roadmap atualizado](docs/ROADMAP.md)
-- [Histórico de desenvolvimento](CHANGELOG.md)
-- [Revisão pública anterior da interface WinForms (PR #113, rascunho)](https://github.com/walissonminel-1991/gerenciador-final/pull/113)
+## De um esboço à nova geração
 
-A imagem acima e os recursos abaixo documentam a base pública anterior, não a aparência final da nova interface.
+Em 16/10/2026, o projeto começou como um pequeno menu de terminal para listar, atualizar, desinstalar aplicativos e limpar temporários. Em 17/10, o GF chegou ao GitHub; em novembro a referência V2.6.9 definiu o menu lateral e os três temas. Em dezembro começou a reconstrução WPF.
+
+| Primeiros passos WinForms · outubro | Candidata WPF · dezembro |
+| --- | --- |
+| ![Gerenciador de Aplicativos portátil v5.4.2](Assets/evolucao/03-v542-dark.png) | ![Interface WPF V27, aba Inicialização](Assets/evolucao/06-wpf-v27-inicializacao.png) |
+
+As imagens registram etapas de desenvolvimento e não constituem releases estáveis.
+
+**[Explore a história completa e a evolução visual →](docs/HISTORIA-E-EVOLUCAO.md)**
+
+## Nova geração do GF
+
+**Atualização de desenvolvimento: 22 de dezembro de 2026**
+
+A interface foi reconstruída em WPF para reduzir o custo de navegação, preservando os motores funcionais já desenvolvidos. A autoria e compilação evoluem dentro do GF Studio; o objetivo é que o GF distribuído funcione de forma independente dele.
+
+| Frente de desenvolvimento | Situação |
+| --- | --- |
+| Interface WPF | Reconstruída, em refinamento e validação comparativa |
+| Motores funcionais | Reintegração e regressões em andamento |
+| Testes automatizados | 365 verificações cumulativas em uma linha de desenvolvimento, incluindo contratos e casos sintéticos |
+| Compilação | Cruzada, sem erros ou avisos no mesmo recorte de desenvolvimento |
+| Pacote independente Windows x64 | Homologação do candidato consolidado pendente |
+| Publicação estável | Pendente de validação funcional, gráfica e de segurança |
+
+O trabalho inclui monitoramento compartilhado de CPU/RAM/GPU; ações de aplicativos Win32/MSIX, drivers elegíveis, Inicialização e Windows Update; limpeza seletiva, otimização de volume, diagnósticos, reparo e energia. Os motores preservam confirmação e revalidação de alvos. Esses resultados descrevem o desenvolvimento da próxima geração, **não o código WinForms público atual**.
+
+## Nossa direção
+
+- **Fluidez:** consultas pesadas fora da navegação, com meta de troca de abas abaixo de 5 ms a validar até o quadro apresentado.
+- **Confiabilidade:** preservar motores, identidades e contratos, sem transformar leituras incompletas em permissões de manutenção.
+- **Independência:** compilar e exportar uma versão Windows x64 do GF que não precise do ambiente de autoria.
+- **Transparência:** distinguir testes de código, compilação, execução real e aprovação de release.
+
+**[Conheça o Plano Mestre público →](docs/PLANO-MESTRE-PUBLICO.md)**
+
+Acompanhe a [evolução documentada](CHANGELOG.md), os [critérios de entrega](docs/ROADMAP.md) e a [revisão pública anterior da interface WinForms (PR #113)](https://github.com/walissonminel-1991/gerenciador-final/pull/113).
+
+<details>
+<summary>Ver recursos e captura da base pública WinForms</summary>
 
 ## Recursos da base pública
 
@@ -38,6 +74,10 @@ A imagem acima e os recursos abaixo documentam a base pública anterior, não a 
 - Interface Windows Forms em português, tema escuro e ícone **GF** azul.
 
 **Atenção:** uma ferramenta de manutenção não substitui backups, proteção antivírus ou suporte especializado. Operações administrativas podem causar alterações de rede, reinicializações ou perda de dados não salvos. Leia cada confirmação. Não há ganho de desempenho garantido.
+
+![Identidade visual original GF](Assets/GerenciadorFinal-preview.png)
+
+</details>
 
 ## Para usuários finais
 
