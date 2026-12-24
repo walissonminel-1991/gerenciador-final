@@ -2126,14 +2126,21 @@ sealed partial class Product : Window
         // The art is decorative; the actual model remains the accessible text.
         authored.Node.ToolTip=known?reportedName:"Ilustração genérica de hardware";
     }
+    readonly HomeFieldRetention homeRetention=new();
     void SetHome(string id,HomeField value)
     {
+        if(HomeField.All.TryGetValue(id,out var source)&&source is HomeSource.Gpu or HomeSource.NativeCounters)
+        {
+            bool identity=id=="Model1"||id is "Metric1_0" or "Metric1_1" or "Metric1_2" or "Metric1_3" or "Metric1_4";
+            value=homeRetention.Resolve(id,value,Environment.TickCount64,identity?90000:30000);
+        }
         var label=Get<TextBlock>(0,id);
-        if(label.Text!=value.Text){label.Text=value.Text;label.ToolTip=value.Text;}
+        if(label.Text!=value.Text){label.Text=value.Text;}
+        if(!Equals(label.ToolTip,value.Detail))label.ToolTip=value.Detail;
         if(AutomationProperties.GetHelpText(label)!=value.Detail)
             AutomationProperties.SetHelpText(label,value.Detail);
         if(id=="Model0")ProjectVerifiedHomeArtwork(0,value.Text);
-        else if(id=="Model1")ProjectVerifiedHomeArtwork(1,value.Text);
+        else if(id=="Model1")ProjectVerifiedHomeArtwork(1,value.Text.EndsWith(" *",StringComparison.Ordinal)?value.Text[..^2]:value.Text);
     }
     readonly Queue<double> memorySamples=new();
     readonly System.Windows.Shapes.Polyline memoryTrace=new(){StrokeThickness=2};

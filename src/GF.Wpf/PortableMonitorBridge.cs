@@ -232,7 +232,13 @@ sealed partial class Product
         var selected = GfMonitorSampling.SelectGpu(snapshot, monitorGpu, now);
         // Both surfaces use one projection; Monitor receives it through the existing relay.
         var view=GfResourceMonitorAdapter.FromPortfolio(snapshot,selected,now);
-        monitorGpu=selected;
+        monitorGpu=selected??monitorGpu;
+        if(snapshot.DxgiAdapters is {State:HardwareDiscoveryState.Complete} dxgi&&GfResourceMonitorAdapter.IsFresh(dxgi.CapturedAtUtc,now))
+        {
+            var topology=string.Join(";",dxgi.Adapters.Where(a=>!a.IsSoftware)
+                .Select(a=>$"{a.LuidHigh:X8}/{a.LuidLow:X8}/{a.VendorId:X8}/{a.DeviceId:X8}/{a.SubSystemId:X8}").OrderBy(x=>x,StringComparer.Ordinal));
+            homeRetention.ObserveGpu(topology,selected is {} k?$"{k.LuidHigh:X8}/{k.LuidLow:X8}/{k.Physical}":null);
+        }
         var noGpu=gpuReadFault?HomeField.Failed:gpuReadFinished?HomeField.Absent:HomeField.Pending;
         void Gpu(int slot,double? value,string unit)
         {
@@ -240,7 +246,7 @@ sealed partial class Product
                 HomeField.Value($"{x:0.#}{unit}"):noGpu);
         }
         foreach(var (id,field) in HomeGpuMetadata.Project(snapshot,selected,now,noGpu))
-            SetHome(id,gpuReadFault?noGpu:field);
+            SetHome(id,field);
         Gpu(5,view.GpuTemperature," °C");
         Gpu(6,view.GpuPercent,"%");
         Gpu(7,view.VramPercent,"%");
