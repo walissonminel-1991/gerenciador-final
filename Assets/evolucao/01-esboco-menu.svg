@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="480" viewBox="0 0 1120 480" role="img" aria-labelledby="t d">
+<title id="t">Esboço textual do Gerenciador de Aplicativos, 16/10/2026</title><desc id="d">Reconstrução estática do menu original de cinco opções; não é captura de tela.</desc>
+<rect width="1120" height="480" rx="18" fill="#101720"/><rect width="1120" height="53" rx="18" fill="#243246"/>
+<circle cx="30" cy="26" r="7" fill="#ef7171"/><circle cx="53" cy="26" r="7" fill="#e9bb6f"/><circle cx="76" cy="26" r="7" fill="#64c799"/>
+<text x="105" y="32" fill="#dce9f6" font-size="21" font-family="monospace">ESBOÇO INICIAL · 16 OUT 2026</text>
+<g fill="#e6eef7" font-size="26" font-family="monospace"><text x="56" y="108" fill="#77bfe9" font-size="29" font-weight="bold">GERENCIADOR DE PROGRAMAS E LIMPEZA</text>
+<text x="56" y="169">[1] Listar todos os programas</text><text x="56" y="216">[2] Desinstalar um programa (por número da lista)</text><text x="56" y="263">[3] Atualizar todos os programas</text><text x="56" y="310">[4] Limpar arquivos temporários e cache</text><text x="56" y="357">[5] Sair</text><text x="56" y="421" fill="#77bfe9">Escolha uma opção (1–5):</text><rect x="450" y="398" width="15" height="29" fill="#77bfe9"/></g></svg>
