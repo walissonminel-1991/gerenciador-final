@@ -4,6 +4,8 @@
 
 **Gratuito · Código aberto · Windows 10/11 x64**
 
+**[Baixar a candidata de testadores R41](https://github.com/walissonminel-1991/gerenciador-final/releases/tag/gf-v2.6.9-r41-testadores)** · [Avaliar o GF](https://github.com/walissonminel-1991/gerenciador-final/issues/new?template=avaliacao-gf.yml)
+
 [English version](README.en.md) · [Primeira contribuição / First contribution](CONTRIBUTING.md)
 
 [História e evolução](docs/HISTORIA-E-EVOLUCAO.md) · [Plano Mestre](https://github.com/walissonminel-1991/gerenciador-final/blob/winforms-main-20261224/docs/PLANO-MESTRE-PUBLICO.md) · [Roadmap](https://github.com/walissonminel-1991/gerenciador-final/blob/winforms-main-20261224/docs/ROADMAP.md) · [Changelog](CHANGELOG.md) · [Contribuir](CONTRIBUTING.md) · [Reportar problema](https://github.com/walissonminel-1991/gerenciador-final/issues)
@@ -47,7 +49,7 @@ A interface foi reconstruída em WPF para reduzir o custo de navegação e recup
 | --- | --- |
 | Interface WPF | Candidata pública, em avaliação e refinamento |
 | Motores funcionais | Reintegrados com verificações e guardas; recursos avançados bloqueados na edição de testes |
-| Testes em Windows | R40: oito abas, diagnóstico real e 672/672 envios nativos dentro das metas em 720p/125%, 1080p e QHD simulados na VM |
+| Testes em Windows | R40: oito abas e diagnóstico real; R41: 672/672 envios nativos dentro das metas em 720p/125%, 1080p e QHD simulados na VM |
 | Pacote independente Windows x64 | Autônomo, sem instalação de .NET; identificação, licenças e hashes verificados |
 | Publicação estável | Pendente de avaliação por testadores e correções; não confundir envio nativo com apresentação física |
 
@@ -88,7 +90,7 @@ Acompanhe a [evolução documentada](CHANGELOG.md), os [critérios de entrega](h
 
 ## Para usuários finais
 
-As candidatas oficiais serão disponibilizadas em [Releases](https://github.com/walissonminel-1991/gerenciador-final/releases), identificadas como pré-releases de avaliação, não versões estáveis. Verifique o SHA-256 divulgado. Extraia todo o ZIP e abra **GerenciadorFinal.exe**; mantenha os arquivos adjacentes. Não é necessário instalar o SDK .NET.
+A [candidata R41](https://github.com/walissonminel-1991/gerenciador-final/releases/tag/gf-v2.6.9-r41-testadores) já está disponível em [Releases](https://github.com/walissonminel-1991/gerenciador-final/releases), identificadas como pré-releases de avaliação, não versões estáveis. Verifique o SHA-256 divulgado. Extraia todo o ZIP e abra **GerenciadorFinal.exe**; mantenha os arquivos adjacentes. Não é necessário instalar o SDK .NET.
 
 **Situação da assinatura:** o projeto não está assinado pela SignPath Foundation. Versões sem assinatura podem apresentar avisos do Windows ou do antivírus; não desative proteções nem configure exclusões para executar o programa.
 

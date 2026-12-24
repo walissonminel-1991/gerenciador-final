@@ -4,6 +4,8 @@
 
 **Free · Open source · Windows 10/11 x64**
 
+**[Download the R41 tester candidate](https://github.com/walissonminel-1991/gerenciador-final/releases/tag/gf-v2.6.9-r41-testadores)** · [Share feedback](https://github.com/walissonminel-1991/gerenciador-final/issues/new?template=avaliacao-gf.yml)
+
 [Português](README.md) · [Contribute](CONTRIBUTING.md#english) · [Public roadmap (PT)](https://github.com/walissonminel-1991/gerenciador-final/blob/winforms-main-20261224/docs/ROADMAP.md) · [Report an issue](https://github.com/walissonminel-1991/gerenciador-final/issues/new/choose)
 
 </div>
@@ -35,7 +37,7 @@ Windows maintenance should be understandable and controlled. GF aims to disclose
 
 ## Test and build from source
 
-Official tester packages are published in [Releases](https://github.com/walissonminel-1991/gerenciador-final/releases) as clearly identified pre-releases when ready. Verify the SHA-256, extract the full ZIP and open **GerenciadorFinal.exe**. The tester edition uses the blue theme only; advanced operations, the independent monitor and network speed tests/analysis are blocked. Generate diagnostics locally from Settings and voluntarily [share feedback](https://github.com/walissonminel-1991/gerenciador-final/issues/new?template=avaliacao-gf.yml). Public issue attachments are visible to others.
+The [R41 tester candidate](https://github.com/walissonminel-1991/gerenciador-final/releases/tag/gf-v2.6.9-r41-testadores) is available in [Releases](https://github.com/walissonminel-1991/gerenciador-final/releases) as clearly identified pre-releases when ready. Verify the SHA-256, extract the full ZIP and open **GerenciadorFinal.exe**. The tester edition uses the blue theme only; advanced operations, the independent monitor and network speed tests/analysis are blocked. Generate diagnostics locally from Settings and voluntarily [share feedback](https://github.com/walissonminel-1991/gerenciador-final/issues/new?template=avaliacao-gf.yml). Public issue attachments are visible to others.
 
 Windows x64 and the .NET 10 SDK are needed only to build:
 
