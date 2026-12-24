@@ -15,6 +15,16 @@
 > [!IMPORTANT]
 > **O GF está em desenvolvimento ativo.** A MAIN contém a candidata WPF V2.6.9 de testadores, ainda não estável. A geração anterior WinForms v5.13.11.0 foi preservada integralmente na [tag histórica](https://github.com/walissonminel-1991/gerenciador-final/tree/winforms-main-20261224).
 
+## Seja um testador do GF — em 3 passos
+
+Não é preciso saber programar, pedir acesso ao mantenedor ou instalar o .NET. Use Windows 10/11 x64.
+
+1. **[Baixe o GF R41 (ZIP, 77,5 MB)](https://github.com/walissonminel-1991/gerenciador-final/releases/download/gf-v2.6.9-r41-testadores/GF-V2.6.9-R41-TESTADORES-AUTONOMO-CANDIDATA-win-x64.zip)**. Extraia todo o conteúdo e abra **GerenciadorFinal.exe** (ícone azul GF). Não abra o programa diretamente de dentro do ZIP. Esta é uma candidata não assinada; não desative proteções do Windows ou do antivírus.
+2. **Experimente o GF.** Navegue pelas abas e teste as consultas; não faça manutenções, instalações ou remoções apenas por causa do questionário. Em **Configurações → Gerar diagnóstico**, salve o TXT em Documentos. O código de 12 caracteres está no final do nome do arquivo.
+3. **[Responda ao questionário de avaliação](https://github.com/walissonminel-1991/gerenciador-final/issues/new?template=avaliacao-gf.yml)**. Entre em sua conta GitHub, informe o código, responda às perguntas e, se desejar, anexe o TXT já revisado. As respostas e os anexos são públicos; o envio do relatório é voluntário. Ao finalizar, clique em **Submit new issue** (Enviar nova issue).
+
+Se o GF não iniciar ou não gerar o diagnóstico, [relate o problema aqui](https://github.com/walissonminel-1991/gerenciador-final/issues/new/choose). Veja os [detalhes e SHA-256 da versão](https://github.com/walissonminel-1991/gerenciador-final/releases/tag/gf-v2.6.9-r41-testadores).
+
 ## O que é o GF?
 
 O Gerenciador Final reúne manutenção, diagnóstico e informações do computador em uma interface que busca ser acessível até para quem não tem experiência técnica. O usuário deve saber o que será alterado, autorizar a operação e compreender seu resultado.
