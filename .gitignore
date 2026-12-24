@@ -30,3 +30,11 @@ artifacts/
 *.tmp
 Desktop.ini
 Thumbs.db
+
+# Artefatos locais da candidata
+out/
+*.exe
+*.dll
+*.pdb
+*.zip
+GF-Diagnostico-*.txt

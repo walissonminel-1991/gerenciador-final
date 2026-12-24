@@ -17,8 +17,8 @@ O Gerenciador Final é um projeto independente. O mantenedor usa assistentes de 
 ### Onde conferir evidências públicas
 
 - [Histórico e evolução visual](HISTORIA-E-EVOLUCAO.md) e [changelog](../CHANGELOG.md): evolução e contexto das versões.
-- [Plano Mestre público](PLANO-MESTRE-PUBLICO.md) e [roadmap](ROADMAP.md): objetivos e critérios, não certificados de conclusão.
-- [Workflow Windows](../.github/workflows/validar-candidata-windows.yml) e [execuções de CI](https://github.com/walissonminel-1991/gerenciador-final/actions): verificações automatizadas executadas em revisões identificadas.
+- [Plano Mestre público](https://github.com/walissonminel-1991/gerenciador-final/blob/winforms-main-20261224/docs/PLANO-MESTRE-PUBLICO.md) e [roadmap](https://github.com/walissonminel-1991/gerenciador-final/blob/winforms-main-20261224/docs/ROADMAP.md): objetivos e critérios, não certificados de conclusão.
+- [Workflow Windows](../.github/workflows/build-wpf-tester.yml) e [execuções de CI](https://github.com/walissonminel-1991/gerenciador-final/actions): verificações automatizadas executadas em revisões identificadas.
 - [Roteiro de testes](TESTES.md): procedimentos para validar o software, não prova de testes já realizados.
 - [Segurança](../SECURITY.md): limitações, investigação de alertas e divulgação responsável.
 
@@ -39,9 +39,10 @@ GF is an independent project. Its maintainer uses AI assistants, including Codex
 ### Public evidence
 
 - [Development history](HISTORIA-E-EVOLUCAO.md) and [changelog](../CHANGELOG.md): version history and context.
-- [Public master plan](PLANO-MESTRE-PUBLICO.md) and [roadmap](ROADMAP.md): goals and acceptance criteria, not completion certificates.
-- [Windows workflow](../.github/workflows/validar-candidata-windows.yml) and [CI runs](https://github.com/walissonminel-1991/gerenciador-final/actions): automated checks tied to identifiable revisions.
+- [Public master plan](https://github.com/walissonminel-1991/gerenciador-final/blob/winforms-main-20261224/docs/PLANO-MESTRE-PUBLICO.md) and [roadmap](https://github.com/walissonminel-1991/gerenciador-final/blob/winforms-main-20261224/docs/ROADMAP.md): goals and acceptance criteria, not completion certificates.
+- [Windows workflow](../.github/workflows/build-wpf-tester.yml) and [CI runs](https://github.com/walissonminel-1991/gerenciador-final/actions): automated checks tied to identifiable revisions.
 - [Test guide](TESTES.md): procedures, not proof of tests already performed.
 - [Security](../SECURITY.md): limitations, alert investigation and responsible disclosure.
 
 Each contribution should identify its version or commit, scenario, expected comparison, observed results and limitations. The 2/5 ms navigation targets apply to native frame submission; an internal timer alone does not prove physical screen timing. Synthetic checks, builds and real Windows execution are distinct forms of evidence. The public source remains WinForms; private WPF candidate results do not establish public release approval.
+

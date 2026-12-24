@@ -1,0 +1,9 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Canvas Background="{DynamicResource GF151719}" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:gf="clr-namespace:GerenciadorAplicativos" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Border Name="GfBodyFrame" Canvas.Left="0" Canvas.Top="100" Width="1690" Height="811" BorderThickness="3" BorderBrush="{DynamicResource GF202327}" />
+  <Border Canvas.Left="0" Canvas.Top="0" Width="1690" Height="100" CornerRadius="0" BorderThickness="1" BorderBrush="{DynamicResource GF41464B}" Background="{DynamicResource GFSurface-1690-100-25-292C30-16181B}" />
+  <Border Canvas.Left="23" Canvas.Top="16" Width="68" Height="68" Background="{DynamicResource GF464E56}" CornerRadius="13" BorderThickness="1" BorderBrush="{DynamicResource GF474D53}" />
+  <Image Canvas.Left="23" Canvas.Top="16" Width="68" Height="68" Name="Brand" Source="Brand.png" />
+  <Border Canvas.Left="13" Canvas.Top="113" Width="260" Height="785" CornerRadius="13" BorderThickness="1" BorderBrush="{DynamicResource GF4A5057}" Background="{DynamicResource GFSurface-260-785-90-1E2024-17191C}" />
+  <Border Canvas.Left="285" Canvas.Top="113" Width="1392" Height="785" CornerRadius="13" BorderThickness="1" BorderBrush="{DynamicResource GF4D535A}" Background="{DynamicResource GFSurface-1392-785-75-25282B-1C1E21}" />
+</Canvas>

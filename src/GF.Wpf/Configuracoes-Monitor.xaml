@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Canvas xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:gf="clr-namespace:GerenciadorAplicativos" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Width="1690" Height="911">
+  <Image Canvas.Left="305" Canvas.Top="141" Width="46" Height="47" Name="Heading7" Source="Heading7.png" />
+  <TextBlock Canvas.Left="115" Canvas.Top="14" Width="1467" Height="54" Name="V269BrandTitle" Text="GERENCIADOR FINAL" FontSize="30" Foreground="{DynamicResource GFE0E3E6}" TextWrapping="Wrap" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="113" Canvas.Top="54" Width="1467" Height="46" Name="V269BrandSubtitle" Text="Manutenção e otimização do Windows · V2.6.9" FontSize="15" Foreground="{DynamicResource GFA5AFB8}" TextWrapping="Wrap" />
+  <gf:SceneGuardButton Canvas.Left="1576" Canvas.Top="15" Width="42" Height="35" x:Name="V269HomeMinimize" Background="{DynamicResource GF1D2023}" BorderBrush="{DynamicResource GF1D2023}" Foreground="{DynamicResource GFDCE0E4}" FontSize="14" Content="−" />
+  <gf:SceneGuardButton Canvas.Left="1624" Canvas.Top="15" Width="42" Height="35" x:Name="V269HomeClose" Background="{DynamicResource GF1D2023}" BorderBrush="{DynamicResource GF1D2023}" Foreground="{DynamicResource GFDCE0E4}" FontSize="14" Content="×" />
+  <gf:SceneGuardButton Canvas.Left="23" Canvas.Top="123" Width="240" Height="64" x:Name="V269NavInicio" Background="{DynamicResource GF191B1E}" BorderBrush="{DynamicResource GF191B1E}" Foreground="{DynamicResource GFE3E6E9}" FontSize="17" HorizontalContentAlignment="Left" Padding="71,0,0,0" Content="Início" />
+  <Image Canvas.Left="35" Canvas.Top="130" Width="50" Height="50" Name="Navigation0" Source="Navigation0.png" />
+  <gf:SceneGuardButton Canvas.Left="23" Canvas.Top="189" Width="240" Height="64" x:Name="V269NavAplicativos" Background="{DynamicResource GF191B1E}" BorderBrush="{DynamicResource GF191B1E}" Foreground="{DynamicResource GFE3E6E9}" FontSize="17" HorizontalContentAlignment="Left" Padding="71,0,0,0" Content="Aplicativos" />
+  <Image Canvas.Left="35" Canvas.Top="196" Width="50" Height="50" Name="Navigation1" Source="Navigation1.png" />
+  <gf:SceneGuardButton Canvas.Left="23" Canvas.Top="255" Width="240" Height="64" x:Name="V269NavDrivers" Background="{DynamicResource GF191B1E}" BorderBrush="{DynamicResource GF191B1E}" Foreground="{DynamicResource GFE3E6E9}" FontSize="17" HorizontalContentAlignment="Left" Padding="71,0,0,0" Content="Drivers" />
+  <Image Canvas.Left="35" Canvas.Top="262" Width="50" Height="50" Name="Navigation2" Source="Navigation2.png" />
+  <gf:SceneGuardButton Canvas.Left="23" Canvas.Top="321" Width="240" Height="64" x:Name="V269NavLimpeza" Background="{DynamicResource GF191B1E}" BorderBrush="{DynamicResource GF191B1E}" Foreground="{DynamicResource GFE3E6E9}" FontSize="17" HorizontalContentAlignment="Left" Padding="71,0,0,0" Content="Limpeza e&#10;Desempenho" />
+  <Image Canvas.Left="35" Canvas.Top="328" Width="50" Height="50" Name="Navigation3" Source="Navigation3.png" />
+  <gf:SceneGuardButton Canvas.Left="23" Canvas.Top="387" Width="240" Height="64" x:Name="V269NavReparo" Background="{DynamicResource GF191B1E}" BorderBrush="{DynamicResource GF191B1E}" Foreground="{DynamicResource GFE3E6E9}" FontSize="17" HorizontalContentAlignment="Left" Padding="71,0,0,0" Content="Reparo e Rede" />
+  <Image Canvas.Left="35" Canvas.Top="394" Width="50" Height="50" Name="Navigation4" Source="Navigation4.png" />
+  <gf:SceneGuardButton Canvas.Left="23" Canvas.Top="453" Width="240" Height="64" x:Name="V269NavSistema" Background="{DynamicResource GF191B1E}" BorderBrush="{DynamicResource GF191B1E}" Foreground="{DynamicResource GFE3E6E9}" FontSize="17" HorizontalContentAlignment="Left" Padding="71,0,0,0" Content="Sistema" />
+  <Image Canvas.Left="35" Canvas.Top="460" Width="50" Height="50" Name="Navigation5" Source="Navigation5.png" />
+  <gf:SceneGuardButton Canvas.Left="23" Canvas.Top="519" Width="240" Height="64" x:Name="V269NavInicializacao" Background="{DynamicResource GF191B1E}" BorderBrush="{DynamicResource GF191B1E}" Foreground="{DynamicResource GFE3E6E9}" FontSize="17" HorizontalContentAlignment="Left" Padding="71,0,0,0" Content="Inicialização" />
+  <Image Canvas.Left="35" Canvas.Top="526" Width="50" Height="50" Name="Navigation6" Source="Navigation6.png" />
+  <gf:SceneGuardButton Canvas.Left="23" Canvas.Top="778" Width="240" Height="64" x:Name="V269NavConfiguracoes" Background="{DynamicResource GF50585F}" BorderBrush="{DynamicResource GF59626A}" Foreground="{DynamicResource GFE3E6E9}" FontSize="17" HorizontalContentAlignment="Left" Padding="71,0,0,0" Content="Configurações" />
+  <Image Canvas.Left="35" Canvas.Top="785" Width="50" Height="50" Name="Navigation7" Source="Navigation7.png" />
+  <TextBlock Canvas.Left="35" Canvas.Top="847" Width="228" Height="40" Name="V269HomeCopyright" Text="GF · V2.6.9&#10;© 2026 Walisson Minel" FontSize="14" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" />
+  <TextBlock Canvas.Left="371" Canvas.Top="128" Width="1299" Height="43" Name="V269PageTitle" Text="Configurações" FontSize="36" Foreground="{DynamicResource GFDCE0E4}" TextWrapping="Wrap" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="371" Canvas.Top="171" Width="1299" Height="29" Name="V269PageSubtitle" Text="Ajuste o GERENCIADOR FINAL com temas variados e preferências de uso." FontSize="15" Foreground="{DynamicResource GFADB6BE}" TextWrapping="Wrap" />
+  </Canvas>

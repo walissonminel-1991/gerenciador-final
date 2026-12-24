@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Canvas Width="1690" Height="911" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:gf="clr-namespace:GerenciadorAplicativos" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Image Canvas.Left="305" Canvas.Top="141" Width="46" Height="47" Name="Heading4" Source="Heading4.png" />
+  <Border Canvas.Left="1326" Canvas.Top="203" Width="333" Height="681" CornerRadius="13" BorderThickness="1" BorderBrush="{DynamicResource GF565C62}" Background="{DynamicResource GFSurface-333-681-90-2A2E32-2A2E32}" />
+  <TextBlock Canvas.Left="115" Canvas.Top="14" Width="1467" Height="54" Name="V269BrandTitle" Text="GERENCIADOR FINAL" FontSize="30" Foreground="{DynamicResource GFE0E3E6}" TextWrapping="Wrap" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="113" Canvas.Top="54" Width="1467" Height="46" Name="V269BrandSubtitle" Text="Manutenção e otimização do Windows · V2.6.9" FontSize="15" Foreground="{DynamicResource GFA5AFB8}" TextWrapping="Wrap" />
+  <gf:SceneGuardButton Canvas.Left="1576" Canvas.Top="15" Width="42" Height="35" x:Name="V269HomeMinimize" Background="{DynamicResource GF1D2023}" BorderBrush="{DynamicResource GF1D2023}" Foreground="{DynamicResource GFDCE0E4}" FontSize="14" Content="−" />
+  <gf:SceneGuardButton Canvas.Left="1624" Canvas.Top="15" Width="42" Height="35" x:Name="V269HomeClose" Background="{DynamicResource GF1D2023}" BorderBrush="{DynamicResource GF1D2023}" Foreground="{DynamicResource GFDCE0E4}" FontSize="14" Content="×" />
+  <gf:SceneGuardButton Canvas.Left="23" Canvas.Top="123" Width="240" Height="64" x:Name="V269NavInicio" Background="{DynamicResource GF191B1E}" BorderBrush="{DynamicResource GF191B1E}" Foreground="{DynamicResource GFE3E6E9}" FontSize="17" HorizontalContentAlignment="Left" Padding="71,0,0,0" Content="Início" />
+  <Image Canvas.Left="35" Canvas.Top="130" Width="50" Height="50" Name="Navigation0" Source="Navigation0.png" />
+  <gf:SceneGuardButton Canvas.Left="23" Canvas.Top="189" Width="240" Height="64" x:Name="V269NavAplicativos" Background="{DynamicResource GF191B1E}" BorderBrush="{DynamicResource GF191B1E}" Foreground="{DynamicResource GFE3E6E9}" FontSize="17" HorizontalContentAlignment="Left" Padding="71,0,0,0" Content="Aplicativos" />
+  <Image Canvas.Left="35" Canvas.Top="196" Width="50" Height="50" Name="Navigation1" Source="Navigation1.png" />
+  <gf:SceneGuardButton Canvas.Left="23" Canvas.Top="255" Width="240" Height="64" x:Name="V269NavDrivers" Background="{DynamicResource GF191B1E}" BorderBrush="{DynamicResource GF191B1E}" Foreground="{DynamicResource GFE3E6E9}" FontSize="17" HorizontalContentAlignment="Left" Padding="71,0,0,0" Content="Drivers" />
+  <Image Canvas.Left="35" Canvas.Top="262" Width="50" Height="50" Name="Navigation2" Source="Navigation2.png" />
+  <gf:SceneGuardButton Canvas.Left="23" Canvas.Top="321" Width="240" Height="64" x:Name="V269NavLimpeza" Background="{DynamicResource GF191B1E}" BorderBrush="{DynamicResource GF191B1E}" Foreground="{DynamicResource GFE3E6E9}" FontSize="17" HorizontalContentAlignment="Left" Padding="71,0,0,0" Content="Limpeza e&#xA;Desempenho" />
+  <Image Canvas.Left="35" Canvas.Top="328" Width="50" Height="50" Name="Navigation3" Source="Navigation3.png" />
+  <gf:SceneGuardButton Canvas.Left="23" Canvas.Top="387" Width="240" Height="64" x:Name="V269NavReparo" Background="{DynamicResource GF50585F}" BorderBrush="{DynamicResource GF59626A}" Foreground="{DynamicResource GFE3E6E9}" FontSize="17" HorizontalContentAlignment="Left" Padding="71,0,0,0" Content="Reparo e Rede" />
+  <Image Canvas.Left="35" Canvas.Top="394" Width="50" Height="50" Name="Navigation4" Source="Navigation4.png" />
+  <gf:SceneGuardButton Canvas.Left="23" Canvas.Top="453" Width="240" Height="64" x:Name="V269NavSistema" Background="{DynamicResource GF191B1E}" BorderBrush="{DynamicResource GF191B1E}" Foreground="{DynamicResource GFE3E6E9}" FontSize="17" HorizontalContentAlignment="Left" Padding="71,0,0,0" Content="Sistema" />
+  <Image Canvas.Left="35" Canvas.Top="460" Width="50" Height="50" Name="Navigation5" Source="Navigation5.png" />
+  <gf:SceneGuardButton Canvas.Left="23" Canvas.Top="519" Width="240" Height="64" x:Name="V269NavInicializacao" Background="{DynamicResource GF191B1E}" BorderBrush="{DynamicResource GF191B1E}" Foreground="{DynamicResource GFE3E6E9}" FontSize="17" HorizontalContentAlignment="Left" Padding="71,0,0,0" Content="Inicialização" />
+  <Image Canvas.Left="35" Canvas.Top="526" Width="50" Height="50" Name="Navigation6" Source="Navigation6.png" />
+  <gf:SceneGuardButton Canvas.Left="23" Canvas.Top="778" Width="240" Height="64" x:Name="V269NavConfiguracoes" Background="{DynamicResource GF191B1E}" BorderBrush="{DynamicResource GF191B1E}" Foreground="{DynamicResource GFE3E6E9}" FontSize="17" HorizontalContentAlignment="Left" Padding="71,0,0,0" Content="Configurações" />
+  <Image Canvas.Left="35" Canvas.Top="785" Width="50" Height="50" Name="Navigation7" Source="Navigation7.png" />
+  <TextBlock Canvas.Left="35" Canvas.Top="847" Width="228" Height="40" Name="V269HomeCopyright" Text="GF · V2.6.9&#xA;© 2026 Walisson Minel" FontSize="14" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" />
+  <TextBlock Canvas.Left="371" Canvas.Top="128" Width="1299" Height="43" Name="V269PageTitle" Text="Reparo e Rede" FontSize="36" Foreground="{DynamicResource GFDCE0E4}" TextWrapping="Wrap" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="371" Canvas.Top="171" Width="1299" Height="29" Name="V269PageSubtitle" Text="Verificações e reparos orientados do Windows e da rede." FontSize="15" Foreground="{DynamicResource GFADB6BE}" TextWrapping="Wrap" />
+  <Border Name="GFRepairCard0" Canvas.Left="300" Canvas.Top="203" Width="246" Height="100" CornerRadius="13" BorderThickness="1" BorderBrush="{DynamicResource GF565C62}" Background="{DynamicResource GFSurface-330-157-90-33373B-2B2F33}" />
+  <Image Canvas.Left="310" Canvas.Top="214" Width="38" Height="39" Name="CardIcon4_300_203" Source="CardIcon4_300_203.png" />
+  <TextBlock Canvas.Left="356" Canvas.Top="212" Width="180" Height="42" Name="Itemgfn0039" Text="Verificar Windows" FontSize="17" Foreground="{DynamicResource GFF1F6FC}" TextWrapping="Wrap" FontWeight="SemiBold" />
+  <gf:SceneGuardButton Canvas.Left="424" Canvas.Top="255" Width="112" Height="41" x:Name="V269RepairCommand0" Background="{DynamicResource GF363C42}" BorderBrush="{DynamicResource GF59626A}" Foreground="{DynamicResource GFE3E6E9}" FontSize="14" Content="Verificar" />
+  <Border Name="GFRepairCard1" Canvas.Left="556" Canvas.Top="203" Width="246" Height="100" CornerRadius="13" BorderThickness="1" BorderBrush="{DynamicResource GF565C62}" Background="{DynamicResource GFSurface-330-157-90-33373B-2B2F33}" />
+  <Image Canvas.Left="566" Canvas.Top="214" Width="38" Height="39" Name="CardIcon4_634_203" Source="CardIcon4_634_203.png" />
+  <TextBlock Canvas.Left="612" Canvas.Top="212" Width="180" Height="42" Name="Itemgfn0042" Text="Reparar Windows" FontSize="17" Foreground="{DynamicResource GFF1F6FC}" TextWrapping="Wrap" FontWeight="SemiBold" />
+  <gf:SceneGuardButton Canvas.Left="680" Canvas.Top="255" Width="112" Height="41" x:Name="V269RepairCommand1" IsEnabled="false" Background="{DynamicResource GF363C42}" BorderBrush="{DynamicResource GF59626A}" Foreground="{DynamicResource GFE3E6E9}" FontSize="14" Content="Reparar" />
+  <Border Name="GFRepairCard2" Canvas.Left="812" Canvas.Top="203" Width="246" Height="100" CornerRadius="13" BorderThickness="1" BorderBrush="{DynamicResource GF565C62}" Background="{DynamicResource GFSurface-330-157-90-33373B-2B2F33}" />
+  <Image Canvas.Left="822" Canvas.Top="214" Width="38" Height="39" Name="CardIcon4_968_203" Source="CardIcon4_968_203.png" />
+  <TextBlock Canvas.Left="868" Canvas.Top="212" Width="180" Height="42" Name="Itemgfn0045" Text="Analisar rede" FontSize="17" Foreground="{DynamicResource GFF1F6FC}" TextWrapping="Wrap" FontWeight="SemiBold" />
+  <gf:SceneGuardButton Canvas.Left="936" Canvas.Top="255" Width="112" Height="41" x:Name="V269RepairCommand2" Background="{DynamicResource GF363C42}" BorderBrush="{DynamicResource GF59626A}" Foreground="{DynamicResource GFE3E6E9}" FontSize="14" Content="Analisar" />
+  <Border Name="GFRepairCard3" Canvas.Left="1068" Canvas.Top="203" Width="246" Height="100" CornerRadius="13" BorderThickness="1" BorderBrush="{DynamicResource GF565C62}" Background="{DynamicResource GFSurface-330-157-90-33373B-2B2F33}" />
+  <Image Canvas.Left="1078" Canvas.Top="214" Width="38" Height="39" Name="CardIcon4_300_372" Source="CardIcon4_300_372.png" />
+  <TextBlock Canvas.Left="1124" Canvas.Top="212" Width="180" Height="42" Name="Itemgfn0048" Text="Reparar rede" FontSize="17" Foreground="{DynamicResource GFF1F6FC}" TextWrapping="Wrap" FontWeight="SemiBold" />
+  <gf:SceneGuardButton Canvas.Left="1192" Canvas.Top="255" Width="112" Height="41" x:Name="V269RepairCommand3" IsEnabled="false" Background="{DynamicResource GF363C42}" BorderBrush="{DynamicResource GF59626A}" Foreground="{DynamicResource GFE3E6E9}" FontSize="14" Content="Reparar" />
+  <Border Name="GFRepairCard4" Canvas.Left="300" Canvas.Top="313" Width="246" Height="100" CornerRadius="13" BorderThickness="1" BorderBrush="{DynamicResource GF565C62}" Background="{DynamicResource GFSurface-330-157-90-33373B-2B2F33}" />
+  <Image Canvas.Left="310" Canvas.Top="324" Width="38" Height="39" Name="CardIcon4_634_372" Source="CardIcon4_634_372.png" />
+  <TextBlock Canvas.Left="356" Canvas.Top="322" Width="180" Height="42" Name="Itemgfn0051" Text="Diagnosticar áudio" FontSize="17" Foreground="{DynamicResource GFF1F6FC}" TextWrapping="Wrap" FontWeight="SemiBold" />
+  <gf:SceneGuardButton Canvas.Left="424" Canvas.Top="365" Width="112" Height="41" x:Name="V269RepairCommand4" Background="{DynamicResource GF363C42}" BorderBrush="{DynamicResource GF59626A}" Foreground="{DynamicResource GFE3E6E9}" FontSize="14" Content="Analisar" />
+  <Border Name="GFRepairCard5" Canvas.Left="556" Canvas.Top="313" Width="246" Height="100" CornerRadius="13" BorderThickness="1" BorderBrush="{DynamicResource GF565C62}" Background="{DynamicResource GFSurface-330-157-90-33373B-2B2F33}" />
+  <Image Canvas.Left="566" Canvas.Top="324" Width="38" Height="39" Name="CardIcon4_968_372" Source="CardIcon4_968_372.png" />
+  <TextBlock Canvas.Left="612" Canvas.Top="322" Width="180" Height="42" Name="Itemgfn0054" Text="Diagnosticar impressora" FontSize="17" Foreground="{DynamicResource GFF1F6FC}" TextWrapping="Wrap" FontWeight="SemiBold" />
+  <gf:SceneGuardButton Canvas.Left="680" Canvas.Top="365" Width="112" Height="41" x:Name="V269RepairCommand5" Background="{DynamicResource GF363C42}" BorderBrush="{DynamicResource GF59626A}" Foreground="{DynamicResource GFE3E6E9}" FontSize="14" Content="Analisar" />
+  <Border Name="GFRepairCard6" Canvas.Left="812" Canvas.Top="313" Width="246" Height="100" CornerRadius="13" BorderThickness="1" BorderBrush="{DynamicResource GF565C62}" Background="{DynamicResource GFSurface-330-157-90-33373B-2B2F33}" />
+  <Image Canvas.Left="822" Canvas.Top="324" Width="38" Height="39" Name="CardIcon4_300_541" Source="CardIcon4_300_541.png" />
+  <TextBlock Canvas.Left="868" Canvas.Top="322" Width="180" Height="42" Name="Itemgfn0057" Text="Diagnosticar USB" FontSize="17" Foreground="{DynamicResource GFF1F6FC}" TextWrapping="Wrap" FontWeight="SemiBold" />
+  <gf:SceneGuardButton Canvas.Left="936" Canvas.Top="365" Width="112" Height="41" x:Name="V269RepairCommand6" Background="{DynamicResource GF363C42}" BorderBrush="{DynamicResource GF59626A}" Foreground="{DynamicResource GFE3E6E9}" FontSize="14" Content="Analisar" />
+  <Border Name="GFRepairCard7" Canvas.Left="1068" Canvas.Top="313" Width="246" Height="100" CornerRadius="13" BorderThickness="1" BorderBrush="{DynamicResource GF565C62}" Background="{DynamicResource GFSurface-330-157-90-33373B-2B2F33}" />
+  <Image Canvas.Left="1078" Canvas.Top="324" Width="38" Height="39" Name="CardIcon4_634_541" Source="CardIcon4_634_541.png" />
+  <TextBlock Canvas.Left="1124" Canvas.Top="322" Width="180" Height="42" Name="Itemgfn0060" Text="Diagnosticar chipset" FontSize="17" Foreground="{DynamicResource GFF1F6FC}" TextWrapping="Wrap" FontWeight="SemiBold" />
+  <gf:SceneGuardButton Canvas.Left="1192" Canvas.Top="365" Width="112" Height="41" x:Name="V269RepairCommand7" Background="{DynamicResource GF363C42}" BorderBrush="{DynamicResource GF59626A}" Foreground="{DynamicResource GFE3E6E9}" FontSize="14" Content="Analisar" />
+  <Border Name="GFRepairCard8" Canvas.Left="300" Canvas.Top="423" Width="246" Height="100" CornerRadius="13" BorderThickness="1" BorderBrush="{DynamicResource GF565C62}" Background="{DynamicResource GFSurface-330-157-90-33373B-2B2F33}" />
+  <Image Canvas.Left="310" Canvas.Top="434" Width="38" Height="39" Name="CardIcon4_968_541" Source="CardIcon4_968_541.png" />
+  <TextBlock Canvas.Left="356" Canvas.Top="432" Width="180" Height="42" Name="Itemgfn0063" Text="Diagnosticar tela azul" FontSize="17" Foreground="{DynamicResource GFF1F6FC}" TextWrapping="Wrap" FontWeight="SemiBold" />
+  <gf:SceneGuardButton Canvas.Left="424" Canvas.Top="475" Width="112" Height="41" x:Name="V269RepairCommand8" Background="{DynamicResource GF363C42}" BorderBrush="{DynamicResource GF59626A}" Foreground="{DynamicResource GFE3E6E9}" FontSize="14" Content="Analisar" />
+  <Border Name="GFRepairCard9" Canvas.Left="556" Canvas.Top="423" Width="246" Height="100" CornerRadius="13" BorderThickness="1" BorderBrush="{DynamicResource GF565C62}" Background="{DynamicResource GFSurface-330-157-90-33373B-2B2F33}" />
+  <Image Canvas.Left="566" Canvas.Top="434" Width="38" Height="39" Name="CardIcon4_300_710" Source="CardIcon4_300_710.png" />
+  <TextBlock Canvas.Left="612" Canvas.Top="432" Width="180" Height="42" Name="Itemgfn0066" Text="Restaurar configurações da rede" FontSize="17" Foreground="{DynamicResource GFF1F6FC}" TextWrapping="Wrap" FontWeight="SemiBold" />
+  <gf:SceneGuardButton Canvas.Left="680" Canvas.Top="475" Width="112" Height="41" x:Name="V269RepairCommand9" Background="{DynamicResource GF363C42}" BorderBrush="{DynamicResource GF59626A}" Foreground="{DynamicResource GFE3E6E9}" FontSize="14" Content="Restaurar" />
+  <Border Name="GFRepairCard10" Canvas.Left="812" Canvas.Top="423" Width="246" Height="100" CornerRadius="13" BorderThickness="1" BorderBrush="{DynamicResource GF565C62}" Background="{DynamicResource GFSurface-330-157-90-33373B-2B2F33}" />
+  <Image Canvas.Left="822" Canvas.Top="434" Width="38" Height="39" Name="CardIcon4_634_710" Source="CardIcon4_634_710.png" />
+  <TextBlock Canvas.Left="868" Canvas.Top="432" Width="180" Height="42" Name="Itemgfn0069" Text="Criar ponto de restauração" FontSize="17" Foreground="{DynamicResource GFF1F6FC}" TextWrapping="Wrap" FontWeight="SemiBold" />
+  <gf:SceneGuardButton Canvas.Left="936" Canvas.Top="475" Width="112" Height="41" x:Name="V269RepairCommand10" Background="{DynamicResource GF363C42}" BorderBrush="{DynamicResource GF59626A}" Foreground="{DynamicResource GFE3E6E9}" FontSize="14" Content="Criar" />
+  <Border Name="GFRepairCard11" Canvas.Left="1068" Canvas.Top="423" Width="246" Height="100" CornerRadius="13" BorderThickness="1" BorderBrush="{DynamicResource GF565C62}" Background="{DynamicResource GFSurface-330-157-90-33373B-2B2F33}" />
+  <Image Canvas.Left="1078" Canvas.Top="434" Width="38" Height="39" Name="CardIcon4_968_710" Source="CardIcon4_968_710.png" />
+  <TextBlock Canvas.Left="1124" Canvas.Top="432" Width="180" Height="42" Name="Itemgfn0072" Text="Escolher ponto de restauração" FontSize="17" Foreground="{DynamicResource GFF1F6FC}" TextWrapping="Wrap" FontWeight="SemiBold" />
+  <gf:SceneGuardButton Canvas.Left="1192" Canvas.Top="475" Width="112" Height="41" x:Name="V269RepairCommand11" Background="{DynamicResource GF363C42}" BorderBrush="{DynamicResource GF59626A}" Foreground="{DynamicResource GFE3E6E9}" FontSize="14" Content="Abrir" />
+  <TextBlock Canvas.Left="1349" Canvas.Top="219" Width="297" Height="46" Name="V269PanelTitle" Text="Detalhes da ferramenta" FontSize="22" Foreground="{DynamicResource GFE0E3E6}" TextWrapping="Wrap" FontWeight="Bold" />
+  <TextBlock Canvas.Left="1416" Canvas.Top="286" Width="185" Height="28" Name="Itemgfn0086" Text="Verificar Windows" FontSize="14" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" />
+  <TextBlock Canvas.Left="1416" Canvas.Top="320" Width="57" Height="20" Name="Itemgfn0087" Text="Análise" FontSize="14" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" />
+  <TextBlock Canvas.Left="1344" Canvas.Top="404" Width="66" Height="23" Name="V269AppDescriptionHeading" Text="Função" FontSize="14" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" />
+  <TextBlock Canvas.Left="1344" Canvas.Top="444" Width="283" Height="80" Name="Itemgfn0089" Text="Consulta a integridade da imagem e dos arquivos protegidos do Windows sem repará-los. Pode demorar e exige autorização administrativa." FontSize="14" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" />
+  <TextBlock Canvas.Left="1344" Canvas.Top="549" Width="54" Height="20" Name="Itemgfn0090" Text="Estado" FontSize="14" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" />
+  <TextBlock Canvas.Left="1486" Canvas.Top="549" Width="158" Height="20" Name="Itemgfn0091" Text="Aguardando execução" FontSize="14" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" />
+  <TextBlock Canvas.Left="1344" Canvas.Top="607" Width="298" Height="100" Name="V269AppDetailNote" Text="Reparos orientados exigem uma verificação anterior. Operações sensíveis pedem confirmação e podem alterar o Windows." FontSize="14" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" />
+  <Border Name="GFConnectionQuality" Canvas.Left="300" Canvas.Top="533" Width="1014" Height="351" CornerRadius="13" BorderThickness="1" BorderBrush="{DynamicResource GF565C62}" Background="{DynamicResource GFSurface-333-681-90-2A2E32-2A2E32}">
+    <Grid Margin="15">
+      <Grid.RowDefinitions><RowDefinition Height="44"/><RowDefinition Height="1"/><RowDefinition Height="*"/><RowDefinition Height="35"/></Grid.RowDefinitions>
+      <DockPanel Grid.Row="0" LastChildFill="True">
+        <gf:SceneGuardButton x:Name="GFConnectionQualityStart" DockPanel.Dock="Right" IsEnabled="False" Width="150" Height="38" Content="Iniciar teste" ToolTip="Teste explícito, até 256 MiB de dados sintéticos; servidor Cloudflare recebe metadados técnicos da conexão." ToolTipService.ShowOnDisabled="True" Background="{DynamicResource GF225875}" BorderBrush="{DynamicResource GF60C5FF}" Foreground="{DynamicResource GFE3E6E9}" FontSize="14"/>
+        <StackPanel><TextBlock Text="Qualidade da conexão" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource GFF1F6FC}"/><TextBlock Text="Velocidade e estabilidade da internet" FontSize="13" Foreground="{DynamicResource GFB9C6D2}"/></StackPanel>
+      </DockPanel>
+      <Border Grid.Row="1" Background="{DynamicResource GF565C62}" Opacity=".65"/>
+      <Grid Grid.Row="2" Margin="0,10,0,6">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+        <Border Grid.Column="0" CornerRadius="9" BorderBrush="{DynamicResource GF565C62}" BorderThickness="1" Background="{DynamicResource GF191B1E}" Padding="12">
+          <Grid>
+            <Grid.RowDefinitions><RowDefinition Height="30"/><RowDefinition Height="*"/><RowDefinition Height="53"/></Grid.RowDefinitions>
+            <TextBlock Text="Resultado atual" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource GFF1F6FC}"/>
+            <Grid Grid.Row="1"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="10"/><ColumnDefinition/></Grid.ColumnDefinitions>
+              <StackPanel Grid.Column="0"><TextBlock Text="Download (Mbps)" Foreground="{DynamicResource GFB9C6D2}" FontSize="14"/><TextBlock x:Name="GFConnectionQualityDL" Text="N/D" FontSize="29" FontWeight="SemiBold" Foreground="{DynamicResource GFF1F6FC}"/><Border Height="42" Margin="0,5,0,0" BorderBrush="{DynamicResource GF565C62}" BorderThickness="1" CornerRadius="6"><Grid><Viewbox Stretch="Fill" Margin="4"><Canvas Width="240" Height="34"><Polyline x:Name="GFConnectionQualityDLGraph" StrokeThickness="1.5" Stroke="{DynamicResource GF72C4ED}" StrokeLineJoin="Round" IsHitTestVisible="False"/></Canvas></Viewbox><TextBlock x:Name="GFConnectionQualityDLGraphEmpty" Text="Sem medição" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource GFB9C6D2}"/></Grid></Border></StackPanel>
+              <StackPanel Grid.Column="2"><TextBlock Text="Upload (Mbps)" Foreground="{DynamicResource GFB9C6D2}" FontSize="14"/><TextBlock x:Name="GFConnectionQualityUL" Text="N/D" FontSize="29" FontWeight="SemiBold" Foreground="{DynamicResource GFF1F6FC}"/><Border Height="42" Margin="0,5,0,0" BorderBrush="{DynamicResource GF565C62}" BorderThickness="1" CornerRadius="6"><Grid><Viewbox Stretch="Fill" Margin="4"><Canvas Width="240" Height="34"><Polyline x:Name="GFConnectionQualityULGraph" StrokeThickness="1.5" Stroke="{DynamicResource GF72C4ED}" StrokeLineJoin="Round" IsHitTestVisible="False"/></Canvas></Viewbox><TextBlock x:Name="GFConnectionQualityULGraphEmpty" Text="Sem medição" TextWrapping="Wrap" TextAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource GFB9C6D2}"/></Grid></Border></StackPanel>
+            </Grid>
+            <Grid Grid.Row="2"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions><StackPanel><TextBlock Text="Ping HTTP (ms)" Foreground="{DynamicResource GFB9C6D2}" FontSize="12"/><TextBlock x:Name="GFConnectionQualityPing" Text="N/D" FontSize="19" Foreground="{DynamicResource GFF1F6FC}"/></StackPanel><StackPanel Grid.Column="1"><TextBlock Text="Jitter (ms)" Foreground="{DynamicResource GFB9C6D2}" FontSize="13"/><TextBlock x:Name="GFConnectionQualityJitter" Text="N/D" FontSize="19" Foreground="{DynamicResource GFF1F6FC}"/></StackPanel><StackPanel Grid.Column="2"><TextBlock Text="Perda" Foreground="{DynamicResource GFB9C6D2}" FontSize="13"/><TextBlock Text="N/D" FontSize="19" Foreground="{DynamicResource GFF1F6FC}" ToolTip="Falhas HTTP não representam perda real de pacotes."/></StackPanel></Grid>
+          </Grid>
+        </Border>
+        <Border Grid.Column="2" CornerRadius="9" BorderBrush="{DynamicResource GF565C62}" BorderThickness="1" Background="{DynamicResource GF191B1E}" Padding="12">
+          <Grid><Grid.RowDefinitions><RowDefinition Height="30"/><RowDefinition Height="*"/><RowDefinition Height="36"/></Grid.RowDefinitions>
+            <TextBlock Text="Comparação de sessões" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource GFF1F6FC}"/>
+            <StackPanel Grid.Row="1" VerticalAlignment="Center">
+              <TextBlock x:Name="GFConnectionQualityComparison" TextAlignment="Center" TextWrapping="Wrap" Text="Nenhum teste anterior confirmado." Foreground="{DynamicResource GFB9C6D2}" FontSize="13"/>
+              <TextBlock x:Name="GFConnectionQualityCompareDL" Margin="0,4,0,0" FontSize="14" Foreground="{DynamicResource GFB9C6D2}"/>
+              <TextBlock x:Name="GFConnectionQualityCompareUL" Margin="0,4,0,0" FontSize="14" Foreground="{DynamicResource GFB9C6D2}"/>
+              <TextBlock x:Name="GFConnectionQualityComparePing" Margin="0,4,0,0" FontSize="14" Foreground="{DynamicResource GFB9C6D2}"/>
+              <TextBlock x:Name="GFConnectionQualityCompareJitter" Margin="0,4,0,0" FontSize="14" Foreground="{DynamicResource GFB9C6D2}"/>
+            </StackPanel>
+            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
+              <gf:SceneGuardButton x:Name="GFConnectionQualityHistory" IsEnabled="False" Content="Histórico" Width="100" Height="33" Margin="0,0,8,0" Background="{DynamicResource GF363C42}" BorderBrush="{DynamicResource GF59626A}" Foreground="{DynamicResource GFE3E6E9}" />
+              <gf:SceneGuardButton x:Name="GFConnectionQualityExport" IsEnabled="False" Content="Exportar" Width="100" Height="33" Background="{DynamicResource GF363C42}" BorderBrush="{DynamicResource GF59626A}" Foreground="{DynamicResource GFE3E6E9}" />
+            </StackPanel>
+          </Grid>
+        </Border>
+      </Grid>
+      <TextBlock x:Name="GFConnectionQualityStatus" Grid.Row="3" Text="Sob demanda · até 256 MiB sintéticos · servidor Cloudflare (IP técnico)." TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource GFB9C6D2}" FontSize="13"/>
+    </Grid>
+  </Border>
+</Canvas>

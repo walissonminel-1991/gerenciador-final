@@ -12,7 +12,7 @@ As imagens abaixo distinguem **esboço reconstruído**, **capturas históricas**
 
 O menu original em lote reunia cinco opções: listar aplicativos, desinstalar por seleção, atualizar, limpar temporários e sair. Também havia uma tentativa inicial de interface HTML/HTA. O primeiro protótipo gráfico transformou essas opções em botões, lista e registro de operações.
 
-![Reconstituição estática do menu textual original](../Assets/evolucao/01-esboco-menu.svg)
+![Reconstituição estática do menu textual original](https://raw.githubusercontent.com/walissonminel-1991/gerenciador-final/winforms-main-20261224/Assets/evolucao/01-esboco-menu.svg)
 
 *Reconstituição visual a partir do texto original de 16/10, não uma captura de tela nem um script executável.*
 
@@ -20,7 +20,7 @@ O menu original em lote reunia cinco opções: listar aplicativos, desinstalar p
 
 As primeiras versões encontraram dificuldades de distribuição, abertura de janelas auxiliares, leitura de atualizações, codificação de caracteres e layout. A resposta foi evoluir para uma aplicação .NET portátil e centralizar as operações na própria interface. O runtime do aplicativo distribuído não deveria depender de o usuário instalar ferramentas de desenvolvimento.
 
-![Primeira interface .NET do Gerenciador de Aplicativos, captura histórica em 17/10](../Assets/evolucao/02-primeira-interface-dotnet.png)
+![Primeira interface .NET do Gerenciador de Aplicativos, captura histórica em 17/10](https://raw.githubusercontent.com/walissonminel-1991/gerenciador-final/winforms-main-20261224/Assets/evolucao/02-primeira-interface-dotnet.png)
 
 *Captura histórica da primeira fase .NET, durante correções de abertura e controles. Não era uma versão publicada.*
 
@@ -28,7 +28,7 @@ As primeiras versões encontraram dificuldades de distribuição, abertura de ja
 
 O feedback visual levou a cartões em vez de planilhas, destaque de seleção, pesquisa, barras de rolagem coerentes e explicações antes de operações. A versão portátil v5.4.2 ilustra a etapa de refinamento inicial; as marcações mostram as barras que precisavam ser corrigidas.
 
-![Gerenciador de Aplicativos v5.4.2 em revisão do tema escuro](../Assets/evolucao/03-v542-dark.png)
+![Gerenciador de Aplicativos v5.4.2 em revisão do tema escuro](https://raw.githubusercontent.com/walissonminel-1991/gerenciador-final/winforms-main-20261224/Assets/evolucao/03-v542-dark.png)
 
 *Captura histórica de uma revisão em curso, com as marcações originais do feedback.*
 
@@ -56,7 +56,7 @@ A referência HTML definiu o desenho, mas não substituiu o código do aplicativ
 
 A evolução da interface mostrou que a velocidade de troca de páginas e a preservação das funcionalidades precisavam ser tratadas estruturalmente. O desenvolvimento passou a empregar o GF Studio para importar e editar interfaces reais, inspecionar componentes, produzir alterações de código revisáveis e compilar a próxima geração do GF.
 
-![Prévia do Gerenciador Final importado no designer do GF Studio](../Assets/evolucao/04-gf-studio-dezembro.png)
+![Prévia do Gerenciador Final importado no designer do GF Studio](https://raw.githubusercontent.com/walissonminel-1991/gerenciador-final/winforms-main-20261224/Assets/evolucao/04-gf-studio-dezembro.png)
 
 *Prévia de autoria registrada em 19/12: a interface legada importada no GF Studio, não um pacote de distribuição.*
 
@@ -68,7 +68,7 @@ As duas imagens seguintes são capturas de bancadas de desenvolvimento, com o n�
 
 | V22 — Drivers, layout compacto | V27 — Inicialização, layout largo |
 | --- | --- |
-| ![Aba Drivers em candidata WPF compacta](../Assets/evolucao/05-wpf-v22-drivers.png) | ![Aba Inicialização em candidata WPF V27 com dados de bancada](../Assets/evolucao/06-wpf-v27-inicializacao.png) |
+| ![Aba Drivers em candidata WPF compacta](https://raw.githubusercontent.com/walissonminel-1991/gerenciador-final/winforms-main-20261224/Assets/evolucao/05-wpf-v22-drivers.png) | ![Aba Inicialização em candidata WPF V27 com dados de bancada](https://raw.githubusercontent.com/walissonminel-1991/gerenciador-final/winforms-main-20261224/Assets/evolucao/06-wpf-v27-inicializacao.png) |
 
 A V22 refinou o layout para dimensões menores, preservando controles e informações. A V26 explorou o shell permanente, regiões de conteúdo e estados de navegação retidos. A V27 avançou a apresentação da Inicialização. Essas linhas de interface ainda devem ser reconciliadas com os motores reintegrados na linha funcional. As medições intermediárias não comprovam a apresentação física integral de cada quadro: existe trabalho a concluir na homologação.
 
@@ -81,4 +81,5 @@ Paralelamente, o trabalho de reintegração funcional recuperou fontes de hardwa
 3. Homologar o mesmo pacote, incluindo funcionalidade, segurança, acessibilidade e desempenho visual.
 4. Publicar o resultado somente quando os critérios forem satisfeitos, e continuar a evolução de identidade visual, temas e animações.
 
-Esta página será ampliada conforme surgirem marcos verificáveis, preservando imagens e decisões históricas. Veja o [Plano Mestre público](PLANO-MESTRE-PUBLICO.md) e o [roadmap](ROADMAP.md) para o acompanhamento atual.
+Esta página será ampliada conforme surgirem marcos verificáveis, preservando imagens e decisões históricas. Veja o [Plano Mestre público](https://github.com/walissonminel-1991/gerenciador-final/blob/winforms-main-20261224/docs/PLANO-MESTRE-PUBLICO.md) e o [roadmap](https://github.com/walissonminel-1991/gerenciador-final/blob/winforms-main-20261224/docs/ROADMAP.md) para o acompanhamento atual.
+

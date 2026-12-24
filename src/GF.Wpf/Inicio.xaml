@@ -1,0 +1,177 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Canvas Width="1690" Height="911" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:gf="clr-namespace:GerenciadorAplicativos" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Image Canvas.Left="305" Canvas.Top="141" Width="46" Height="47" Name="Heading0" Source="Heading0.png" />
+  <Border Canvas.Left="303" Canvas.Top="204" Width="672" Height="218" CornerRadius="9" BorderThickness="1" BorderBrush="{DynamicResource GF565C62}" Background="{DynamicResource GFSurface-672-216-65-303438-282C30}" />
+  <Rectangle Name="HomeRule0Header" Canvas.Left="317" Canvas.Top="243" Width="644" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.60" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule0Row0" Canvas.Left="469" Canvas.Top="305" Width="267" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule0Row1" Canvas.Left="469" Canvas.Top="330" Width="267" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule0Row2" Canvas.Left="469" Canvas.Top="355" Width="267" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule0Row3" Canvas.Left="469" Canvas.Top="380" Width="267" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule0Row4" Canvas.Left="469" Canvas.Top="405" Width="267" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule0Row5" Canvas.Left="765" Canvas.Top="274" Width="194" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule0Row6" Canvas.Left="765" Canvas.Top="303" Width="194" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule0Row7" Canvas.Left="765" Canvas.Top="332" Width="194" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule0Row8" Canvas.Left="765" Canvas.Top="361" Width="194" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule0Split" Canvas.Left="750" Canvas.Top="253" Width="1" Height="110" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Image Canvas.Left="317" Canvas.Top="211" Width="27" Height="27" Name="CardIconHome0" Source="AlphaCardIconHome0.png" />
+  <TextBlock Canvas.Left="352" Canvas.Top="212" Width="600" Height="28" Text="Processador (CPU)" FontSize="18" Foreground="{DynamicResource GFFFFFFF}" TextWrapping="Wrap" FontWeight="Bold" />
+  <Image Canvas.Left="317" Canvas.Top="252" Width="142" Height="142" Name="Hardware0" Source="Hardware0.png" Tag="OriginalHardwareCrop" />
+  <TextBlock Canvas.Left="469" Canvas.Top="283" Width="127" Height="22" Text="Arquitetura" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="NoWrap" Name="HomeLabel0_0" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="596" Canvas.Top="283" Width="140" Height="22" Name="Metric0_0" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="469" Canvas.Top="308" Width="127" Height="22" Text="Núcleos / Threads" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="NoWrap" Name="HomeLabel0_1" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="596" Canvas.Top="308" Width="140" Height="22" Name="Metric0_1" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="469" Canvas.Top="333" Width="127" Height="22" Text="Frequência base" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="NoWrap" Name="HomeLabel0_2" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="596" Canvas.Top="333" Width="140" Height="22" Name="Metric0_2" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="469" Canvas.Top="358" Width="127" Height="22" Text="Frequência turbo" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="NoWrap" Name="HomeLabel0_3" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="596" Canvas.Top="358" Width="140" Height="22" Name="Metric0_3" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="469" Canvas.Top="383" Width="127" Height="22" Text="Cache L3" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="NoWrap" Name="HomeLabel0_4" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="596" Canvas.Top="383" Width="140" Height="22" Name="Metric0_4" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="765" Canvas.Top="252" Width="112" Height="22" Text="Temperatura" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="NoWrap" Name="HomeLabel0_5" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="877" Canvas.Top="252" Width="82" Height="22" Name="Metric0_5" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="765" Canvas.Top="281" Width="112" Height="22" Text="Uso" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="NoWrap" Name="HomeLabel0_6" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="877" Canvas.Top="281" Width="82" Height="22" Name="Metric0_6" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="765" Canvas.Top="310" Width="112" Height="22" Text="Consumo (CPU)" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="NoWrap" Name="HomeLabel0_7" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="877" Canvas.Top="310" Width="82" Height="22" Name="Metric0_7" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="765" Canvas.Top="339" Width="112" Height="22" Text="Ventoinha (CPU)" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="NoWrap" Name="HomeLabel0_8" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="877" Canvas.Top="339" Width="82" Height="22" Name="Metric0_8" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <Border Canvas.Left="985" Canvas.Top="204" Width="672" Height="218" CornerRadius="9" BorderThickness="1" BorderBrush="{DynamicResource GF565C62}" Background="{DynamicResource GFSurface-672-216-65-303438-282C30}" />
+  <Rectangle Name="HomeRule1Header" Canvas.Left="999" Canvas.Top="243" Width="644" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.60" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule1Row0" Canvas.Left="1151" Canvas.Top="305" Width="267" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule1Row1" Canvas.Left="1151" Canvas.Top="330" Width="267" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule1Row2" Canvas.Left="1151" Canvas.Top="355" Width="267" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule1Row3" Canvas.Left="1151" Canvas.Top="380" Width="267" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule1Row4" Canvas.Left="1151" Canvas.Top="405" Width="267" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule1Row5" Canvas.Left="1447" Canvas.Top="274" Width="194" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule1Row6" Canvas.Left="1447" Canvas.Top="303" Width="194" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule1Row7" Canvas.Left="1447" Canvas.Top="332" Width="194" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule1Row8" Canvas.Left="1447" Canvas.Top="361" Width="194" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule1Split" Canvas.Left="1432" Canvas.Top="253" Width="1" Height="110" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Image Canvas.Left="999" Canvas.Top="211" Width="27" Height="27" Name="CardIconHome1" Source="AlphaCardIconHome1.png" />
+  <TextBlock Canvas.Left="1034" Canvas.Top="212" Width="600" Height="28" Text="Placa de vídeo (GPU)" FontSize="18" Foreground="{DynamicResource GFFFFFFF}" TextWrapping="Wrap" FontWeight="Bold" />
+  <Image Canvas.Left="999" Canvas.Top="252" Width="142" Height="142" Name="Hardware1" Source="Hardware1.png" Tag="OriginalHardwareCrop" />
+  <TextBlock Canvas.Left="1151" Canvas.Top="283" Width="127" Height="22" Text="Memória" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="NoWrap" Name="HomeLabel1_0" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="1278" Canvas.Top="283" Width="140" Height="22" Name="Metric1_0" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="1151" Canvas.Top="308" Width="127" Height="22" Text="Barramento" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="NoWrap" Name="HomeLabel1_1" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="1278" Canvas.Top="308" Width="140" Height="22" Name="Metric1_1" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="1151" Canvas.Top="333" Width="127" Height="22" Text="Resizable BAR" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="NoWrap" Name="HomeLabel1_2" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="1278" Canvas.Top="333" Width="140" Height="22" Name="Metric1_2" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="1151" Canvas.Top="358" Width="127" Height="22" Text="Driver" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="NoWrap" Name="HomeLabel1_3" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="1278" Canvas.Top="358" Width="140" Height="22" Name="Metric1_3" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="1151" Canvas.Top="383" Width="127" Height="22" Text="Arquitetura" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="NoWrap" Name="HomeLabel1_4" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="1278" Canvas.Top="383" Width="140" Height="22" Name="Metric1_4" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="1447" Canvas.Top="252" Width="112" Height="22" Text="Temperatura" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="NoWrap" Name="HomeLabel1_5" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="1559" Canvas.Top="252" Width="82" Height="22" Name="Metric1_5" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="1447" Canvas.Top="281" Width="112" Height="22" Text="Uso" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="NoWrap" Name="HomeLabel1_6" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="1559" Canvas.Top="281" Width="82" Height="22" Name="Metric1_6" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="1447" Canvas.Top="310" Width="112" Height="22" Text="VRAM usada" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="NoWrap" Name="HomeLabel1_7" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="1559" Canvas.Top="310" Width="82" Height="22" Name="Metric1_7" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="1447" Canvas.Top="339" Width="112" Height="22" Text="Ventoinha (GPU)" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="NoWrap" Name="HomeLabel1_8" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="1559" Canvas.Top="339" Width="82" Height="22" Name="Metric1_8" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <Border Canvas.Left="303" Canvas.Top="432" Width="672" Height="218" CornerRadius="9" BorderThickness="1" BorderBrush="{DynamicResource GF565C62}" Background="{DynamicResource GFSurface-672-206-65-303438-282C30}" />
+  <Rectangle Name="HomeRule2Header" Canvas.Left="317" Canvas.Top="471" Width="644" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.60" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule2Row0" Canvas.Left="480" Canvas.Top="502" Width="230" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule2Row1" Canvas.Left="480" Canvas.Top="530" Width="230" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule2Row2" Canvas.Left="480" Canvas.Top="558" Width="230" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule2Row3" Canvas.Left="480" Canvas.Top="586" Width="230" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule2Row4" Canvas.Left="480" Canvas.Top="614" Width="230" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule2Row5" Canvas.Left="742" Canvas.Top="502" Width="219" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule2Row6" Canvas.Left="742" Canvas.Top="530" Width="219" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule2Split" Canvas.Left="725" Canvas.Top="481" Width="1" Height="58" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Image Canvas.Left="317" Canvas.Top="439" Width="27" Height="27" Name="CardIconHome2" Source="AlphaCardIconHome2.png" />
+  <TextBlock Canvas.Left="352" Canvas.Top="440" Width="600" Height="28" Text="Memória (RAM)" FontSize="18" Foreground="{DynamicResource GFFFFFFF}" TextWrapping="Wrap" FontWeight="Bold" />
+  <Image Canvas.Left="317" Canvas.Top="480" Width="150" Height="150" Name="Hardware2" Source="Hardware2.png" Tag="OriginalHardwareCrop" />
+  <TextBlock Canvas.Left="480" Canvas.Top="480" Width="126" Height="22" Text="Capacidade" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" Name="HomeLabel2_0" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="606" Canvas.Top="480" Width="104" Height="22" Name="Metric2_0" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="480" Canvas.Top="508" Width="126" Height="22" Text="Tipo" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" Name="HomeLabel2_1" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="606" Canvas.Top="508" Width="104" Height="22" Name="Metric2_1" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="480" Canvas.Top="536" Width="126" Height="22" Text="Frequência" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" Name="HomeLabel2_2" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="606" Canvas.Top="536" Width="104" Height="22" Name="Metric2_2" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="480" Canvas.Top="564" Width="126" Height="22" Text="Canais" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" Name="HomeLabel2_3" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="606" Canvas.Top="564" Width="104" Height="22" Name="Metric2_3" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="480" Canvas.Top="592" Width="126" Height="22" Text="Latência" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" Name="HomeLabel2_4" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="606" Canvas.Top="592" Width="104" Height="22" Name="Metric2_4" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="742" Canvas.Top="480" Width="125" Height="22" Text="Uso atual" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" Name="HomeLabel2_5" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="867" Canvas.Top="480" Width="94" Height="22" Name="Metric2_5" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="742" Canvas.Top="508" Width="125" Height="22" Text="Disponível" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" Name="HomeLabel2_6" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="867" Canvas.Top="508" Width="94" Height="22" Name="Metric2_6" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <Border Canvas.Left="985" Canvas.Top="432" Width="672" Height="218" CornerRadius="9" BorderThickness="1" BorderBrush="{DynamicResource GF565C62}" Background="{DynamicResource GFSurface-672-206-65-303438-282C30}" />
+  <Rectangle Name="HomeRule3Header" Canvas.Left="999" Canvas.Top="471" Width="644" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.60" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule3Row0" Canvas.Left="1162" Canvas.Top="502" Width="474" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule3Row1" Canvas.Left="1162" Canvas.Top="530" Width="474" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule3Row2" Canvas.Left="1162" Canvas.Top="558" Width="232" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule3Row3" Canvas.Left="1162" Canvas.Top="586" Width="232" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule3Row4" Canvas.Left="1162" Canvas.Top="614" Width="232" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule3Row5" Canvas.Left="1424" Canvas.Top="586" Width="219" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule3Row6" Canvas.Left="1424" Canvas.Top="614" Width="219" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule3Split" Canvas.Left="1407" Canvas.Top="564" Width="1" Height="55" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Image Canvas.Left="999" Canvas.Top="439" Width="27" Height="27" Name="CardIconHome3" Source="AlphaCardIconHome3.png" />
+  <TextBlock Canvas.Left="1034" Canvas.Top="440" Width="600" Height="28" Text="Placa-mãe / Chipset" FontSize="18" Foreground="{DynamicResource GFFFFFFF}" TextWrapping="Wrap" FontWeight="Bold" />
+  <Image Canvas.Left="999" Canvas.Top="480" Width="150" Height="150" Name="Hardware3" Source="Hardware3.png" Tag="OriginalHardwareCrop" />
+  <TextBlock Canvas.Left="1162" Canvas.Top="480" Width="132" Height="22" Text="Fabricante" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" Name="HomeLabel3_0" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="1294" Canvas.Top="480" Width="342" Height="22" Name="Metric3_0" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="1162" Canvas.Top="508" Width="132" Height="22" Text="Modelo" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" Name="HomeLabel3_1" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="1294" Canvas.Top="508" Width="342" Height="22" Name="Metric3_1" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="1162" Canvas.Top="536" Width="132" Height="22" Text="Chipset" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" Name="HomeLabel3_2" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="1294" Canvas.Top="536" Width="100" Height="22" Name="Metric3_2" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="1162" Canvas.Top="564" Width="132" Height="22" Text="BIOS" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" Name="HomeLabel3_3" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="1294" Canvas.Top="564" Width="100" Height="22" Name="Metric3_3" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="1162" Canvas.Top="592" Width="132" Height="22" Text="Soquete" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" Name="HomeLabel3_4" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="1294" Canvas.Top="592" Width="100" Height="22" Name="Metric3_4" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="1424" Canvas.Top="564" Width="125" Height="22" Text="Temp. chipset" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" Name="HomeLabel3_5" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="1549" Canvas.Top="564" Width="94" Height="22" Name="Metric3_5" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="1424" Canvas.Top="592" Width="125" Height="22" Text="Temp. VRM" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" Name="HomeLabel3_6" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="1549" Canvas.Top="592" Width="94" Height="22" Name="Metric3_6" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" TextAlignment="Right" FontWeight="SemiBold" />
+  <Border Canvas.Left="303" Canvas.Top="660" Width="1355" Height="224" CornerRadius="9" BorderThickness="1" BorderBrush="{DynamicResource GF565C62}" Background="{DynamicResource GFSurface-1355-156-65-303438-282C30}" />
+  <Rectangle Name="HomeRule4Header" Canvas.Left="317" Canvas.Top="699" Width="1327" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.60" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule4Row0" Canvas.Left="511" Canvas.Top="737" Width="468" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule4Row1" Canvas.Left="511" Canvas.Top="767" Width="468" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule4Row2" Canvas.Left="511" Canvas.Top="797" Width="468" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule4Row3" Canvas.Left="511" Canvas.Top="827" Width="468" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule4Row4" Canvas.Left="1017" Canvas.Top="737" Width="626" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule4Row5" Canvas.Left="1017" Canvas.Top="767" Width="626" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule4Row6" Canvas.Left="1017" Canvas.Top="797" Width="626" Height="1" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Rectangle Name="HomeRule4Split" Canvas.Left="999" Canvas.Top="715" Width="1" Height="113" Fill="{DynamicResource GF565C62}" Opacity="0.42" IsHitTestVisible="False" />
+  <Image Canvas.Left="317" Canvas.Top="667" Width="27" Height="27" Name="CardIconHome4" Source="AlphaCardIconHome4.png" />
+  <TextBlock Canvas.Left="352" Canvas.Top="668" Width="1280" Height="28" Text="Windows" FontSize="18" Foreground="{DynamicResource GFFFFFFF}" TextWrapping="Wrap" FontWeight="Bold" />
+  <Image Canvas.Left="317" Canvas.Top="708" Width="168" Height="120" Name="Hardware4" Source="Hardware4.png" Tag="OriginalHardwareCrop" />
+  <TextBlock Canvas.Left="511" Canvas.Top="715" Width="190" Height="22" Text="Versão" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" Name="HomeLabel4_0" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="701" Canvas.Top="715" Width="278" Height="22" Name="Metric4_0" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" FontWeight="SemiBold" TextAlignment="Right" />
+  <TextBlock Canvas.Left="511" Canvas.Top="745" Width="190" Height="22" Text="Compilação" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" Name="HomeLabel4_1" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="701" Canvas.Top="745" Width="278" Height="22" Name="Metric4_1" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" FontWeight="SemiBold" TextAlignment="Right" />
+  <TextBlock Canvas.Left="511" Canvas.Top="775" Width="190" Height="22" Text="Arquitetura" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" Name="HomeLabel4_2" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="701" Canvas.Top="775" Width="278" Height="22" Name="Metric4_2" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" FontWeight="SemiBold" TextAlignment="Right" />
+  <TextBlock Canvas.Left="511" Canvas.Top="805" Width="190" Height="22" Text="Tempo de atividade" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" Name="HomeLabel4_3" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="701" Canvas.Top="805" Width="278" Height="22" Name="Metric4_3" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" FontWeight="SemiBold" TextAlignment="Right" />
+  <TextBlock Canvas.Left="1017" Canvas.Top="715" Width="206" Height="22" Text="Inicialização segura" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" Name="HomeLabel4_4" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="1223" Canvas.Top="715" Width="420" Height="22" Name="Metric4_4" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" FontWeight="SemiBold" TextAlignment="Right" />
+  <TextBlock Canvas.Left="1017" Canvas.Top="745" Width="206" Height="22" Text="TPM" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" Name="HomeLabel4_5" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="1223" Canvas.Top="745" Width="420" Height="22" Name="Metric4_5" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" FontWeight="SemiBold" TextAlignment="Right" />
+  <TextBlock Canvas.Left="1017" Canvas.Top="775" Width="206" Height="22" Text="Virtualização" FontSize="13" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" Name="HomeLabel4_6" />
+  <TextBlock TextTrimming="CharacterEllipsis" Canvas.Left="1223" Canvas.Top="775" Width="420" Height="22" Name="Metric4_6" Text="N/D" FontSize="13" Foreground="{DynamicResource GFE3E6E9}" TextWrapping="NoWrap" FontWeight="SemiBold" TextAlignment="Right" />
+  <TextBlock Canvas.Left="115" Canvas.Top="14" Width="1467" Height="54" Name="V269BrandTitle" Text="GERENCIADOR FINAL" FontSize="30" Foreground="{DynamicResource GFE0E3E6}" TextWrapping="Wrap" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="113" Canvas.Top="54" Width="1467" Height="46" Name="V269BrandSubtitle" Text="Manutenção e otimização do Windows · V2.6.9" FontSize="15" Foreground="{DynamicResource GFA5AFB8}" TextWrapping="Wrap" />
+  <gf:SceneGuardButton Canvas.Left="1576" Canvas.Top="15" Width="42" Height="35" x:Name="V269HomeMinimize" Background="{DynamicResource GF1D2023}" BorderBrush="{DynamicResource GF1D2023}" Foreground="{DynamicResource GFDCE0E4}" FontSize="14" Content="−" />
+  <gf:SceneGuardButton Canvas.Left="1624" Canvas.Top="15" Width="42" Height="35" x:Name="V269HomeClose" Background="{DynamicResource GF1D2023}" BorderBrush="{DynamicResource GF1D2023}" Foreground="{DynamicResource GFDCE0E4}" FontSize="14" Content="×" />
+  <gf:SceneGuardButton Canvas.Left="23" Canvas.Top="123" Width="240" Height="64" x:Name="V269NavInicio" Background="{DynamicResource GF50585F}" BorderBrush="{DynamicResource GF59626A}" Foreground="{DynamicResource GFE3E6E9}" FontSize="17" HorizontalContentAlignment="Left" Padding="71,0,0,0" Content="Início" />
+  <Image Canvas.Left="35" Canvas.Top="130" Width="50" Height="50" Name="Navigation0" Source="Navigation0.png" />
+  <gf:SceneGuardButton Canvas.Left="23" Canvas.Top="189" Width="240" Height="64" x:Name="V269NavAplicativos" Background="{DynamicResource GF191B1E}" BorderBrush="{DynamicResource GF191B1E}" Foreground="{DynamicResource GFE3E6E9}" FontSize="17" HorizontalContentAlignment="Left" Padding="71,0,0,0" Content="Aplicativos" />
+  <Image Canvas.Left="35" Canvas.Top="196" Width="50" Height="50" Name="Navigation1" Source="Navigation1.png" />
+  <gf:SceneGuardButton Canvas.Left="23" Canvas.Top="255" Width="240" Height="64" x:Name="V269NavDrivers" Background="{DynamicResource GF191B1E}" BorderBrush="{DynamicResource GF191B1E}" Foreground="{DynamicResource GFE3E6E9}" FontSize="17" HorizontalContentAlignment="Left" Padding="71,0,0,0" Content="Drivers" />
+  <Image Canvas.Left="35" Canvas.Top="262" Width="50" Height="50" Name="Navigation2" Source="Navigation2.png" />
+  <gf:SceneGuardButton Canvas.Left="23" Canvas.Top="321" Width="240" Height="64" x:Name="V269NavLimpeza" Background="{DynamicResource GF191B1E}" BorderBrush="{DynamicResource GF191B1E}" Foreground="{DynamicResource GFE3E6E9}" FontSize="17" HorizontalContentAlignment="Left" Padding="71,0,0,0" Content="Limpeza e&#xA;Desempenho" />
+  <Image Canvas.Left="35" Canvas.Top="328" Width="50" Height="50" Name="Navigation3" Source="Navigation3.png" />
+  <gf:SceneGuardButton Canvas.Left="23" Canvas.Top="387" Width="240" Height="64" x:Name="V269NavReparo" Background="{DynamicResource GF191B1E}" BorderBrush="{DynamicResource GF191B1E}" Foreground="{DynamicResource GFE3E6E9}" FontSize="17" HorizontalContentAlignment="Left" Padding="71,0,0,0" Content="Reparo e Rede" />
+  <Image Canvas.Left="35" Canvas.Top="394" Width="50" Height="50" Name="Navigation4" Source="Navigation4.png" />
+  <gf:SceneGuardButton Canvas.Left="23" Canvas.Top="453" Width="240" Height="64" x:Name="V269NavSistema" Background="{DynamicResource GF191B1E}" BorderBrush="{DynamicResource GF191B1E}" Foreground="{DynamicResource GFE3E6E9}" FontSize="17" HorizontalContentAlignment="Left" Padding="71,0,0,0" Content="Sistema" />
+  <Image Canvas.Left="35" Canvas.Top="460" Width="50" Height="50" Name="Navigation5" Source="Navigation5.png" />
+  <gf:SceneGuardButton Canvas.Left="23" Canvas.Top="519" Width="240" Height="64" x:Name="V269NavInicializacao" Background="{DynamicResource GF191B1E}" BorderBrush="{DynamicResource GF191B1E}" Foreground="{DynamicResource GFE3E6E9}" FontSize="17" HorizontalContentAlignment="Left" Padding="71,0,0,0" Content="Inicialização" />
+  <Image Canvas.Left="35" Canvas.Top="526" Width="50" Height="50" Name="Navigation6" Source="Navigation6.png" />
+  <gf:SceneGuardButton Canvas.Left="23" Canvas.Top="778" Width="240" Height="64" x:Name="V269NavConfiguracoes" Background="{DynamicResource GF191B1E}" BorderBrush="{DynamicResource GF191B1E}" Foreground="{DynamicResource GFE3E6E9}" FontSize="17" HorizontalContentAlignment="Left" Padding="71,0,0,0" Content="Configurações" />
+  <Image Canvas.Left="35" Canvas.Top="785" Width="50" Height="50" Name="Navigation7" Source="Navigation7.png" />
+  <TextBlock Canvas.Left="35" Canvas.Top="847" Width="228" Height="40" Name="V269HomeCopyright" Text="GF · V2.6.9&#xA;© 2026 Walisson Minel" FontSize="14" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" />
+  <TextBlock Canvas.Left="371" Canvas.Top="128" Width="1299" Height="43" Name="V269PageTitle" Text="Início" FontSize="36" Foreground="{DynamicResource GFDCE0E4}" TextWrapping="Wrap" FontWeight="SemiBold" />
+  <TextBlock Canvas.Left="371" Canvas.Top="171" Width="1299" Height="29" Name="V269PageSubtitle" Text="Informações gerais do sistema e do hardware." FontSize="15" Foreground="{DynamicResource GFADB6BE}" TextWrapping="Wrap" />
+  <TextBlock Canvas.Left="306" Canvas.Top="841" Width="146" Height="21" Name="Itemgfn0039" Text="" IsHitTestVisible="False" FontSize="14" Foreground="{DynamicResource GFB9C6D2}" TextWrapping="Wrap" />
+  <TextBlock Name="Model0" Text="N/D" Canvas.Left="469" Canvas.Top="250" Width="267" Height="31" TextWrapping="Wrap" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource GFE3E6E9}" />
+  <TextBlock Name="Model1" Text="N/D" Canvas.Left="1151" Canvas.Top="250" Width="267" Height="31" TextWrapping="Wrap" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource GFE3E6E9}" />
+</Canvas>

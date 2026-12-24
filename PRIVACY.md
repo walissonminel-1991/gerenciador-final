@@ -1,13 +1,9 @@
-# Privacidade
+# Privacidade — GF WPF, edição de avaliação
 
-O código-fonte atual não implementa contas de usuário, telemetria própria ou envio de um inventário do computador a servidores operados pelo projeto. Essa constatação depende do código atualmente publicado e deve ser revista a cada nova versão.
+O GF não cria uma conta de usuário, não envia automaticamente diagnósticos ou inventários ao mantenedor e não executa teste de rede de velocidade nesta edição. Consultas explicitamente solicitadas de atualização podem acessar Windows Update, catálogos e fornecedores externos; o tráfego segue os termos desses serviços.
 
-O diagnóstico de rede consulta `www.microsoft.com` por DNS e tenta estabelecer conexão TCP à porta 443; testes adicionais de gateway são feitos na rede local. Isso pode produzir tráfego e logs junto aos provedores de rede.
+O botão Gerar diagnóstico salva um TXT local em Documentos com código da exportação no nome. Ele contém dados técnicos de hardware, sistema, desempenho, estados das fontes e histórico técnico de uso, não um mecanismo de identificação da conta. Alguns dados podem ser associados ao seu computador ou horário de uso. O arquivo não é enviado automaticamente. Leia-o antes de decidir compartilhar.
 
-Quando o usuário executa atualizações, WinGet e Windows Update podem consultar serviços da Microsoft, fornecedores de aplicativos e suas fontes configuradas, sujeitos às políticas próprias desses serviços. Operações administrativas podem gerar logs no Windows. Os comandos de manutenção podem alterar arquivos temporários, configurações ou serviços do sistema mediante consentimento.
+O questionário GitHub é público: nome da conta, respostas e arquivos anexados poderão ser vistos ou copiados por terceiros. Anexar o TXT é opcional, e o mantenedor pode combinar um canal privado. Não envie senhas, dados pessoais, caminhos de arquivos privados, IP, nomes de pessoas ou logs brutos.
 
-Exportar informações de hardware para PNG é uma ação local iniciada pelo usuário. Verifique o conteúdo antes de compartilhar relatórios ou imagens.
-
-O instalador Inno Setup não cria exclusões em antivírus nem regras adicionais no firewall.
-
-Não enviamos relatórios automáticos de erros para um servidor do Gerenciador Final nesta versão. Para informações de privacidade de serviços da Microsoft e de terceiros, consulte os respectivos fornecedores.
+Sensores físicos são consultados somente quando a fonte está disponível e o usuário já tem uma sessão elevada. Não são instalados drivers automaticamente nem alteradas configurações de ventilação, firmware ou overclock.

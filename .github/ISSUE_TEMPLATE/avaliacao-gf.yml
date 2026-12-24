@@ -16,7 +16,7 @@ body:
     id: report_code
     attributes:
       label: Código da exportação
-      description: Copie os 12 caracteres da linha Código desta exportação, no relatório TXT ou na janela do GF.
+      description: Copie os 12 caracteres no final do nome do arquivo TXT (também exibidos na janela do GF).
       placeholder: Exemplo A1B2C3D4E5F6
     validations:
       required: true
@@ -107,3 +107,4 @@ body:
       options:
         - label: Entendo que meu nome de usuário, respostas e qualquer anexo ficarão públicos. Se optar por anexar o GF-DIAG-1, revisei o arquivo e concordo com a divulgação das informações técnicas; não incluirei dados pessoais ou logs brutos.
           required: true
+

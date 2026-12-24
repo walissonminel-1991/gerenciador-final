@@ -1,0 +1,17 @@
+name: Build WPF tester source
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet restore src/GF.Wpf/GerenciadorFinal.csproj -r win-x64 --locked-mode -p:GfProductProfile=tester -p:SelfContained=true
+      - run: dotnet build src/GF.Wpf/GerenciadorFinal.csproj --no-restore -r win-x64 -c Release -p:GfProductProfile=tester -p:SelfContained=true
