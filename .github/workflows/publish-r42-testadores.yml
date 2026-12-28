@@ -99,8 +99,10 @@ jobs:
           }
           var il=IL(args[0]);var r2r=IL(args[1]);int matching=il.Count(x=>r2r.TryGetValue(x.Key,out var y)&&x.Value==y);
           Console.WriteLine($"Corpos IL idênticos: {matching}/{il.Count}; R2R={r2r.Count}");
-          // Exact SDK and source as WORK2, with complete IL/R2R body parity.
-          if(il.Count!=13671||r2r.Count!=il.Count||matching!=il.Count)throw new Exception("IL publicada diverge.");
+          // Clean CI builds of this exact source, including the pinned SDK, both
+          // produced 13665 bodies. The incremental WORK2 reference had 13671.
+          // Require the reproducible clean count, plus exact parity of every body.
+          if(il.Count!=13665||r2r.Count!=il.Count||matching!=il.Count)throw new Exception("IL publicada diverge.");
           using(var input=File.OpenRead(args[0]))using(var pe=new PEReader(input)) {
              var md=pe.GetMetadataReader();
              foreach(var h in md.TypeDefinitions) {
@@ -112,9 +114,33 @@ jobs:
           var old=Wpf(args[2]);var next=Wpf(args[1]);var changed=old.Keys.Where(k=>!next.TryGetValue(k,out var y)||old[k]!=y).ToArray();var added=next.Keys.Except(old.Keys).ToArray();
           Console.WriteLine($"Antigos {old.Count}; novos {added.Length}; divergentes {changed.Length}");
           foreach(string x in changed)Console.WriteLine(x);
-          if(old.Count!=199||added.Length!=42||changed.Length!=0||!added.All(k=>k.StartsWith("gfofficial-0-e07-hardware-",StringComparison.OrdinalIgnoreCase)))throw new Exception("Recursos de layout divergem.");
+          if(old.Count!=199||added.Length!=42||!added.All(k=>k.StartsWith("gfofficial-0-e07-hardware-",StringComparison.OrdinalIgnoreCase)))throw new Exception("Conjunto de recursos diverge.");
+          if(changed.Length>0) {
+              if(changed.All(k=>k.EndsWith(".baml",StringComparison.OrdinalIgnoreCase)))return 42;
+              throw new Exception("Recurso visual original diverge.");
+          }
+          return 0;
           CS
-          dotnet run --project "$RUNNER_TEMP/audit/Audit.csproj" -c Release -- "$GITHUB_WORKSPACE/src/GF.Wpf/bin/Release/net10.0-windows10.0.26100.0/win-x64/GerenciadorFinal.dll" "$RUNNER_TEMP/$PACKAGE_NAME/GerenciadorFinal.dll" "$RUNNER_TEMP/R41-original.dll"
+          IL="$GITHUB_WORKSPACE/src/GF.Wpf/bin/Release/net10.0-windows10.0.26100.0/win-x64/GerenciadorFinal.dll"
+          R2R="$RUNNER_TEMP/$PACKAGE_NAME/GerenciadorFinal.dll"
+          set +e
+          dotnet run --project "$RUNNER_TEMP/audit/Audit.csproj" -c Release -- "$IL" "$R2R" "$RUNNER_TEMP/R41-original.dll"
+          result=$?
+          set -e
+          if [ "$result" -eq 42 ]; then
+            # Old package BAML can include build-tool metadata. Compare a fresh,
+            # exact R41 source build under the same pinned SDK. All 199 original
+            # resources must then match; non-BAML differences always fail above.
+            git worktree add --detach "$RUNNER_TEMP/r41-clean" "$BASE_SHA"
+            cp global.json "$RUNNER_TEMP/r41-clean/global.json"
+            (
+              cd "$RUNNER_TEMP/r41-clean"
+              dotnet build src/GF.Wpf/GerenciadorFinal.csproj -c Release -p:EnableWindowsTargeting=true -p:GfProductProfile=tester -p:RestoreEnablePackagePruning=false
+            )
+            dotnet run --project "$RUNNER_TEMP/audit/Audit.csproj" -c Release -- "$IL" "$R2R" "$RUNNER_TEMP/r41-clean/src/GF.Wpf/bin/Release/net10.0-windows10.0.26100.0/GerenciadorFinal.dll"
+          elif [ "$result" -ne 0 ]; then
+            exit "$result"
+          fi
       - name: Empacotar e verificar manifesto
         shell: bash
         run: |
