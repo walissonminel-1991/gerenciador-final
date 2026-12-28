@@ -1,0 +1,208 @@
+name: Publicar exclusivamente R42 Testadores
+on:
+  push:
+    branches: ["release/publish-r42-20261228"]
+    paths: [".github/workflows/publish-r42-testadores.yml"]
+permissions:
+  contents: read
+concurrency:
+  group: release-r42-testadores
+  cancel-in-progress: false
+env:
+  SOURCE_SHA: 6f20f98f3fbaed16906d4251ae20de98d6540057
+  BASE_SHA: 0c80cbeeed78c822b226a26760dbba9f3a4d5b7f
+  RELEASE_TAG: gf-v2.6.9-r42-testadores
+  PACKAGE_NAME: GF-V2.6.9-R42-TESTADORES-AUTONOMO-CANDIDATA-win-x64
+jobs:
+  build:
+    if: github.repository == 'walissonminel-1991/gerenciador-final' && github.ref == 'refs/heads/release/publish-r42-20261228'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 6f20f98f3fbaed16906d4251ae20de98d6540057
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.405'
+      - name: Conferir identidade e restrições originais
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          git diff --exit-code "$BASE_SHA" "$SOURCE_SHA" -- README.md src/GF.Wpf/GfTesterProfile.cs
+          test -z "$(git diff --diff-filter=MDR --name-only "$BASE_SHA" "$SOURCE_SHA" -- '*.xaml' '*.png' '*.ico')"
+          test "$(git diff --diff-filter=A --name-only "$BASE_SHA" "$SOURCE_SHA" -- 'src/GF.Wpf/GFOfficial-0-e07-hardware-*-normal-256.png' | wc -l)" = 42
+      - name: Compilar exatamente a edição teste
+        shell: bash
+        run: |
+          set -euo pipefail
+          export DOTNET_CLI_TELEMETRY_OPTOUT=1
+          dotnet restore src/GF.Wpf/GerenciadorFinal.csproj -r win-x64 --locked-mode -p:EnableWindowsTargeting=true -p:PublishReadyToRun=true -p:SelfContained=true -p:RestoreEnablePackagePruning=false
+          dotnet publish src/GF.Wpf/GerenciadorFinal.csproj --no-restore -c Release -r win-x64 --self-contained true -p:EnableWindowsTargeting=true -p:GfProductProfile=tester -p:PublishReadyToRun=true -p:DebugType=None -p:DebugSymbols=false -p:RestoreEnablePackagePruning=false -o "$RUNNER_TEMP/$PACKAGE_NAME"
+      - name: Verificações do perfil e dos motores
+        shell: bash
+        run: |
+          set -euo pipefail
+          IL="$GITHUB_WORKSPACE/src/GF.Wpf/bin/Release/net10.0-windows10.0.26100.0/win-x64/GerenciadorFinal.dll"
+          dotnet run --project tests/r272_policy/PolicyAudit.csproj -c Release -- "$IL" > "$RUNNER_TEMP/policy.json"
+          cat "$RUNNER_TEMP/policy.json"
+          python3 -c 'import json,sys; x=json.load(open(sys.argv[1])); assert x["pass"]==1275 and x["fail"]==0' "$RUNNER_TEMP/policy.json"
+      - name: Conferir origem R41 e recursos compilados
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 2 'https://github.com/walissonminel-1991/gerenciador-final/releases/download/gf-v2.6.9-r41-testadores/GF-V2.6.9-R41-TESTADORES-AUTONOMO-CANDIDATA-win-x64.zip' -o "$RUNNER_TEMP/R41.zip"
+          printf '%s  %s\n' '593997cbb9e05740c53d85a1eb3a77121af2c994a0dc9928fc814216e7761b45' "$RUNNER_TEMP/R41.zip" | sha256sum -c -
+          python3 - <<'PY'
+          import os,zipfile,pathlib
+          tmp=pathlib.Path(os.environ['RUNNER_TEMP'])
+          with zipfile.ZipFile(tmp/'R41.zip') as z:
+              dll=next(n for n in z.namelist() if n.endswith('/GerenciadorFinal.dll'))
+              (tmp/'R41-original.dll').write_bytes(z.read(dll))
+          PY
+          mkdir -p "$RUNNER_TEMP/audit"
+          cat > "$RUNNER_TEMP/audit/Audit.csproj" <<'XML'
+          <Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net10.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup></Project>
+          XML
+          cat > "$RUNNER_TEMP/audit/Program.cs" <<'CS'
+          using System.Reflection.Metadata;
+          using System.Reflection.Metadata.Ecma335;
+          using System.Reflection.PortableExecutable;
+          using System.Resources;
+          using System.Security.Cryptography;
+          Dictionary<int,string> IL(string f) {
+            using var stream=File.OpenRead(f); using var pe=new PEReader(stream); var md=pe.GetMetadataReader(); var result=new Dictionary<int,string>();
+            foreach(var h in md.MethodDefinitions) {var d=md.GetMethodDefinition(h); if(d.RelativeVirtualAddress==0)continue;
+              var body=pe.GetMethodBody(d.RelativeVirtualAddress); var e=string.Join(";",body.ExceptionRegions.Select(r=>$"{r.Kind}:{r.TryOffset}:{r.TryLength}:{r.HandlerOffset}:{r.HandlerLength}:{r.FilterOffset}:{MetadataTokens.GetToken(r.CatchType)}"));
+              result.Add(MetadataTokens.GetToken(h),Convert.ToHexString(SHA256.HashData(body.GetILBytes()!))+"|"+body.MaxStack+"|"+body.LocalVariablesInitialized+"|"+e);}
+            return result;
+          }
+          Dictionary<string,(string type,string hash)> Wpf(string f) {
+            using var stream=File.OpenRead(f); using var pe=new PEReader(stream); var md=pe.GetMetadataReader();
+            var sec=pe.GetSectionData(pe.PEHeaders.CorHeader!.ResourcesDirectory.RelativeVirtualAddress);
+            foreach(var h in md.ManifestResources) {var res=md.GetManifestResource(h); if(!res.Implementation.IsNil||!md.GetString(res.Name).EndsWith(".g.resources",StringComparison.OrdinalIgnoreCase))continue;
+              var reader=sec.GetReader((int)res.Offset,sec.Length-(int)res.Offset);
+              using var rr=new ResourceReader(new MemoryStream(reader.ReadBytes(reader.ReadInt32())));
+              var en=rr.GetEnumerator();var result=new Dictionary<string,(string,string)>();
+              while(en.MoveNext()){string key=(string)en.Key;rr.GetResourceData(key,out string type,out byte[] bytes);result.Add(key,(type,Convert.ToHexString(SHA256.HashData(bytes))));}
+              return result;}
+            throw new Exception("Recursos WPF ausentes.");
+          }
+          var il=IL(args[0]);var r2r=IL(args[1]);int matching=il.Count(x=>r2r.TryGetValue(x.Key,out var y)&&x.Value==y);
+          Console.WriteLine($"Corpos IL idênticos: {matching}/{il.Count}; R2R={r2r.Count}");
+          if(il.Count!=13671||r2r.Count!=il.Count||matching!=il.Count)throw new Exception("IL publicada diverge.");
+          var old=Wpf(args[2]);var next=Wpf(args[1]);var changed=old.Keys.Where(k=>!next.TryGetValue(k,out var y)||old[k]!=y).ToArray();var added=next.Keys.Except(old.Keys).ToArray();
+          Console.WriteLine($"Antigos {old.Count}; novos {added.Length}; divergentes {changed.Length}");
+          foreach(string x in changed)Console.WriteLine(x);
+          if(old.Count!=199||added.Length!=42||changed.Length!=0||!added.All(k=>k.StartsWith("gfofficial-0-e07-hardware-",StringComparison.OrdinalIgnoreCase)))throw new Exception("Recursos de layout divergem.");
+          CS
+          dotnet run --project "$RUNNER_TEMP/audit/Audit.csproj" -c Release -- "$GITHUB_WORKSPACE/src/GF.Wpf/bin/Release/net10.0-windows10.0.26100.0/win-x64/GerenciadorFinal.dll" "$RUNNER_TEMP/$PACKAGE_NAME/GerenciadorFinal.dll" "$RUNNER_TEMP/R41-original.dll"
+      - name: Empacotar e verificar manifesto
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib,json,os,pathlib,zipfile
+          tmp=pathlib.Path(os.environ['RUNNER_TEMP']);name=os.environ['PACKAGE_NAME'];p=tmp/name;output=tmp/'release-output';output.mkdir()
+          with zipfile.ZipFile(tmp/'R41.zip') as original:
+              old={x.filename.split('/',1)[1]:x for x in original.infolist() if not x.is_dir()}
+              a=json.loads(original.read(old['GerenciadorFinal.deps.json']));b=json.loads((p/'GerenciadorFinal.deps.json').read_text())
+              if set(a['libraries'])!=set(b['libraries']):raise RuntimeError('Versões das dependências divergentes.')
+              if json.loads(original.read(old['GerenciadorFinal.runtimeconfig.json']))!=json.loads((p/'GerenciadorFinal.runtimeconfig.json').read_text()):raise RuntimeError('Runtimeconfig diverge.')
+              for n in old:
+                  if n=='GerenciadorFinal.exe' or n.startswith('Licenses/') or n in ('LICENSE.txt','YamlDotNet-LICENSE.txt','THIRD-PARTY-NOTICES.md'):
+                      dest=p/n;dest.parent.mkdir(parents=True,exist_ok=True);dest.write_bytes(original.read(old[n]))
+          sha=lambda f:hashlib.sha256(f.read_bytes()).hexdigest()
+          assert sha(p/'GerenciadorFinal.exe')=='274a72220d8c9076411a322bdfc39d1c92ac3c9901f333486c25edf4db25f68c'
+          dll=sha(p/'GerenciadorFinal.dll')
+          (p/'LEIA-ME.txt').write_text('''GERENCIADOR FINAL — V2.6.9 R42 | EDIÇÃO DE TESTADORES
+          Pré-release para avaliação, não é versão estável nem binário assinado.
+
+          Extraia todo o ZIP em uma pasta própria e abra GerenciadorFinal.exe (ícone azul GF).
+          Não é necessário instalar o .NET. Iniciar com Windows é opcional, na bandeja.
+          O modo administrador usa o UAC do Windows; sensores dependem de fonte disponível.
+          Não desative proteções nem instale drivers de sensores para testar.
+          Use normalmente; não realize manutenção ou instalações apenas pelo questionário.
+
+          Em Configurações gere o diagnóstico local, revise o TXT e, voluntariamente, informe o código no formulário:
+          https://github.com/walissonminel-1991/gerenciador-final/issues/new?template=avaliacao-gf.yml
+          A Issue é pública; não anexe dados que não deseja divulgar. Não há envio automático.
+          * indica leitura anterior, não leitura atual. N/D indica fonte indisponível.
+
+          Licenças: LICENSE.txt, THIRD-PARTY-NOTICES.md e Licenses/.
+          ''',encoding='utf-8')
+          (p/'SOURCE-COMMIT.txt').write_text('GF WPF V2.6.9 R42 - Edição de testadores\nSource commit: '+os.environ['SOURCE_SHA']+'\nWindows x64 self-contained .NET 10.0.16 ReadyToRun, tester.\nGerenciadorFinal.dll SHA-256: '+dll.upper()+'\nGerenciadorFinal.exe SHA-256: '+sha(p/'GerenciadorFinal.exe').upper()+'\nPré-release não assinada; homologação de uso no Windows pelos testadores.\n',encoding='utf-8')
+          files=sorted(x for x in p.rglob('*') if x.is_file() and x.name!='SHA256SUMS.txt')
+          (p/'SHA256SUMS.txt').write_text(''.join(sha(x).upper()+'  '+x.relative_to(p).as_posix()+'\n' for x in files),encoding='utf-8')
+          archive=output/(name+'.zip')
+          with zipfile.ZipFile(archive,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=6) as z:
+              for x in sorted(p.rglob('*')):
+                  if x.is_file():z.write(x,name+'/'+x.relative_to(p).as_posix())
+          with zipfile.ZipFile(archive) as z:
+              assert z.testzip() is None and len(z.namelist())==len(set(z.namelist()))
+              for line in (p/'SHA256SUMS.txt').read_text().splitlines():
+                  h,n=line.split('  ',1)
+                  assert hashlib.sha256(z.read(name+'/'+n)).hexdigest().upper()==h
+          digest=sha(archive);size=archive.stat().st_size
+          (output/'package.sha256').write_text(digest+'  '+archive.name+'\n')
+          (output/'release-notes.md').write_text('''# Gerenciador Final V2.6.9 R42 — edição de testadores
+
+          Pré-release para avaliação. A homologação de uso em diferentes computadores fica a cargo dos testadores. A R41 permanece no histórico.
+
+          ## Melhorias e correções
+          - Inicialização opcional com o Windows, na bandeja.
+          - Elevação pelo UAC com preservação da sessão comum até a nova janela estar pronta; cancelamento mantém a sessão.
+          - Preferências de Configurações revisadas, preservando as restrições originais da edição de testes.
+          - Catálogo de hardware independente do layout, com 42 artes aprovadas de CPU, GPU e Windows e ilustrações de RAM e placa-mãe; layout e tema azul preservados.
+          - Índice de hardware otimizado e refinamento das consultas de aplicativos, MSIX e drivers.
+          - Aprimoramento dos diagnósticos de hardware, armazenamento, USB, chipset e tela azul.
+          - Limpeza com revalidação de escopo e prévia da Lixeira.
+          - Alívio manual de RAM com medição da redução observada e verificação de identidade.
+          - Verificações aprimoradas de entradas de inicialização e atualizações de aplicativos.
+
+          ## Avaliação
+          Extraia todo o ZIP, abra GerenciadorFinal.exe e use normalmente. Não desative proteções do Windows. Gere o diagnóstico local e responda voluntariamente ao [questionário](https://github.com/walissonminel-1991/gerenciador-final/issues/new?template=avaliacao-gf.yml). Sem envio automático; a Issue é pública.
+
+          Windows 10/11 x64, .NET 10 incluído. Pacote não assinado; compatibilidade e desempenho nativos em avaliação.
+          '''+'\n- Fonte: \x60'+os.environ['SOURCE_SHA']+'\x60\n- ZIP: \x60'+archive.name+'\x60\n- SHA-256: \x60'+digest+'\x60\n- '+str(size)+' bytes; manifesto interno verificado.\n',encoding='utf-8')
+          print(archive.name,size,digest)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: R42-testadores-verificada
+          path: "${{ runner.temp }}/release-output/"
+          if-no-files-found: error
+          retention-days: 1
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: R42-testadores-verificada
+          path: release-output
+      - name: Criar somente a pré-release R42 e verificar anexo
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = walissonminel-1991/gerenciador-final
+          cd release-output
+          sha256sum -c package.sha256
+          ZIP="$PACKAGE_NAME.zip"
+          # Never replace, delete, or retag a release. Stop if the new tag exists.
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then echo "Release já existe. Nenhuma alteração."; exit 1; fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$RELEASE_TAG" >/dev/null 2>&1; then echo "Tag já existe. Nenhuma alteração."; exit 1; fi
+          gh release create "$RELEASE_TAG" "$ZIP" --repo "$GITHUB_REPOSITORY" --target "$SOURCE_SHA" --title 'GF V2.6.9 R42 - Candidata de Testadores' --notes-file release-notes.md --draft --prerelease --latest=false
+          mkdir verify
+          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern "$ZIP" --dir verify
+          cmp "$ZIP" "verify/$ZIP"
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease --latest=false
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,url,assets
