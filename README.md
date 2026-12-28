@@ -25,6 +25,23 @@ Não é preciso saber programar, pedir acesso ao mantenedor ou instalar o .NET. 
 
 Se o GF não iniciar ou não gerar o diagnóstico, [relate o problema aqui](https://github.com/walissonminel-1991/gerenciador-final/issues/new/choose). Veja os [detalhes e SHA-256 da versão](https://github.com/walissonminel-1991/gerenciador-final/releases/tag/gf-v2.6.9-r41-testadores).
 
+
+### Próxima versão de testes — melhorias em homologação
+
+A candidata R41 continua disponível. A próxima versão será publicada separadamente, preservando o histórico.
+
+- Inicialização opcional com o Windows e abertura na bandeja.
+- Elevação via UAC com preservação da sessão atual até a nova janela estar pronta; cancelamento não encerra o GF.
+- Preferências de Configurações revisadas, sem novas restrições de edição.
+- Catálogo de hardware independente do layout, com artes de famílias de CPU, GPU e Windows e ilustrações representativas de RAM e placa-mãe.
+- Índice de hardware otimizado e refinamentos nas consultas de aplicativos, pacotes MSIX e drivers.
+- Melhorias nos diagnósticos de hardware, armazenamento, USB, chipset e tela azul.
+- Revalidação do escopo de limpeza e da prévia da Lixeira antes da execução.
+- Alívio manual de RAM com medição da redução observada e verificação de segurança do processo.
+- Verificações aprimoradas de entradas de inicialização e atualização de aplicativos.
+
+O layout permanece preservado. A validação em Windows está pendente antes da distribuição da nova candidata.
+
 ## O que é o GF?
 
 O Gerenciador Final reúne manutenção, diagnóstico e informações do computador em uma interface que busca ser acessível até para quem não tem experiência técnica. O usuário deve saber o que será alterado, autorizar a operação e compreender seu resultado.
