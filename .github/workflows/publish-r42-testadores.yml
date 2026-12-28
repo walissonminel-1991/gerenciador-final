@@ -32,6 +32,11 @@ jobs:
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+          # setup-dotnet installs the requested SDK, but a hosted image can select
+          # a newer preinstalled SDK by default. Pin it in this ephemeral checkout.
+          test ! -e global.json
+          printf '%s\n' '{"sdk":{"version":"10.0.405","rollForward":"disable","allowPrerelease":false}}' > global.json
+          dotnet --version
           test "$(dotnet --version)" = "10.0.405"
           git diff --exit-code "$BASE_SHA" "$SOURCE_SHA" -- README.md src/GF.Wpf/GfTesterProfile.cs
           test -z "$(git diff --diff-filter=MDR --name-only "$BASE_SHA" "$SOURCE_SHA" -- '*.xaml' '*.png' '*.ico')"
@@ -94,8 +99,8 @@ jobs:
           }
           var il=IL(args[0]);var r2r=IL(args[1]);int matching=il.Count(x=>r2r.TryGetValue(x.Key,out var y)&&x.Value==y);
           Console.WriteLine($"Corpos IL idênticos: {matching}/{il.Count}; R2R={r2r.Count}");
-          // A fresh CI compilation differs from the earlier incremental WORK2 build by six generated methods. Require the observed clean build count and exact all-method parity rather than comparing two different build contexts.
-          if(il.Count!=13665||r2r.Count!=il.Count||matching!=il.Count)throw new Exception("IL publicada diverge.");
+          // Exact SDK and source as WORK2, with complete IL/R2R body parity.
+          if(il.Count!=13671||r2r.Count!=il.Count||matching!=il.Count)throw new Exception("IL publicada diverge.");
           using(var input=File.OpenRead(args[0]))using(var pe=new PEReader(input)) {
              var md=pe.GetMetadataReader();
              foreach(var h in md.TypeDefinitions) {
