@@ -1,5 +1,5 @@
 using System.Diagnostics;
-using System.Runtime.InteropServices;
+using Wmi = System.Management;
 
 namespace GerenciadorAplicativos;
 
@@ -40,6 +40,7 @@ internal sealed record DriverInventoryResult(IReadOnlyList<DriverInventoryEntry>
     internal DriverWindowsHistoryResult? WindowsHistory { get; init; }
     internal int PnpEntities { get; init; }
     internal int SignedRows { get; init; }
+    internal int HistoryExcludedPrinterAliases { get; init; }
     internal IReadOnlyList<string> OtherPnpTargetIds { get; init; } = [];
 }
 
@@ -51,20 +52,39 @@ internal static class DriverInventory
         id == id.Trim() && id.Contains('\\') && !id.Any(char.IsControl) &&
         !id.Contains('*') && !id.Contains('?');
 
-    // IDs legados como *PNP0501 são literais, sem expansão de curingas.
-    internal static bool ValidCompatibleId(string? id) => ValidHardwareId(id) ||
-        id is { Length: 8 } && id.StartsWith("*PNP", StringComparison.OrdinalIgnoreCase) &&
-        id.Skip(4).All(Uri.IsHexDigit);
+    // Microsoft documents generic (*...) and class-specific PnP identifiers.
+    // Treat them conservatively as literal compatibility/collision evidence,
+    // never promote them to the primary HardwareId accepted by the pilot.
+    internal static bool ValidCompatibleId(string? id)
+    {
+        if(ValidHardwareId(id))return true;
+        if(id is not {Length:>2 and <=4000}||id!=id.Trim()||
+           id.Any(c=>char.IsControl(c)||c=='?'))return false;
+        int star=id.IndexOf('*');
+        if(star>=0)
+            return (star==0||id[star-1]=='\\')&&star<id.Length-1&&
+                id.IndexOf('*',star+1)<0&&id[(star+1)..].All(c=>char.IsAsciiLetterOrDigit(c)||c is '_' or '-' or '&' or '.');
+        return !id.Contains('\\')&&id.All(c=>char.IsAsciiLetterOrDigit(c)||c is '_' or '-' or '&' or ':' or '.' or '+' or '{' or '}' or '#');
+    }
 
     internal static string[]? ReadCompatibleIds(object? raw)
     {
-        // WMI COM representa uma propriedade sem valor também como VT_NULL (DBNull).
-        if (raw is null or DBNull) return [];
-        if (raw is not Array { Rank: 1 } values) return null;
-        if (values.Cast<object?>().Any(value => value is not (string or null))) return null;
-        var ids = values.Cast<object>().OfType<string>().Where(ValidCompatibleId)
-            .Distinct(StringComparer.OrdinalIgnoreCase).Take(65).ToArray();
-        return ids.Length <= 64 ? ids : null;
+        if(raw is null or DBNull)return [];
+        if(raw is not Array {Rank:1} values||values.Length>64)return null;
+        if(values.Cast<object?>().Any(value=>value is not (string or null)||
+            value is string id&&!ValidCompatibleId(id)))return null;
+        return values.Cast<object?>().OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+    }
+    internal sealed record PnpIdentityEvidence(string[] HardwareIds,string[] CompatibleIds,bool HasGameInputUsage);
+    internal static PnpIdentityEvidence? ReadPnpIdentity(object? rawHardware,object? rawCompatible)
+    {
+        var hardware=ReadCompatibleIds(rawHardware);var compatible=ReadCompatibleIds(rawCompatible);
+        if(hardware is null||compatible is null)return null;
+        var primary=hardware.Where(ValidHardwareId).ToArray();
+        var possible=hardware.Where(id=>!ValidHardwareId(id)).Concat(compatible)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if(possible.Length>64)return null;
+        return new(primary,possible,ReadGameInputUsage(rawHardware)||ReadGameInputUsage(rawCompatible));
     }
 
     // Esses descritores HID classificam a função da coleção. Permanecem
@@ -77,6 +97,7 @@ internal static class DriverInventory
 
     internal static bool HasExclusiveHardwareId(DriverInventoryResult inventory, string id)
     {
+        if(inventory.Partial||!ValidHardwareId(id))return false;
         var comparer = StringComparer.OrdinalIgnoreCase;
         if (inventory.OtherPnpTargetIds.Contains(id, comparer)) return false;
         var targets = inventory.Items.Where(d => d.Present != false &&
@@ -191,10 +212,106 @@ internal static class DriverInventory
         return true;
     }
 
+    // Scope strictly limited to the read-only PnP history. No heuristic
+    // classification modifies inventory, review, update, backup or removal.
+    internal static bool IsUnboundPrinterAliasCandidate(DriverInventoryEntry row) =>
+        row.DeviceId is { Length: > 2 and <= 256 } id && id == id.Trim() &&
+        !id.Any(c => char.IsControl(c) || c == '\\' || c == '/' || c == '*' || c == '?' || c == ',') &&
+        !row.WithoutSignedDriverAssociation && row.Signed == true && row.Present is null &&
+        row.PnpProblemCode is null && string.IsNullOrWhiteSpace(row.DeviceName) &&
+        string.IsNullOrWhiteSpace(row.Provider) && string.IsNullOrWhiteSpace(row.InfName) &&
+        string.IsNullOrWhiteSpace(row.ReportedDriverClass) && string.IsNullOrWhiteSpace(row.ReportedPnpClass) &&
+        row.HardwareIds.Count == 0 && row.CompatibleIds.Count == 0;
+
+    internal static IReadOnlyList<DriverInventoryEntry> ExcludeProvenPrinterAliases(
+        IReadOnlyList<DriverInventoryEntry> rows, IReadOnlyList<string> spoolerNames,
+        IReadOnlyList<string> queueNames, out int excluded)
+    {
+        excluded = 0;
+        // Retain all ambiguous identities; the unchanged v1 validator will
+        // refuse publication. Do not hide duplicate raw signed rows.
+        if (rows.Any(r => r.DeviceId is null || r.DeviceId.Any(char.IsControl)) ||
+            rows.Select(r => r.DeviceId.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != rows.Count)
+            return rows;
+        var retained = new List<DriverInventoryEntry>(rows.Count);
+        foreach (var row in rows)
+        {
+            bool confirmed = IsUnboundPrinterAliasCandidate(row) &&
+                spoolerNames.Count(name => string.Equals(name,row.DeviceId,StringComparison.OrdinalIgnoreCase)) == 1 &&
+                queueNames.Count(name => string.Equals(name,row.DeviceId,StringComparison.OrdinalIgnoreCase)) == 1;
+            if (confirmed) excluded++; else retained.Add(row);
+        }
+        return retained;
+    }
+
     internal static DriverInventoryResult Capture(CancellationToken token) => Capture(token, null);
+    internal static DriverInventoryResult CaptureForHistory(CancellationToken token) => Capture(token, null, true);
+    // The chipset card only reports PCI SMBus and ISA bridges. Never use this
+    // scoped inventory for updates, removal, history, or exclusive-ID proof.
+    internal static DriverInventoryResult CaptureForChipset(CancellationToken token) => Capture(token, null, false, true);
 
     internal static DriverInventoryResult Capture(CancellationToken token,
+        Action<DriverStoreAudit.AuditPhase,bool,long>? observe) => Capture(token, observe, false);
+
+    // Additional overlap only for a read-only visual inventory on a sufficiently
+    // provisioned PC. Keep maintenance, history, chipset and modest systems serial.
+    internal static DriverInventoryResult CaptureDisplaySnapshot(CancellationToken token,
         Action<DriverStoreAudit.AuditPhase,bool,long>? observe)
+    {
+        bool overlap=false;
+        if(OperatingSystem.IsWindows()&&Environment.ProcessorCount>=12)
+            try{overlap=ShouldOverlapDisplaySigned(Environment.ProcessorCount,MemoryRamReader.Capture());}
+            catch(Exception ex) when(ex is not OutOfMemoryException){/* conservative serial fallback */}
+        return Capture(token,observe,false,false,overlap);
+    }
+    internal static bool ShouldOverlapDisplaySigned(int processors,MemoryRamSample? memory)=>
+        processors>=12&&memory is {TotalBytes:>=16UL*1024*1024*1024,AvailableBytes:>=4UL*1024*1024*1024}&&
+        memory.AvailableBytes<=memory.TotalBytes&&memory.UsedPercent<=80;
+    private const string FullSignedQuery="SELECT DeviceID, DeviceName, DriverProviderName, DriverVersion, InfName, IsSigned, DeviceClass FROM Win32_PnPSignedDriver";
+    private sealed record RawSignedDriver(string Id,string Name,string Provider,string Version,string Inf,bool? Signed,string Class);
+    private sealed record SignedRead(RawSignedDriver[] Rows,bool Partial);
+    private static SignedRead ReadSignedSnapshot(CancellationToken token,Stopwatch clock,
+        Action<DriverStoreAudit.AuditPhase,bool,long>? observe)
+    {
+        return DriverStoreAudit.RunPhase(DriverStoreAudit.AuditPhase.WmiSigned,token,observe,()=>
+        {
+            // Independent managed WMI scope on the extra STA; never share RCW/row
+            // objects, dictionaries, stage or partial flags with the PnP reader.
+            var scope=new Wmi.ManagementScope(@"\\.\root\cimv2");
+            scope.Connect();if(!scope.IsConnected)throw new InvalidOperationException("WMI indisponível");
+            var rows=new List<RawSignedDriver>();bool partial=false;int count=0;
+            var remaining=TimeSpan.FromSeconds(18)-clock.Elapsed;
+            if(remaining<=TimeSpan.Zero)return new SignedRead([],true);
+            using var searcher=new Wmi.ManagementObjectSearcher(scope,new Wmi.ObjectQuery(FullSignedQuery),
+                new Wmi.EnumerationOptions{ReturnImmediately=true,Rewindable=false,BlockSize=32,Timeout=remaining});
+            using var result=searcher.Get();
+            foreach(Wmi.ManagementObject row in result)
+            {
+                using(row)
+                {
+                    if(++count>4000||clock.Elapsed>TimeSpan.FromSeconds(18)){partial=true;break;}
+                    token.ThrowIfCancellationRequested();
+                    object? Get(string name)
+                    {
+                        token.ThrowIfCancellationRequested();
+                        try{return row.GetPropertyValue(name);}
+                        catch(Exception ex) when(ex is not OperationCanceledException){partial=true;return null;}
+                    }
+                    string Text(string key)=>Convert.ToString(Get(key))??"";
+                    string id=Text("DeviceID").Trim();
+                    if(id.Length==0){partial=true;continue;}
+                    string driverClass=Text("DeviceClass");
+                    rows.Add(new(id,Text("DeviceName"),Text("DriverProviderName"),
+                        Text("DriverVersion"),Text("InfName"),Get("IsSigned") is bool b?b:null,driverClass));
+                }
+                token.ThrowIfCancellationRequested();
+                if(clock.Elapsed>=TimeSpan.FromSeconds(18)){partial=true;break;}
+            }
+            return new SignedRead(rows.ToArray(),partial);
+        });
+    }
+    private static DriverInventoryResult Capture(CancellationToken token,
+        Action<DriverStoreAudit.AuditPhase,bool,long>? observe, bool historyOnly, bool chipsetOnly=false,bool overlapSigned=false)
     {
         var rows = new List<DriverInventoryEntry>();
         var driverClasses = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
@@ -211,71 +328,60 @@ internal static class DriverInventory
         var conflictedCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         bool partial = false;
         string stage = "conectar";
-        object? locator = null, services = null;
+        Wmi.ManagementScope? services = null;
         var clock = Stopwatch.StartNew();
-        static void Release(object? value)
-        {
-            if (value is not null && Marshal.IsComObject(value)) Marshal.FinalReleaseComObject(value);
-        }
+        Task<SignedRead>? signedWorker=null;
         try
         {
             bool connected = DriverStoreAudit.RunPhase(DriverStoreAudit.AuditPhase.WmiConnect, token, observe, () =>
             {
-                var type = Type.GetTypeFromProgID("WbemScripting.SWbemLocator");
-                if (type is null) return false;
-                locator = Activator.CreateInstance(type);
-                services = ((dynamic)locator!).ConnectServer(".", @"root\cimv2");
-                return true;
+                // Same local WMI namespace and WQL; the managed enumerator supports
+                // forward-only semisynchronous batches without retaining COM rows.
+                services = new Wmi.ManagementScope(@"\\.\root\cimv2");
+                services.Connect();
+                return services.IsConnected;
             });
             if (!connected) return new([], true, "WMI indisponível");
+            if(overlapSigned&&!historyOnly&&!chipsetOnly)
+                try{signedWorker=StaWorker.Run(()=>ReadSignedSnapshot(token,clock,observe));}
+                catch(Exception ex) when(ex is not OutOfMemoryException){/* serial fallback */}
             void Query(DriverStoreAudit.AuditPhase phase, string sql, Action<Func<string, object?>> consume)
             {
                 DriverStoreAudit.RunPhase(phase, token, observe, () =>
                 {
-                    object? result = null;
                     int count = 0;
-                    try
-                    {
-                        stage = "executar consulta";
-                        token.ThrowIfCancellationRequested();
-                        if (clock.Elapsed >= TimeSpan.FromSeconds(18)) { partial = true; return count; }
-                        // O adaptador COM IEnumerable do .NET requer enumeracao rebobinavel.
-                        // Manter retorno semissincrono (16), sem ForwardOnly (32).
-                        result = ((dynamic)services!).ExecQuery(sql, "WQL", 16);
-                        stage = "enumerar consulta";
-                        foreach (object row in (System.Collections.IEnumerable)result)
+                    stage = "executar consulta";
+                    token.ThrowIfCancellationRequested();
+                    var remaining = TimeSpan.FromSeconds(18) - clock.Elapsed;
+                    if (remaining <= TimeSpan.Zero) { partial = true; return count; }
+                    using var searcher = new Wmi.ManagementObjectSearcher(services!, new Wmi.ObjectQuery(sql),
+                        new Wmi.EnumerationOptions
                         {
-                            object? properties = null;
-                            try
-                            {
-                                if (++count > 4000 || clock.Elapsed > TimeSpan.FromSeconds(18)) { partial = true; break; }
-                                token.ThrowIfCancellationRequested();
-                                object? Get(string name)
-                                {
-                                    token.ThrowIfCancellationRequested();
-                                    object? property = null;
-                                    try
-                                    {
-                                        // A coleção pertence à mesma linha WMI; reutilizá-la
-                                        // apenas nesta linha evita 6–8 aquisições COM repetidas.
-                                        properties ??= ((dynamic)row).Properties_;
-                                        property = ((dynamic)properties).Item(name);
-                                        return ((dynamic)property).Value;
-                                    }
-                                    catch (Exception ex) when (ex is not OperationCanceledException)
-                                    { partial = true; return null; }
-                                    finally { Release(property); }
-                                }
-                                consume(Get);
-                            }
-                            finally { try { Release(properties); } finally { Release(row); } }
-                            // Não pedir a próxima linha COM se o prazo expirou
-                            // enquanto a linha atual era consumida/liberada.
+                            ReturnImmediately = true, Rewindable = false,
+                            BlockSize = 32, Timeout = remaining
+                        });
+                    using var result = searcher.Get();
+                    stage = "enumerar consulta";
+                    foreach (Wmi.ManagementObject row in result)
+                    {
+                        using (row)
+                        {
+                            if (++count > 4000 || clock.Elapsed > TimeSpan.FromSeconds(18)) { partial = true; break; }
                             token.ThrowIfCancellationRequested();
-                            if (clock.Elapsed >= TimeSpan.FromSeconds(18)) { partial = true; break; }
+                            object? Get(string name)
+                            {
+                                token.ThrowIfCancellationRequested();
+                                try { return row.GetPropertyValue(name); }
+                                catch (Exception ex) when (ex is not OperationCanceledException)
+                                { partial = true; return null; }
+                            }
+                            consume(Get);
                         }
+                        // Do not fetch the next row/batch when the global deadline
+                        // or cancellation has expired during the current row.
+                        token.ThrowIfCancellationRequested();
+                        if (clock.Elapsed >= TimeSpan.FromSeconds(18)) { partial = true; break; }
                     }
-                    finally { Release(result); }
                     return count;
                 });
             }
@@ -295,12 +401,11 @@ internal static class DriverInventory
                         partial = true;
                     object? rawHardware = get("HardwareID");
                     object? rawCompatible = get("CompatibleID");
-                    bool gameInput = ReadGameInputUsage(rawHardware) || ReadGameInputUsage(rawCompatible);
-                    string[] ids = rawHardware is Array list ? list.Cast<object>()
-                        .OfType<string>().Where(ValidHardwareId).Distinct(StringComparer.OrdinalIgnoreCase)
-                        .Take(65).ToArray() : [];
-                    string[]? compatible = ReadCompatibleIds(rawCompatible);
-                    if (conflictingIds.Contains(id) || ids.Length > 64 || compatible is null ||
+                    var identity=ReadPnpIdentity(rawHardware,rawCompatible);
+                    bool gameInput=identity?.HasGameInputUsage??false;
+                    string[] ids=identity?.HardwareIds??[];
+                    string[] compatible=identity?.CompatibleIds??[];
+                    if (conflictingIds.Contains(id) || identity is null ||
                         (hardwareIds.TryGetValue(id, out var oldIds) &&
                             (!oldIds.ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(ids) ||
                              !compatibleIds[id].ToHashSet(StringComparer.OrdinalIgnoreCase).SetEquals(compatible) ||
@@ -338,8 +443,44 @@ internal static class DriverInventory
                         else problemCodes[id] = code;
                     }
                 }
+                else partial=true; // an unidentified PnP row cannot prove complete collision coverage.
             });
-            Query(DriverStoreAudit.AuditPhase.WmiSigned, "SELECT DeviceID, DeviceName, DriverProviderName, DriverVersion, InfName, IsSigned, DeviceClass FROM Win32_PnPSignedDriver", get =>
+            // All PnP observations, collisions, unavailable fields and unassociated
+            // target IDs are still collected. A non-PCI instance with a chipset
+            // class identifier may need its original signed row; fall back rather
+            // than hide that ambiguous evidence. Missing signed IDs remain in
+            // the filter and cannot silently turn into success.
+            bool scoped = chipsetOnly && !partial && !presence.Keys.Any(id =>
+                !id.StartsWith(@"PCI\VEN_",StringComparison.OrdinalIgnoreCase) &&
+                (hardwareIds.GetValueOrDefault(id)??[]).Concat(compatibleIds.GetValueOrDefault(id)??[])
+                    .Any(ChipsetPnpDiagnostic.IsScopedIdentifier));
+            string query = scoped ? FullSignedQuery + @" WHERE DeviceID LIKE '%PCI\\VEN[_]%' OR DeviceID IS NULL OR DeviceID = ''" : FullSignedQuery;
+            void AddSigned(RawSignedDriver raw)
+            {
+                string id=raw.Id;
+                if(id.Length==0){partial=true;return;}
+                if(!RecordDriverClass(driverClasses,classConflicts,id,raw.Class))partial=true;
+                rows.Add(new(id,raw.Name,raw.Provider,raw.Version,raw.Inf,raw.Signed,null)
+                {
+                    HardwareIds=hardwareIds.GetValueOrDefault(id)??[],
+                    CompatibleIds=compatibleIds.GetValueOrDefault(id)??[]
+                });
+            }
+            bool consumed=false;
+            if(signedWorker is not null)
+            {
+                SignedRead? read=null;
+                try{read=signedWorker.GetAwaiter().GetResult();}
+                catch(OperationCanceledException){throw;}
+                catch(Exception ex) when(ex is not OutOfMemoryException){/* original query remains authoritative */}
+                token.ThrowIfCancellationRequested();
+                if(read is {Partial:false})
+                {
+                    foreach(var raw in read.Rows){token.ThrowIfCancellationRequested();AddSigned(raw);}
+                    consumed=true;
+                }
+            }
+            if(!consumed)Query(DriverStoreAudit.AuditPhase.WmiSigned, query, get =>
             {
                 string Text(string key) => Convert.ToString(get(key)) ?? "";
                 string id = Text("DeviceID").Trim();
@@ -358,6 +499,33 @@ internal static class DriverInventory
                 { ReportedDriverClass = driverClasses.GetValueOrDefault(d.DeviceId, "") }).ToList();
             var items = Correlate(IncludeUnboundProblemDevices(rows, problemCodes, deviceNames,
                 hardwareIds, compatibleIds), presence, deviceNames, pnpClasses, gameInputs);
+            int excludedPrinterAliases = 0;
+            if (historyOnly && !partial && rows.Any(row => IsUnboundPrinterAliasCandidate(row)))
+            {
+                // Win32_PnPSignedDriver can include a print-driver alias, not a PnP
+                // instance, with no INF/provider/class (observed on Windows 11).
+                // Query the spooler only for this explicit history operation.
+                var printerDriverNames = new List<string>();
+                var queueNames = presence.Where(p => p.Value == true && ValidHardwareId(p.Key) &&
+                    string.Equals(pnpClasses.GetValueOrDefault(p.Key), "PRINTQUEUE", StringComparison.OrdinalIgnoreCase))
+                    .Select(p => deviceNames.GetValueOrDefault(p.Key, "")).ToArray();
+                Query(DriverStoreAudit.AuditPhase.WmiSigned,
+                    "SELECT Name, Version, SupportedPlatform, InfName FROM Win32_PrinterDriver", get =>
+                    {
+                        var name = Convert.ToString(get("Name")) ?? "";
+                        var version = Convert.ToString(get("Version")) ?? "";
+                        var platform = Convert.ToString(get("SupportedPlatform")) ?? "";
+                        var inf = Convert.ToString(get("InfName")) ?? "";
+                        if (name.Length is < 1 or > 4000 || !uint.TryParse(version,out _) ||
+                            string.IsNullOrWhiteSpace(platform) || platform.Any(char.IsControl) ||
+                            !string.IsNullOrWhiteSpace(inf)) return;
+                        string suffix = "," + version + "," + platform;
+                        if (name.EndsWith(suffix,StringComparison.OrdinalIgnoreCase) && name.Length > suffix.Length)
+                            printerDriverNames.Add(name[..^suffix.Length]);
+                    });
+                if (!partial && rows.Count == items.Count(row => !row.WithoutSignedDriverAssociation))
+                    items = ExcludeProvenPrinterAliases(items,printerDriverNames,queueNames,out excludedPrinterAliases);
+            }
             var represented = items.Select(item => item.DeviceId).ToHashSet(StringComparer.OrdinalIgnoreCase);
             var otherTargetIds = presence.Where(p => p.Value != false && !represented.Contains(p.Key))
                 .SelectMany(p => (hardwareIds.GetValueOrDefault(p.Key) ?? [])
@@ -366,7 +534,8 @@ internal static class DriverInventory
             return new(items, partial, partial ? "Consulta parcial" : "Consulta concluída")
             {
                 PnpEntities = presence.Count,
-                SignedRows = rows.Count,
+                SignedRows = rows.Count - excludedPrinterAliases,
+                HistoryExcludedPrinterAliases = excludedPrinterAliases,
                 OtherPnpTargetIds = otherTargetIds
             };
         }
@@ -377,6 +546,13 @@ internal static class DriverInventory
                 presence, deviceNames, pnpClasses, gameInputs), true, $"Consulta parcial ou indisponível: {stage}; {ex.GetType().Name}; 0x{ex.HResult:X8}")
                 { PnpEntities = presence.Count, SignedRows = rows.Count };
         }
-        finally { try { Release(services); } finally { Release(locator); } }
+        finally
+        {
+            // Every exit, including cancellation and failure, waits for the
+            // worker's query disposal. No scanner outlives the visual request.
+            if(signedWorker is not null)
+                try{signedWorker.GetAwaiter().GetResult();}catch{/* prior result/exception authoritative */}
+        }
+
     }
 }

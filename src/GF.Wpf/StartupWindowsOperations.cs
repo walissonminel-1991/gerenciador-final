@@ -3,101 +3,187 @@ using System.Runtime.InteropServices;
 namespace GerenciadorAplicativos;
 internal sealed record StartupItem(string Name, string Details, string Kind, string Locator, bool Enabled, bool Editable);
 
+internal sealed record StartupInventoryRead(IReadOnlyList<StartupItem> Items,bool Partial,bool RegistryComplete,bool FolderComplete);
+
 internal static class StartupManager
 {
-    private const string RunKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
-    private const string DisabledKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\RunDisabledByGerenciador";
+    private const string RunKey=@"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
+    private const string DisabledKey=@"SOFTWARE\Microsoft\Windows\CurrentVersion\RunDisabledByGerenciador";
+    private const string RegistryPrefix="Meu usuário · Registro Run · ";
+    private const string FilePrefix="Meu usuário · Pasta Inicializar · ";
+    private static readonly StringComparer Identity=StringComparer.OrdinalIgnoreCase;
 
-    public static IReadOnlyList<StartupItem> Read()
+    // The GF's own registrations are managed by its existing Settings flows.
+    internal static bool CanManageRegistryName(string? name)=>!string.IsNullOrWhiteSpace(name)&&!name.Any(char.IsControl)&&
+        !new[]{StartupTrayRegistration.ValueName,StartupTrayRegistration.MonitorValueName,StartupTrayRegistration.RecoveryValueName}
+            .Contains(name,Identity);
+    internal static bool RegistryPayloadMatches(string expectedKind,string expectedValue,RegistryValueKind observedKind,object? observed)
+        =>observedKind is RegistryValueKind.String or RegistryValueKind.ExpandString&&
+          observed is string text&&!string.IsNullOrWhiteSpace(text)&&!text.Any(char.IsControl)&&
+          expectedKind.Equals(observedKind.ToString(),StringComparison.Ordinal)&&expectedValue.Equals(text,StringComparison.Ordinal);
+
+    internal static bool TryFileTarget(StartupItem item,string startupRoot,out string? target)
     {
-        var list = new List<StartupItem>();
-        using (var current = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Default))
+        target=null;
+        if(!item.Editable||item.Kind!="file"||string.IsNullOrWhiteSpace(item.Locator)||item.Locator.Any(char.IsControl)||
+           !Path.IsPathFullyQualified(startupRoot)||!Path.IsPathFullyQualified(item.Locator))return false;
+        string root=Path.TrimEndingDirectorySeparator(Path.GetFullPath(startupRoot));
+        string from=Path.GetFullPath(item.Locator);
+        if(!Identity.Equals(from,item.Locator)||!Identity.Equals(Path.GetDirectoryName(from),root)||
+           !string.Equals(item.Details,FilePrefix+item.Locator,StringComparison.Ordinal))return false;
+        bool disabled=from.EndsWith(".disabled",StringComparison.OrdinalIgnoreCase);
+        if(item.Enabled==disabled)return false;
+        string ordinary=disabled?from[..^9]:from;
+        if(Path.GetExtension(ordinary).ToLowerInvariant() is not (".lnk" or ".url" or ".exe" or ".bat" or ".cmd")||
+           !Identity.Equals(Path.GetFileNameWithoutExtension(ordinary),item.Name))return false;
+        string destination=item.Enabled?from+".disabled":ordinary;
+        if(!Identity.Equals(Path.GetDirectoryName(destination),root)||Identity.Equals(destination,from))return false;
+        target=destination;return true;
+    }
+    internal static bool SafeFileAttributes(FileAttributes attrs)=>
+        (attrs&(FileAttributes.ReparsePoint|FileAttributes.Directory|FileAttributes.Device|FileAttributes.System|FileAttributes.ReadOnly))==0;
+    static bool SafeFolder(string path)
+    {
+        if(!Path.IsPathFullyQualified(path))return false;
+        for(DirectoryInfo? d=new(path);d!=null;d=d.Parent)
+            if(!d.Exists||(d.Attributes&FileAttributes.ReparsePoint)!=0)return false;
+        return true;
+    }
+    public static IReadOnlyList<StartupItem> Read()=>ReadDetailed().Items;
+    internal static IReadOnlyList<StartupItem> ReadForReview(StartupItem item)
+    {
+        var read=ReadDetailed();
+        if(item.Kind=="registry"?!read.RegistryComplete:item.Kind=="file"?!read.FolderComplete:true)
+            throw new IOException("Inventário da origem incompleto.");
+        return read.Items;
+    }
+    internal static StartupInventoryRead ReadDetailed()
+    {
+        if(!OperatingSystem.IsWindows())return new([],true,false,false);
+        var list=new List<StartupItem>();bool registryComplete=true,folderComplete=true,machineComplete=true;
+        try
         {
-            void Load(string keyPath, bool enabled)
+            using var current=RegistryKey.OpenBaseKey(RegistryHive.CurrentUser,RegistryView.Default);
+            void Load(string keyPath,bool enabled)
             {
-                using var key = current.OpenSubKey(keyPath);
-                if (key is null) return;
-                foreach (string name in key.GetValueNames())
+                try
                 {
-                    try
+                    using var key=current.OpenSubKey(keyPath);if(key is null)return;
+                    foreach(string name in key.GetValueNames())
                     {
-                        object? raw = key.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
-                        if (raw is null) continue;
-                        list.Add(new StartupItem(name, "Meu usuário · Registro Run · " + raw,
-                            "registry", name, enabled, true));
+                        try
+                        {
+                            var raw=key.GetValue(name,null,RegistryValueOptions.DoNotExpandEnvironmentNames);
+                            if(raw is null){registryComplete=false;continue;}
+                            var kind=key.GetValueKind(name);
+                            bool valid=raw is string text&&!string.IsNullOrWhiteSpace(text)&&!text.Any(char.IsControl)&&
+                                kind is RegistryValueKind.String or RegistryValueKind.ExpandString;
+                            string display=valid?(string)raw:"valor não textual ou inválido";
+                            list.Add(new(name,RegistryPrefix+display,"registry",name,enabled,valid&&CanManageRegistryName(name)));
+                        }
+                        catch(Exception ex) when(ex is not OutOfMemoryException){registryComplete=false;}
                     }
-                    catch { }
                 }
+                catch(Exception ex) when(ex is not OutOfMemoryException){registryComplete=false;}
             }
-            Load(RunKey, true);
-            Load(DisabledKey, false);
+            Load(RunKey,true);Load(DisabledKey,false);
         }
-        string user = Environment.GetFolderPath(Environment.SpecialFolder.Startup);
-        if (Directory.Exists(user))
+        catch(Exception ex) when(ex is not OutOfMemoryException){registryComplete=false;}
+        try
         {
-            foreach (string path in Directory.EnumerateFiles(user))
+            string user=Environment.GetFolderPath(Environment.SpecialFolder.Startup);
+            if(!SafeFolder(user))folderComplete=false;
+            else foreach(string path in Directory.EnumerateFiles(user))
             {
-                string ext = Path.GetExtension(path).ToLowerInvariant();
-                bool disabled = path.EndsWith(".disabled", StringComparison.OrdinalIgnoreCase);
-                string sourceExt = disabled ? Path.GetExtension(path[..^9]).ToLowerInvariant() : ext;
-                if (sourceExt is not (".lnk" or ".url" or ".exe" or ".bat" or ".cmd")) continue;
-                list.Add(new StartupItem(Path.GetFileNameWithoutExtension(disabled ? path[..^9] : path),
-                    "Meu usuário · Pasta Inicializar · " + path, "file", path, !disabled, true));
+                bool disabled=path.EndsWith(".disabled",StringComparison.OrdinalIgnoreCase);
+                string ordinary=disabled?path[..^9]:path;
+                if(Path.GetExtension(ordinary).ToLowerInvariant() is not (".lnk" or ".url" or ".exe" or ".bat" or ".cmd"))continue;
+                bool editable=false;
+                try{editable=SafeFileAttributes(File.GetAttributes(path));}
+                catch(Exception ex) when(ex is not OutOfMemoryException){folderComplete=false;}
+                list.Add(new(Path.GetFileNameWithoutExtension(ordinary),FilePrefix+path,"file",path,!disabled,editable));
             }
         }
-        void Machine(RegistryView view, string label)
+        catch(Exception ex) when(ex is not OutOfMemoryException){folderComplete=false;}
+        void Machine(RegistryView view,string label)
         {
             try
             {
-                using var root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view);
-                using var key = root.OpenSubKey(RunKey);
-                if (key is null) return;
-                foreach (string name in key.GetValueNames())
-                    list.Add(new StartupItem(name, label + " · " + Convert.ToString(key.GetValue(name)),
-                        "machine", name, true, false));
+                using var root=RegistryKey.OpenBaseKey(RegistryHive.LocalMachine,view);
+                using var key=root.OpenSubKey(RunKey);if(key is null)return;
+                foreach(string name in key.GetValueNames())
+                {
+                    object? raw=key.GetValue(name,null,RegistryValueOptions.DoNotExpandEnvironmentNames);
+                    if(raw is null){machineComplete=false;continue;}
+                    string value=raw is string text&&!text.Any(char.IsControl)?text:"valor não textual ou inválido";
+                    list.Add(new(name,label+" · "+value,"machine",name,true,false));
+                }
             }
-            catch { }
+            catch(Exception ex) when(ex is not OutOfMemoryException){machineComplete=false;}
         }
-        Machine(Environment.Is64BitOperatingSystem ? RegistryView.Registry64 : RegistryView.Registry32, "Todos os usuários · Registro 64 bits · somente leitura");
-        if (Environment.Is64BitOperatingSystem) Machine(RegistryView.Registry32, "Todos os usuários · Registro 32 bits · somente leitura");
+        const string all="Todos os usuários · Registro ";
+        Machine(Environment.Is64BitOperatingSystem?RegistryView.Registry64:RegistryView.Registry32,
+            all+(Environment.Is64BitOperatingSystem?"64":"32")+" bits · somente leitura");
+        if(Environment.Is64BitOperatingSystem)Machine(RegistryView.Registry32,all+"32 bits · somente leitura");
         try
         {
-            string common = Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup);
-            foreach (string path in Directory.EnumerateFiles(common))
-                list.Add(new StartupItem(Path.GetFileName(path), "Todos os usuários · Pasta Inicializar · somente leitura", "machine", path, true, false));
+            string common=Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup);
+            if(!SafeFolder(common))machineComplete=false;
+            else foreach(string path in Directory.EnumerateFiles(common))
+            {
+                // Explorer's folder metadata is not a startup command or an active entry.
+                if(Identity.Equals(Path.GetFileName(path),"desktop.ini"))continue;
+                list.Add(new(Path.GetFileName(path),"Todos os usuários · Pasta Inicializar · somente leitura","machine",path,true,false));
+            }
         }
-        catch { }
-        return list.OrderBy(x => x.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        catch(Exception ex) when(ex is not OutOfMemoryException){machineComplete=false;}
+        return new(list.OrderBy(x=>x.Name,StringComparer.CurrentCultureIgnoreCase).ToList(),
+            !registryComplete||!folderComplete||!machineComplete,registryComplete,folderComplete);
     }
 
-    public static void Toggle(StartupItem item)
+    public static void Toggle(StartupItem item)=>ToggleCore(item,null,null);
+    internal static void ToggleReviewed(StartupItem item,string expectedKind,string expectedValue)=>ToggleCore(item,expectedKind,expectedValue);
+    private static void ToggleCore(StartupItem item,string? expectedKind,string? expectedValue)
     {
-        if (!item.Editable) throw new InvalidOperationException("Esta entrada pertence a todos os usuários e não pode ser modificada nesta versão.");
-        if (item.Kind == "file")
+        if(!item.Editable)throw new InvalidOperationException("Entrada somente leitura.");
+        if(item.Kind=="file")
         {
-            string target = item.Enabled ? item.Locator + ".disabled" : item.Locator[..^9];
-            if (!File.Exists(item.Locator)) throw new FileNotFoundException("O arquivo de inicialização não existe mais.");
-            if (File.Exists(target)) throw new IOException("Já existe um arquivo no local de destino. Não foi feita alteração.");
-            File.Move(item.Locator, target);
+            string root=Environment.GetFolderPath(Environment.SpecialFolder.Startup);
+            if(!TryFileTarget(item,root,out var target)||target is null||!SafeFolder(root)||
+               !SafeFileAttributes(File.GetAttributes(item.Locator)))throw new IOException("Escopo ou arquivo de inicialização não comprovado.");
+            if(expectedKind is not null)
+            {
+                using var stream=new FileStream(item.Locator,FileMode.Open,FileAccess.Read,FileShare.Read);
+                string hash=Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream));
+                if(expectedKind!="file"||hash!=expectedValue)throw new IOException("Arquivo mudou após a revisão.");
+            }
+            if(File.Exists(target)||Directory.Exists(target))throw new IOException("Destino ocupado; nenhuma alteração.");
+            File.Move(item.Locator,target); // no overwrite; exact scope revalidated
             return;
         }
-        if (item.Kind != "registry") throw new NotSupportedException();
-        using var root = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Default);
-        string origin = item.Enabled ? RunKey : DisabledKey;
-        string destination = item.Enabled ? DisabledKey : RunKey;
-        using var source = root.OpenSubKey(origin, writable: true)
-            ?? throw new IOException("Entrada de inicialização não está mais disponível.");
-        object? value = source.GetValue(item.Locator, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
-        if (value is null) throw new IOException("A entrada foi removida por outro programa.");
-        RegistryValueKind kind = source.GetValueKind(item.Locator);
-        using var dest = root.CreateSubKey(destination, writable: true)
-            ?? throw new UnauthorizedAccessException("Sem permissão para atualizar a inicialização.");
-        if (dest.GetValueNames().Contains(item.Locator, StringComparer.OrdinalIgnoreCase))
-            throw new IOException("Já existe uma entrada com o mesmo nome no destino.");
-        dest.SetValue(item.Locator, value, kind);
-        // Depois da cópia confirmada, remove a origem; em falha, a cópia continua recuperável.
-        source.DeleteValue(item.Locator, throwOnMissingValue: true);
-        if (!item.Enabled && source.ValueCount == 0) root.DeleteSubKey(DisabledKey, throwOnMissingSubKey: false);
+        if(item.Kind!="registry"||!CanManageRegistryName(item.Locator)||!Identity.Equals(item.Locator,item.Name)||
+           !item.Details.StartsWith(RegistryPrefix,StringComparison.Ordinal))throw new InvalidOperationException("Entrada do Registro fora do escopo.");
+        using var rootKey=RegistryKey.OpenBaseKey(RegistryHive.CurrentUser,RegistryView.Default);
+        string origin=item.Enabled?RunKey:DisabledKey,destination=item.Enabled?DisabledKey:RunKey;
+        using var source=rootKey.OpenSubKey(origin,true)??throw new IOException("Origem indisponível.");
+        object? value=source.GetValue(item.Locator,null,RegistryValueOptions.DoNotExpandEnvironmentNames);
+        var kind=source.GetValueKind(item.Locator);
+        string reviewed=expectedValue??item.Details[RegistryPrefix.Length..];
+        string reviewedKind=expectedKind??kind.ToString();
+        if(!RegistryPayloadMatches(reviewedKind,reviewed,kind,value)||item.Details!=RegistryPrefix+reviewed)
+            throw new IOException("Valor ou tipo do Registro mudou após revisão.");
+        using var dest=rootKey.CreateSubKey(destination,true)??throw new UnauthorizedAccessException("Destino indisponível.");
+        if(dest.GetValueNames().Contains(item.Locator,Identity))throw new IOException("Destino ocupado.");
+        bool Matches(RegistryKey key)=>RegistryPayloadMatches(reviewedKind,reviewed,key.GetValueKind(item.Locator),
+            key.GetValue(item.Locator,null,RegistryValueOptions.DoNotExpandEnvironmentNames));
+        if(!Matches(source))throw new IOException("Origem alterada antes da cópia.");
+        dest.SetValue(item.Locator,value!,kind);
+        // Do not remove an origin that changed after the copy. Preserve a
+        // recoverable state and let the existing post-verification report it.
+        if(!Matches(dest)||!Matches(source))throw new IOException("Origem ou destino mudou; preservar e reavaliar.");
+        source.DeleteValue(item.Locator,true);
+        // Empty disabled key is intentional; never delete the key concurrently
+        // with another program creating a new value.
     }
 }
 

@@ -64,6 +64,7 @@ internal static class DriverInventorySnapshot
         if (a.Partial != b.Partial || a.Status != b.Status ||
             !a.OtherPnpTargetIds.SequenceEqual(b.OtherPnpTargetIds, StringComparer.Ordinal) ||
             a.PnpEntities != b.PnpEntities || a.SignedRows != b.SignedRows ||
+            a.HistoryExcludedPrinterAliases != b.HistoryExcludedPrinterAliases ||
             a.Items.Count != b.Items.Count ||
             (a.Store is null) != (b.Store is null) ||
             (a.PublishedPackages is null) != (b.PublishedPackages is null) ||

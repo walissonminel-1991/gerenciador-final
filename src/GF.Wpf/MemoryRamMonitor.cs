@@ -64,6 +64,15 @@ internal sealed record WindowsMemoryDetails(ulong CacheBytes, ulong CommittedByt
 {
     internal static ulong Bytes(ulong pages, ulong pageSize) =>
         pageSize == 0 || pages > ulong.MaxValue / pageSize ? 0 : pages * pageSize;
+
+    // Reject invalid/overflowing snapshots before creating a report. A real
+    // cache value of zero is still zero; overflow must never look like zero.
+    internal static WindowsMemoryDetails? FromPages(ulong cache,ulong committed,ulong limit,ulong pageSize)
+    {
+        if(pageSize is <1024 or >1048576||(pageSize&(pageSize-1))!=0||limit==0||committed>limit||
+           cache>ulong.MaxValue/pageSize||committed>ulong.MaxValue/pageSize||limit>ulong.MaxValue/pageSize)return null;
+        return new(cache*pageSize,committed*pageSize,limit*pageSize);
+    }
 }
 
 internal static class WindowsMemoryDetailsReader
@@ -88,11 +97,8 @@ internal static class WindowsMemoryDetailsReader
         {
             if (!GetPerformanceInfo(ref info, info.Size)) return null;
             ulong page = info.PageSize.ToUInt64();
-            if (page < 1024 || page > 1048576) return null;
-            return new(
-                WindowsMemoryDetails.Bytes(info.SystemCache.ToUInt64(), page),
-                WindowsMemoryDetails.Bytes(info.CommitTotal.ToUInt64(), page),
-                WindowsMemoryDetails.Bytes(info.CommitLimit.ToUInt64(), page));
+            return WindowsMemoryDetails.FromPages(info.SystemCache.ToUInt64(),info.CommitTotal.ToUInt64(),
+                info.CommitLimit.ToUInt64(),page);
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException)
         { return null; }

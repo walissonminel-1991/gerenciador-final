@@ -1,17 +1,59 @@
+using Wmi = System.Management;
 using W=System.Windows;
 using C=System.Windows.Controls;
 using Microsoft.Win32;
 using System.Runtime.InteropServices;
 
+#if GF_PORTABLE
 namespace GerenciadorAplicativos;
+#else
+namespace GfStudio.Preview;
+#endif
+
+#if GF_PORTABLE
+// Bindings must not synchronously acquire icon data from shell/WinRT.
+// A single bounded worker request is shared by a row and its stale copy;
+// completion is observed once per row, never by blocking the Dispatcher.
+internal sealed class DeferredInventoryArtwork<T> where T:class
+{
+    static readonly SemaphoreSlim Slots=new(2);
+    readonly Lazy<Task<T?>> pending;
+    internal DeferredInventoryArtwork(Func<Task<T?>> reader)
+    {
+        pending=new(()=>Task.Run(async ()=>{
+            await Slots.WaitAsync().ConfigureAwait(false);
+            try{return await reader().ConfigureAwait(false);}
+            finally{Slots.Release();}
+        }),LazyThreadSafetyMode.ExecutionAndPublication);
+    }
+    internal T? Read(ref int notificationRegistered,Action ready)
+    {
+        var task=pending.Value;
+        if(task.IsCompletedSuccessfully)return task.Result;
+        if(task.IsFaulted){_ = task.Exception;return null;}
+        if(task.IsCanceled)return null;
+        if(Interlocked.Exchange(ref notificationRegistered,1)==0)
+            _=task.ContinueWith(done=>{
+                if(done.IsCompletedSuccessfully&&done.Result is not null)ready();
+                else if(done.IsFaulted)_=done.Exception;
+            },CancellationToken.None,TaskContinuationOptions.ExecuteSynchronously,TaskScheduler.Default);
+        return null;
+    }
+}
+#endif
 
 internal static class GfNativeData
 {
+#if GF_PORTABLE
     internal sealed class DriverInventoryUnavailable(string status) : IOException(status);
+#endif
     internal sealed record Row(string Name,string Version,string Publisher,string? Identity=null)
+#if GF_PORTABLE
         : System.ComponentModel.INotifyPropertyChanged
+#endif
     {
         internal string Details {get;init;}="";
+#if GF_PORTABLE
         // A portable inventory row is a live object. Record-generated equality/hash would
         // include mutable offer state and PropertyChanged subscribers, corrupting WPF Selector's
         // identity-based item store when bindings attach/detach. Stable instance identity also
@@ -67,6 +109,7 @@ internal static class GfNativeData
                 Details="Fotografia anterior; nova leitura necessária para autorizar ações.\n"+Details};
             // Do not carry WPF subscribers from the previous row into its replacement.
             stale.PropertyChanged=null;
+            stale.iconNotificationRegistered=0;
             return stale;
         }
         internal void ShowOffers(PortableDriverOfferReviewView? result,bool canInstall=false)
@@ -98,6 +141,7 @@ internal static class GfNativeData
                 "AUDIOPROCESSINGOBJECT" => ("Processamento de áudio","audio"),
                 "USB" or "USBDEVICE" => ("USB","usb"),
                 "SECURITYDEVICES" => ("Segurança","security"),
+                "DISPLAY" => ("Placa de video","gpu"),
                 "MONITOR" => ("Monitor","display"),
                 "BLUETOOTH" => ("Bluetooth",null),
                 "PORTS" => ("Portas","port"),
@@ -105,13 +149,37 @@ internal static class GfNativeData
                 _ => (V269DriverVisuals.Category(item),null)
             };
         }
-        internal Lazy<System.Windows.Media.ImageSource?>? LocalImage {get;init;}
-        public System.Windows.Media.ImageSource? Icon=>LocalImage?.Value;
+        internal DeferredInventoryArtwork<System.Windows.Media.ImageSource>? LocalImage {get;init;}
+        int iconNotificationRegistered;
+        public System.Windows.Media.ImageSource? Icon
+        {
+            get
+            {
+                if(LocalImage is not {} deferred)return null;
+                var dispatcher=System.Windows.Application.Current?.Dispatcher;
+                var observer=new WeakReference<Row>(this);
+                return deferred.Read(ref iconNotificationRegistered,()=>{
+                    if(dispatcher is null||dispatcher.HasShutdownStarted||dispatcher.HasShutdownFinished)return;
+                    try
+                    {
+                        _=dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background,new Action(()=>{
+                            if(observer.TryGetTarget(out var row))row.PropertyChanged?.Invoke(row,new(nameof(Icon)));
+                        }));
+                    }
+                    catch(InvalidOperationException) when(dispatcher.HasShutdownStarted||dispatcher.HasShutdownFinished){}
+                });
+            }
+        }
         public string Initial=>System.Globalization.StringInfo.GetNextTextElement(Name.Trim()).ToUpperInvariant();
         public string Tint=>Glyph switch{
             V269DriverGlyph.Audio or V269DriverGlyph.Headset or V269DriverGlyph.Chip=>"Warm",
             V269DriverGlyph.Gamepad or V269DriverGlyph.Plug=>"Green",
             V269DriverGlyph.Shield=>"Teal",_=>"Blue"};
+        public string LibraryIconKey=>CategoryIcon??(Glyph switch{
+            V269DriverGlyph.Monitor=>"monitor",V269DriverGlyph.Bluetooth=>"bluetooth",
+            V269DriverGlyph.Ethernet=>"ethernet",V269DriverGlyph.WiFi=>"wifi",V269DriverGlyph.Storage=>"storage",
+            V269DriverGlyph.Audio=>"audio",V269DriverGlyph.Headset=>"headset",V269DriverGlyph.Gamepad=>"gamepad",
+            V269DriverGlyph.Plug=>"plug",V269DriverGlyph.Usb=>"usb",V269DriverGlyph.Shield=>"security",_=>"chip"});
         public string Symbol=>CategoryIcon switch{
             "cpu"=>"M5,5 H19 V19 H5 Z M8,8 H16 V16 H8 Z M8,2 V5 M12,2 V5 M16,2 V5 M8,19 V22 M12,19 V22 M16,19 V22 M2,8 H5 M2,12 H5 M2,16 H5 M19,8 H22 M19,12 H22 M19,16 H22",
             "computer"=>"M3,3 H16 V15 H3 Z M10,15 V19 M6,19 H14 M19,3 H22 V20 H19 Z",
@@ -142,6 +210,7 @@ internal static class GfNativeData
             V269DriverGlyph.Usb=>"M12,22 V3 L9,6 M12,3 L15,6 M12,17 L6,13 V9 M12,14 L18,10 V7 M16,5 H20 V8 H16 Z",
             V269DriverGlyph.Shield=>"M12,2 L20,6 V12 Q20,18 12,22 Q4,18 4,12 V6 Z M8,12 L11,15 16,9",
             _=>"M6,6 H18 V18 H6 Z M10,10 H14 V14 H10 Z M9,2 V6 M15,2 V6 M9,18 V22 M15,18 V22 M2,9 H6 M2,15 H6 M18,9 H22 M18,15 H22"};
+#endif
         public string Installation {get;init;}="";
         public string InventoryStatus {get;set;}="";
         public override string ToString()=>Name;
@@ -151,9 +220,10 @@ internal static class GfNativeData
         var result=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            var disks=Query("MSFT_Disk","Number","UniqueId","BusType");
-            var media=Query("MSFT_PhysicalDisk","UniqueId","MediaType");
-            var parts=Query("MSFT_Partition","DiskNumber","DriveLetter");
+            var service=new Wmi.ManagementScope(@"\\.\root\Microsoft\Windows\Storage");service.Connect();if(!service.IsConnected)return result;
+            var disks=QueryCore("MSFT_Disk",service,"Number","UniqueId","BusType");
+            var media=QueryCore("MSFT_PhysicalDisk",service,"UniqueId","MediaType");
+            var parts=QueryCore("MSFT_Partition",service,"DiskNumber","DriveLetter");
             foreach(var part in parts)
             {
                 // SWbem exposes CIM char16 as a numeric code on Windows.
@@ -166,45 +236,33 @@ internal static class GfNativeData
                     result[part[1]]=matches[0][1]=="3"?"HD":ids[0][2]=="17"?"SSD NVMe":ids[0][2]=="11"?"SSD SATA":"SSD";
             }
         }
-        catch(Exception ex) when(ex is COMException or UnauthorizedAccessException or InvalidCastException)
+        catch(Exception ex) when(ex is Wmi.ManagementException or COMException or InvalidComObjectException or UnauthorizedAccessException or InvalidCastException)
         {result.Clear();}
         return result;
     }
-    static void Release(object value)
-    {
-        if(Marshal.IsComObject(value)) Marshal.ReleaseComObject(value);
-    }
-    static List<string[]> Query(string table,params string[] fields)
+    static List<string[]> Query(string table,params string[] fields)=>QueryCore(table,null,fields);
+    static List<string[]> QueryCore(string table,Wmi.ManagementScope? borrowedService,params string[] fields)
     {
         var rows=new List<string[]>();
-        object? locator=null,service=null,results=null;
         try
         {
-            locator=Activator.CreateInstance(Type.GetTypeFromProgID("WbemScripting.SWbemLocator",true)!)!;
-            service=((dynamic)locator).ConnectServer(".",table.StartsWith("MSFT_")?@"root\Microsoft\Windows\Storage":@"root\cimv2");
-            results=((dynamic)service).ExecQuery($"SELECT {string.Join(",",fields)} FROM {table}","WQL",0);
-            foreach(dynamic row in (dynamic)results)
+            var service=borrowedService??new Wmi.ManagementScope(table.StartsWith("MSFT_")?@"\\.\root\Microsoft\Windows\Storage":@"\\.\root\cimv2");
+            if(borrowedService is null)service.Connect();
+            if(!service.IsConnected)return rows;
+            using var searcher=new Wmi.ManagementObjectSearcher(service,new Wmi.ObjectQuery($"SELECT {string.Join(",",fields)} FROM {table}"),new Wmi.EnumerationOptions{ReturnImmediately=true,Rewindable=false,BlockSize=32,Timeout=TimeSpan.FromSeconds(12)});
+            using var result=searcher.Get();foreach(Wmi.ManagementObject row in result)
+            using(row)
             {
-                try
-                {
-                    var values=new List<string>();
-                    foreach(string key in fields)
-                    {
-                        dynamic property=row.Properties_.Item(key);
-                        try{values.Add(Convert.ToString(property.Value)?.Trim()??"");}
-                        finally{Release(property);}
-                    }
-                    rows.Add(values.ToArray());
-                }
-                finally{Release(row);}
+                var values=new string[fields.Length];
+                for(int i=0;i<fields.Length;i++)values[i]=Convert.ToString(row.GetPropertyValue(fields[i]))?.Trim()??"";
+                rows.Add(values);
             }
         }
-        finally
-        {
-            if(results!=null)Release(results);
-            if(service!=null)Release(service);
-            if(locator!=null)Release(locator);
-        }
+#if !GF_PORTABLE
+        catch(Exception ex) when(ex is Wmi.ManagementException or COMException or InvalidComObjectException){Console.Error.WriteLine($"{table}: {ex}");}
+#else
+        catch(Exception) {throw;}
+#endif
         return rows;
     }
 
@@ -353,6 +411,7 @@ internal static class GfNativeData
 
     internal static List<Row> Inventory(bool drivers,Action<string>? notice=null,PortableReliabilitySession? reliability=null)
     {
+#if GF_PORTABLE
         if(drivers)
         {
             using var timeout=new CancellationTokenSource(TimeSpan.FromMinutes(2));
@@ -397,6 +456,11 @@ internal static class GfNativeData
             };}).ToList();
         }
         static string Field(string? s)=>string.IsNullOrWhiteSpace(s)?"N/D":s;
+#else
+        if(drivers)return Query("Win32_PnPSignedDriver","DeviceName","DriverVersion","Manufacturer","DeviceID")
+            .Where(r=>r[0].Length>0).Select(r=>new Row(r[0],r[1],r[2],r[3])).ToList();
+#endif
+#if GF_PORTABLE
         var scan=PortableAppActions.Scan();
         var visible=scan.Items.Where(x=>!x.Hidden).ToArray();
         var rows=visible
@@ -405,9 +469,9 @@ internal static class GfNativeData
                 AppRemovalEligible=scan.Complete&&!x.Restricted&&(PortableAppActions.CanRemove(x,scan)||(!PortableAppActions.SharedSevenZipEditions(x,scan.Items)&&PortableRegisteredUninstall.CanOffer(x))),
                 AppUpdateProven=update,
                 AppDeclaredDate=x.DeclaredDate,AppDeclaredSizeBytes=x.DeclaredSizeBytes,AppSizeRoot=x.InstallLocation,
-                LocalImage=new(()=>V269LocalIconSource.Parse(x.DisplayIcon) is {} local?LocalIcons.Read(local):null), Installation=x.DateLabel,
+                LocalImage=new(()=>Task.FromResult(V269LocalIconSource.Parse(x.DisplayIcon) is {} local?LocalIcons.Read(local):null)), Installation=x.DateLabel,
                 InventoryStatus=x.Restricted?"Somente leitura":update?"Atualização disponível":"Não verificado",
-                Details="Instalado em (declarado): "+x.DateLabel+
+                Details=(x.RegisteredMsi?"Instalação / última manutenção (MSI, declarada): ":"Instalação (declarada): ")+x.DateLabel+
                     "\nTipo: "+(x.RegisteredMsi?"Windows Installer (MSI)":"Registro do Windows")+
                     "\nEscopo: "+(x.InventoryId.StartsWith("CurrentUser|")?"Usuário atual":"Computador")+
                     "\nRegistro: "+(x.InventoryId.Contains("|Registry64|")?"64 bits":"32 bits")+
@@ -416,8 +480,17 @@ internal static class GfNativeData
         var packages=LocalMsixInventory.ReadCurrentUser();
         var complete=packages.Status=="ok" && packages.Failures==0 && packages.Items.All(x=>!x.Stale);
         notice?.Invoke((scan.Complete?"":" • Registro parcial")+(complete?"":" • MSIX incompleto"));
-        var registry=visible.Select(x=>new InstalledApp(x.Name,x.Version,x.Publisher,false)).ToArray();
+        var registry=visible.Select(x=>new InstalledApp(x.Name,x.Version,x.Publisher,false,
+            InstallType:x.RegisteredMsi?"msi":"registry",InventoryId:x.InventoryId,InstallLocation:x.InstallLocation)).ToArray();
         var merged=LocalMsixInventory.MergeWithRegistry(packages.Items,registry);
+        // Prefer the actual MSIX row only when complete coverage proves an
+        // exact current-user ARP alias. Keep registry safety inventory intact.
+        if(scan.Complete&&complete)
+        {
+            var aliases=registry.Where(r=>merged.Any(p=>LocalMsixInventory.IsProvenRegistryAlias(p,r)))
+                .Select(r=>r.InventoryId).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            rows.RemoveAll(r=>r.Identity is {} id&&aliases.Contains(id));
+        }
         var reviewableMsix=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach(var app in merged)
         {
@@ -445,10 +518,10 @@ internal static class GfNativeData
             catch(Exception ex) when(ex is not OutOfMemoryException){try{reliability.ReadFailed();}catch(Exception failure) when(failure is not OutOfMemoryException){}}
         }
         return rows;
-        static System.Windows.Media.ImageSource? PackageLogo(LocalMsixApp app,bool complete)
+        static async Task<System.Windows.Media.ImageSource?> PackageLogo(LocalMsixApp app,bool complete)
         {
             if(V269MsixIconSource.From(app,complete) is not {} source)return null;
-            var bytes=PackageIcons.ReadMsixAsync(source).GetAwaiter().GetResult();
+            var bytes=await PackageIcons.ReadMsixAsync(source).ConfigureAwait(false);
             if(bytes is null)return null;
             try
             {
@@ -464,9 +537,31 @@ internal static class GfNativeData
             }
             catch(Exception ex) when(ex is IOException or NotSupportedException or FormatException or ArgumentException or ExternalException){return null;}
         }
+#else
+        var rows=new HashSet<Row>();
+        foreach(var hive in new[]{RegistryHive.LocalMachine,RegistryHive.CurrentUser})
+        foreach(var view in new[]{RegistryView.Registry64,RegistryView.Registry32})
+        {
+            using var root=RegistryKey.OpenBaseKey(hive,view);
+            using var list=root.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall");
+            if(list==null)continue;
+            foreach(string key in list.GetSubKeyNames())
+            {
+                try
+                {
+                    using var entry=list.OpenSubKey(key);
+                    if(entry?.GetValue("DisplayName") is string name && !string.IsNullOrWhiteSpace(name) && entry.GetValue("SystemComponent") is not 1)
+                        rows.Add(new(name,entry.GetValue("DisplayVersion") as string??"",entry.GetValue("Publisher") as string??""));
+                }
+                catch(UnauthorizedAccessException){continue;}
+            }
+        }
+        return rows.ToList();
+#endif
     }
 
     internal static Dictionary<string,string> Hardware()=>ReadHardware(true);
+#if GF_PORTABLE
     internal static Dictionary<string,HomeField> HardwareInventory(CancellationToken stop,Action<WindowsPlatformHardwareSnapshot>? diagnostic=null)
     {
         var fields=HomeField.All.Where(x=>x.Value==HomeSource.Inventory)
@@ -498,6 +593,7 @@ internal static class GfNativeData
         Safe("4_5",()=>Value("4_5",V269TpmReader.Capture()));
         return fields;
     }
+#endif
     static Dictionary<string,string> ReadHardware(bool includeLive)
     {
         var values=new Dictionary<string,string>();
@@ -554,6 +650,7 @@ internal static class GfNativeData
         return values;
     }
 
+#if GF_PORTABLE
     private sealed record InventoryBindings(Action Detach,Action Revoke,Action RefreshEvidence);
     internal static void RefreshEvidenceOrdering(C.TextBox search)=> (search.Tag as InventoryBindings)?.RefreshEvidence();
     // Explicit Verificar only: no network or driver-store package audit during tab navigation.
@@ -607,8 +704,10 @@ internal static class GfNativeData
         return result.Diagnostic.Status=="ok"&&!scan.Incomplete&&!fresh.Incomplete?" • Consulta oficial concluída":" • Consulta oficial parcial (sem autorização de execução)";
     }
     private const string StaleNotice=" \u2022 Fotografia anterior \u2022 somente leitura at\u00e9 nova consulta v\u00e1lida";
+#endif
     internal static async Task Populate(C.ListBox list,C.TextBox search,C.ComboBox order,bool drivers,bool check,Action<bool>? publishing=null,CancellationToken cancellation=default,PortableReliabilitySession? reliability=null,bool discover=false,bool administrator=false)
     {
+#if GF_PORTABLE
         string? selected=(list.SelectedItem as Row)?.Identity;
         // Invalidate the prior snapshot before the asynchronous read, under the
         // existing publishing guard so retained-scene presentation stays coherent.
@@ -618,16 +717,19 @@ internal static class GfNativeData
             try{previous.Revoke();}
             finally{publishing?.Invoke(false);}
         }
+#endif
         string warning=""; List<Row> rows;
         reliability?.ReadStarted();
         try{rows=check?Inventory(drivers,reliability:reliability):await Task.Run(()=>Inventory(drivers,value=>warning=value,reliability),cancellation);}
         catch{if(reliability is not null)try{await Task.Run(reliability.ReadFailed);}catch(Exception ex) when(ex is not OutOfMemoryException){} throw;}
+#if GF_PORTABLE
         if(discover&&!check&&rows.Any(x=>x.CanReview&&!x.IsStale))
         {
             try{warning+=await Task.Run(()=>VerifyInventoryColors(rows,drivers,administrator,cancellation),cancellation);}
             catch(OperationCanceledException) when(cancellation.IsCancellationRequested){throw;}
             catch(Exception ex) when(ex is not OutOfMemoryException){warning+=" • Consulta oficial inconclusiva";}
         }
+#endif
         if(!check)
             await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
         cancellation.ThrowIfCancellationRequested();
@@ -635,17 +737,29 @@ internal static class GfNativeData
         try
         {
         list.Tag=warning;
+#if !GF_PORTABLE
+        string? selected=(list.SelectedItem as Row)?.Identity;
+#endif
         void Filter()
         {
             var subset=rows.Where(r=>r.Name.Contains(search.Text,StringComparison.CurrentCultureIgnoreCase));
+#if GF_PORTABLE
             if(!drivers){list.ItemsSource=AppInventoryOrdering.Apply(subset,(AppInventorySort)Math.Clamp(order.SelectedIndex,0,AppInventoryOrdering.Labels.Length-1));}
             else{list.ItemsSource=DriverInventoryOrdering.Apply(subset,(DriverInventorySort)Math.Clamp(order.SelectedIndex,0,DriverInventoryOrdering.Labels.Length-1));}
+#else
+            list.ItemsSource=(order.SelectedIndex==1?subset.OrderByDescending(r=>r.Name):subset.OrderBy(r=>r.Name)).ToArray();
+#endif
         }
         search.IsReadOnly=false;
         search.Focusable=order.Focusable=true;
         int ordering=order.SelectedIndex;
+#if GF_PORTABLE
         if(search.Tag is InventoryBindings previousBindings)previousBindings.Detach();
+#else
+        if(search.Tag is Action detach)detach();
+#endif
         order.Items.Clear();
+#if GF_PORTABLE
         if(drivers)
         {
             foreach(var label in DriverInventoryOrdering.Labels)order.Items.Add(label);
@@ -658,13 +772,23 @@ internal static class GfNativeData
             order.Style=(W.Style)order.FindResource("GFAppOrderingStyle");
             W.Automation.AutomationProperties.SetName(order,"Ordenar aplicativos");
         }
+#else
+        foreach(var label in GfOperationSimulation.ApprovedChoices(drivers?"V269DriversSort":"V269AppSort").Take(2))order.Items.Add(label);
+#endif
+#if GF_PORTABLE
         order.SelectedIndex=drivers?Math.Clamp(ordering,0,DriverInventoryOrdering.Labels.Length-1):Math.Clamp(ordering,0,AppInventoryOrdering.Labels.Length-1);
+#else
+        order.SelectedIndex=ordering==1?1:0;
+#endif
         void SearchChanged(object sender,C.TextChangedEventArgs e)=>Filter();
+#if GF_PORTABLE
         var sizeCancellation=CancellationTokenSource.CreateLinkedTokenSource(cancellation);
         bool sizeStarted=false;
+#endif
         void OrderChanged(object sender,C.SelectionChangedEventArgs e)
         {
             Filter();
+#if GF_PORTABLE
             order.ToolTip="Ordenar • "+order.SelectedItem;
             W.Automation.AutomationProperties.SetHelpText(order,order.ToolTip.ToString());
             if(!drivers)
@@ -673,9 +797,11 @@ internal static class GfNativeData
                 W.Automation.AutomationProperties.SetHelpText(order,order.ToolTip.ToString());
                 if(order.SelectedIndex>=0&&AppInventoryOrdering.IsSize((AppInventorySort)order.SelectedIndex))_=EnrichSizes();
             }
+#endif
         }
         search.TextChanged+=SearchChanged;
         order.SelectionChanged+=OrderChanged;
+#if GF_PORTABLE
         async Task EnrichSizes()
         {
             if(sizeStarted||rows.Any(x=>x.IsStale))return;
@@ -712,11 +838,15 @@ internal static class GfNativeData
             catch(OperationCanceledException){}
         }
         void Detach(){sizeCancellation.Cancel();sizeCancellation.Dispose();search.TextChanged-=SearchChanged;order.SelectionChanged-=OrderChanged;}
+#else
+        void Detach(){search.TextChanged-=SearchChanged;order.SelectionChanged-=OrderChanged;}
+#endif
         void RestoreSelection(string? identity)
         {
             if(identity!=null&&list.Items.OfType<Row>().Where(r=>string.Equals(r.Identity,identity,StringComparison.OrdinalIgnoreCase)).Take(2).ToArray() is [var match])
                 list.SelectedItem=match;
         }
+#if GF_PORTABLE
         void Revoke()
         {
             sizeCancellation.Cancel();
@@ -733,10 +863,20 @@ internal static class GfNativeData
             try{Filter();RestoreSelection(identity);}finally{publishing?.Invoke(false);}
         }
         search.Tag=new InventoryBindings(Detach,Revoke,RefreshEvidence);
+#else
+        search.Tag=(Action)Detach;
+#endif
+#if GF_PORTABLE
         list.ItemTemplate=(W.DataTemplate)list.FindResource(drivers?(GfLayoutRegion.GetCompactInventory(list)?"GFCompactDriverRow":GfLayoutRegion.GetPreparedSelection(list)?"GFDriversVisualRow":"InventoryRow"):(GfLayoutRegion.GetCompactInventory(list)?"GFCompactApplicationRow":"ApplicationRow"));
+#else
+        search.Tag=(Action)Detach;
+        list.ItemTemplate=Template();
+#endif
         Filter();
         RestoreSelection(selected);
+#if GF_PORTABLE
         if(!drivers&&order.SelectedIndex>=0&&AppInventoryOrdering.IsSize((AppInventorySort)order.SelectedIndex))_=EnrichSizes();
+#endif
         if(check)
         {
             if(rows.Count==0)throw new InvalidDataException("Inventário vazio");
@@ -768,6 +908,7 @@ internal static class GfNativeData
     }
 }
 
+#if GF_PORTABLE
 // Projection of the already correlated original audit. No second SetupAPI/log
 // read, no new motor or maintenance authority, and no raw log or device ID in
 // display data. Each frozen row carries only the bounded relevant observations.
@@ -810,7 +951,9 @@ internal sealed record PortableDriverHistoryView(string Inf,string Coverage,IRea
         return new(entry.InfName,coverage,Array.AsReadOnly(lines));
     }
 }
+#endif
 
+#if GF_PORTABLE
 // Explicit comparison of a fresh original WMI observation, separate from
 // SetupAPI events and maintenance. Original v1 owns hash, validation and
 // atomic persistence. This adapter never reconstructs past installations.
@@ -818,7 +961,7 @@ internal static class PortableDriverSnapshotHistory
 {
     internal static DriverHistoryResult CaptureAndRecord(CancellationToken validity) =>
         CompareCaptured(DriverHistory.DefaultPath,DateTimeOffset.UtcNow,
-            DriverInventory.Capture,validity);
+            DriverInventory.CaptureForHistory,validity);
 
     internal static DriverHistoryResult CompareCaptured(string path,DateTimeOffset at,
         Func<CancellationToken,DriverInventoryResult> capture,CancellationToken validity)
@@ -830,10 +973,16 @@ internal static class PortableDriverSnapshotHistory
         validity.ThrowIfCancellationRequested();
         var frozen=DriverInventorySnapshot.FreezeStable(inventory,validity);
         validity.ThrowIfCancellationRequested();
-        return DriverHistory.Record(path,frozen,at,validity);
+        var result=DriverHistory.Record(path,frozen,at,validity);
+        if(frozen.HistoryExcludedPrinterAliases>0)
+            result=result with {Message=result.Message+" Escopo PnP: "+frozen.HistoryExcludedPrinterAliases+
+                " alias de impressão sem instância/INF excluído após comprovação pela fila e pelo spooler. Não é driver PnP."};
+        return result;
     }
 }
+#endif
 
+#if GF_PORTABLE
 // Read-only projection of evidence already collected by the original audit.
 // No second SetupAPI/WMI query, no interpretation as health or authority.
 internal sealed record PortableDriverDeviceEvidence(string Coverage,string Pnp,string Presence,string Association,
@@ -873,7 +1022,9 @@ internal sealed record PortableDriverDeviceEvidence(string Coverage,string Pnp,s
         return new("Fotografia consultiva do inventário, não diagnóstico independente.",pnp,presence,association,binding,store,signature);
     }
 }
+#endif
 
+#if GF_PORTABLE
 // Present the original WUA triage without relabeling its experimental positive
 // text as a denial of the G3.2 route. A choice is only a review candidate.
 internal sealed record PortableDriverOfferReviewLine(string Title,int Revision,string Reason,DriverUpdatePilotChoice? Choice);
@@ -918,7 +1069,9 @@ internal sealed record PortableDriverOfferReviewView(string Summary,string Class
         return new(summary,classification,matches.Length>20?"Exibindo 20 de "+matches.Length+" vínculos; outros não autorizados por esta tela.":"Vínculos consultivos da instância; nenhuma instalação iniciada.",version,lines.AsReadOnly());
     }
 }
+#endif
 
+#if GF_PORTABLE
 // Read-only evidence around the original StartupManager.Toggle. It does not
 // implement a second writer, nor promise atomicity against other processes.
 internal sealed record PortableStartupPayload(string Kind,string Value);
@@ -934,7 +1087,7 @@ internal static class PortableStartupReview
 
     internal static string Execute(StartupItem entry) => ExecuteChecked(entry,
         entry.Kind=="file"?Environment.GetFolderPath(Environment.SpecialFolder.Startup):"",
-        StartupManager.Read,StartupManager.Toggle,ReadNativeEvidence);
+        ()=>StartupManager.ReadForReview(entry),(item,payload)=>StartupManager.ToggleReviewed(item,payload.Kind,payload.Value),ReadNativeEvidence);
 
     internal static bool TryExpected(StartupItem entry,string startupRoot,out StartupItem? expected)
     {
@@ -942,28 +1095,21 @@ internal static class PortableStartupReview
         if(!entry.Editable||string.IsNullOrWhiteSpace(entry.Locator)||entry.Locator.Any(char.IsControl))return false;
         if(entry.Kind=="registry")
         {
-            if(!Identity.Equals(entry.Name,entry.Locator)||!entry.Details.StartsWith(RegistryPrefix,StringComparison.Ordinal))return false;
+            if(!StartupManager.CanManageRegistryName(entry.Locator)||!Identity.Equals(entry.Name,entry.Locator)||!entry.Details.StartsWith(RegistryPrefix,StringComparison.Ordinal))return false;
             expected=entry with {Enabled=!entry.Enabled};
             return true;
         }
-        if(entry.Kind!="file"||!Path.IsPathFullyQualified(startupRoot)||!Path.IsPathFullyQualified(entry.Locator))return false;
-        string root=Path.TrimEndingDirectorySeparator(Path.GetFullPath(startupRoot));
-        string from=Path.GetFullPath(entry.Locator);
-        if(!Identity.Equals(from,entry.Locator)||!Identity.Equals(Path.GetDirectoryName(from),root)||
-            !string.Equals(entry.Details,FilePrefix+entry.Locator,StringComparison.Ordinal))return false;
-        bool disabled=from.EndsWith(".disabled",StringComparison.OrdinalIgnoreCase);
-        if(entry.Enabled==disabled)return false;
-        string ordinary=disabled?from[..^9]:from;
-        if(Path.GetExtension(ordinary).ToLowerInvariant() is not (".lnk" or ".url" or ".exe" or ".bat" or ".cmd")||
-            !Identity.Equals(Path.GetFileNameWithoutExtension(ordinary),entry.Name))return false;
-        string target=entry.Enabled?from+".disabled":ordinary;
-        if(!Identity.Equals(Path.GetDirectoryName(target),root)||Identity.Equals(target,from))return false;
+        if(!StartupManager.TryFileTarget(entry,startupRoot,out var target)||target is null)return false;
         expected=entry with {Locator=target,Enabled=!entry.Enabled,Details=FilePrefix+target};
         return true;
     }
 
     internal static string ExecuteChecked(StartupItem entry,string startupRoot,
         Func<IReadOnlyList<StartupItem>> read,Action<StartupItem> toggle,
+        Func<StartupItem,StartupItem,PortableStartupEvidence> evidence)
+        =>ExecuteChecked(entry,startupRoot,read,(item,_)=>toggle(item),evidence);
+    internal static string ExecuteChecked(StartupItem entry,string startupRoot,
+        Func<IReadOnlyList<StartupItem>> read,Action<StartupItem,PortableStartupPayload> toggle,
         Func<StartupItem,StartupItem,PortableStartupEvidence> evidence)
     {
         bool dispatched=false;
@@ -985,7 +1131,7 @@ internal static class PortableStartupReview
             if(entry.Kind=="file"&&before.Origin.Kind!="file")
                 return "Arquivo não comprovado; nenhuma alteração executada.";
             dispatched=true;
-            toggle(current[0]); // Existing motor is the sole writer.
+            toggle(current[0],before.Origin!); // reviewed payload reaches the sole writer.
             var post=read().Where(Relevant).Take(2).ToArray();
             var after=evidence(entry,expected); // same origin/destination orientation
             if(post.Length!=1||post[0]!=expected||after.Origin!=null||after.Destination!=before.Origin)
@@ -1039,7 +1185,9 @@ internal static class PortableStartupReview
         return new(ReadFile(origin),ReadFile(destination));
     }
 }
+#endif
 
+#if GF_PORTABLE
 // A card is an immutable, process-local identity for one original StartupItem.
 // No path or command in UI action tickets. A replacement snapshot gets new
 // cards, even when the underlying entry has the same values.
@@ -1049,14 +1197,15 @@ internal sealed class PortableStartupSelection
     static readonly StringComparer Identity=StringComparer.OrdinalIgnoreCase;
     IReadOnlyList<PortableStartupCard> current=[];
     internal PortableStartupCard? Selected {get;private set;}
-    internal static IReadOnlyList<PortableStartupCard> CreateCards(IReadOnlyList<StartupItem> entries)
+    internal static IReadOnlyList<PortableStartupCard> CreateCards(IReadOnlyList<StartupItem> entries,bool registryComplete=true,bool folderComplete=true)
     {
         string Key(StartupItem e)=>e.Kind+"\0"+e.Locator;
         var counts=entries.GroupBy(Key,Identity).ToDictionary(g=>g.Key,g=>g.Count(),Identity);
         var cards=new List<PortableStartupCard>(entries.Count);
         foreach(var entry in entries)
         {
-            bool user=entry.Editable&&entry.Kind is "file" or "registry";
+            bool user=entry.Kind is "file" or "registry";
+            bool reviewable=user&&entry.Editable&&(entry.Kind=="registry"?registryComplete:folderComplete);
             bool unique=counts[Key(entry)]==1&&!string.IsNullOrWhiteSpace(entry.Locator)&&!entry.Locator.Any(char.IsControl);
             if(entry.Kind=="file")
             {
@@ -1073,7 +1222,7 @@ internal sealed class PortableStartupSelection
             string scope=user?"Usuário atual":"Todos os usuários / somente leitura";
             string label=entry.Kind=="file"?Path.GetFileName(entry.Locator):entry.Name;
             string description=label+" • "+origin+" • "+scope+" • "+(entry.Enabled?"Ativa":"Inativa");
-            cards.Add(new(entry,Guid.NewGuid().ToString("N"),origin,scope,description,user&&unique));
+            cards.Add(new(entry,Guid.NewGuid().ToString("N"),origin,scope,description,reviewable&&unique));
         }
         return cards.AsReadOnly();
     }
@@ -1096,3 +1245,4 @@ internal sealed class PortableStartupSelection
     }
     internal bool CanReview(PortableStartupCard card)=>card.CanReview&&ReferenceEquals(Selected,card);
 }
+#endif

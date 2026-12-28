@@ -10,7 +10,12 @@ namespace GerenciadorAplicativos;
 
 // Apenas consultas. Nenhuma redefinição, mudança de DNS ou de adaptador.
 internal sealed record NetworkCheck(string Name, string State, string Detail);
-internal sealed record NetworkScan(IReadOnlyList<NetworkCheck> Checks, bool HasWarnings);
+internal sealed record NetworkScan(IReadOnlyList<NetworkCheck> Checks, bool HasWarnings)
+{
+    // Non-exported, ephemeral proof for guided repair. Presentation text and
+    // interface names can coincide even when physical adapters changed.
+    internal string? ConfirmedRouteKey {get;init;}
+}
 
 internal static class NetworkDiagnostics
 {
@@ -71,13 +76,20 @@ internal static class NetworkDiagnostics
         for (int i = 0; i < interfaces.Count; i++)
         {
             if (!HasUsableIpv4(interfaces[i].Local) ||
-                !HasUsableIpv4(interfaces[i].Gateway)) continue;
+                !HasUsableIpv4(interfaces[i].Gateway)||
+                interfaces[i].Local!.Equals(interfaces[i].Gateway)) continue;
             if (selected >= 0) return -2;
             selected = i;
         }
         return selected;
     }
 
+    internal static string? RouteIdentity(string? adapterId,IPAddress? local,IPAddress? gateway)
+    {
+        if(string.IsNullOrWhiteSpace(adapterId)||!HasUsableIpv4(local)||!HasUsableIpv4(gateway)||local!.Equals(gateway))return null;
+        string key=adapterId.Trim().ToUpperInvariant()+"|"+local+"|"+gateway;
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(key)));
+    }
     // Falha de um único endereço HTTPS não identifica defeito Winsock.
     // A decisão é somente uma sugestão e exige autorização posterior.
     internal static string? SuggestTargetedRepair(NetworkScan? scan)
@@ -113,14 +125,14 @@ internal static class NetworkDiagnostics
     {
         try
         {
-            var addresses = await Dns.GetHostAddressesAsync(host)
-                .WaitAsync(TimeSpan.FromSeconds(5));
+            using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            var addresses=await Dns.GetHostAddressesAsync(host,deadline.Token);
             return addresses.Length > 0
                 ? new(label, "OK", "Nome de teste resolvido: " + host + ".")
                 : new(label, "Atenção", "Nenhum endereço retornado para " + host +
                     "; não comprova falha do cache DNS.");
         }
-        catch (TimeoutException)
+        catch (Exception ex) when(ex is TimeoutException or OperationCanceledException)
         {
             return new(label, "Atenção", "Consulta de " + host +
                 " excedeu 5 segundos; rede ou servidor DNS podem estar indisponíveis.");
@@ -141,6 +153,7 @@ internal static class NetworkDiagnostics
     {
         var checks = new List<NetworkCheck>();
         IPAddress? gateway = null;
+        string? routeKey=null;
         try
         {
             var configured = NetworkInterface.GetAllNetworkInterfaces()
@@ -180,10 +193,11 @@ internal static class NetworkDiagnostics
                 else
                 {
                     gateway = current.Gateway;
-                    checks.Add(new("Adaptador", current.Local is null ? "Atenção" : "OK",
+                    if(route>=0)routeKey=RouteIdentity(current.Adapter.Id,current.Local,current.Gateway);
+                    checks.Add(new("Adaptador", routeKey is null ? "Atenção" : "OK",
                         current.Adapter.Name + (current.Local is null
                             ? " · sem IPv4 utilizável; uma rede IPv6 pode funcionar"
-                            : " · IPv4 " + current.Local)));
+                            : " · IPv4 " + current.Local+(routeKey is null?" · rota não comprovada":""))));
                     checks.Add(ClassifyIpv4Gateway(gateway));
                 }
             }
@@ -220,11 +234,11 @@ internal static class NetworkDiagnostics
         try
         {
             using var client = new TcpClient();
-            await client.ConnectAsync("www.microsoft.com", 443)
-                .WaitAsync(TimeSpan.FromSeconds(5));
+            using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await client.ConnectAsync("www.microsoft.com",443,deadline.Token);
             checks.Add(new("Conexão HTTPS", "OK", "Conexão TCP à porta 443 realizada."));
         }
-        catch (TimeoutException)
+        catch (Exception ex) when(ex is TimeoutException or OperationCanceledException)
         {
             checks.Add(new("Conexão HTTPS", "Atenção", "Tempo esgotado. Pode haver bloqueio ou exigência de proxy."));
         }
@@ -238,12 +252,12 @@ internal static class NetworkDiagnostics
         try
         {
             using var alternate = new TcpClient();
-            await alternate.ConnectAsync("www.cloudflare.com", 443)
-                .WaitAsync(TimeSpan.FromSeconds(5));
+            using var deadline=new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            await alternate.ConnectAsync("www.cloudflare.com",443,deadline.Token);
             checks.Add(new("Conexão HTTPS alternativa", "OK",
                 "TCP/443 do segundo domínio respondeu; um primeiro destino isolado pode estar bloqueado."));
         }
-        catch (TimeoutException)
+        catch (Exception ex) when(ex is TimeoutException or OperationCanceledException)
         {
             checks.Add(new("Conexão HTTPS alternativa", "Atenção",
                 "Segundo destino TCP/443 sem resposta; pode haver firewall, proxy ou indisponibilidade externa."));
@@ -253,6 +267,6 @@ internal static class NetworkDiagnostics
             checks.Add(new("Conexão HTTPS alternativa", "Atenção",
                 "Segundo destino TCP/443 indisponível; não comprova falha Winsock."));
         }
-        return new NetworkScan(checks, checks.Any(c => c.State == "Atenção"));
+        return new NetworkScan(checks, checks.Any(c => c.State == "Atenção")){ConfirmedRouteKey=routeKey};
     }
 }

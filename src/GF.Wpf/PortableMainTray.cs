@@ -137,7 +137,7 @@ sealed partial class Product
     {
         mainTray=new(this);
         ContentRendered+=(sender,e)=>{_=RefreshGeneralSettings();};
-        if(startInTray&&!GfTesterProfile.Enabled)
+        if(startInTray)
         {
             // Wait until the existing startup content is rendered, so initial reads
             // are not lost. No hidden host when Shell registration cannot succeed.

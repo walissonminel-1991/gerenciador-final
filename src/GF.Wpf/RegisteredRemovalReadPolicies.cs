@@ -63,6 +63,9 @@ internal static class IntegratedResidualPolicy
 
     internal static ResidualScope Build(ResidualAppIdentity identity)
     {
+#if GF_PROGRESSIVE
+        if (SyntheticScope is not null) return SyntheticScope(identity);
+#endif
         var app = identity.Entry();
         if (ProtectedApplications.IsProtectedName(app.Name) || ProtectedApplications.IsExcludedFromManagement(app.Name) ||
             string.IsNullOrWhiteSpace(app.InventoryId))
@@ -307,6 +310,9 @@ internal static class IntegratedResidualPolicy
             ".log", ".tmp", ".cache", ".manifest", ".pak", ".qm", ".mo", ".mui" }
             .Contains(Path.GetExtension(name), Paths);
     }
+#if GF_PROGRESSIVE
+    internal static Func<ResidualAppIdentity, ResidualScope>? SyntheticScope;
+#endif
 }
 internal enum ResidualItemState { Deleted, Absent, Preserved, Failed, AccessDenied, Cancelled }
 internal sealed record ResidualItemResult(string Id, string Kind, ResidualItemState State, string Reason, int Error = 0);
@@ -701,6 +707,9 @@ internal static class IntegratedResidualCleanup
                 await Guard().ConfigureAwait(false);
                 try
                 {
+#if GF_PROGRESSIVE
+                    BeforeTarget?.Invoke(target.Id);
+#endif
                     // O teste e o worker atravessam a mesma segunda barreira.
                     await Guard().ConfigureAwait(false);
                     if (target.Kind == "file")
@@ -940,6 +949,9 @@ internal static class ResidualRegistryGuard
             if (!Fingerprint(key, item.View, out string digest, out int entries, transaction, reserve: true) ||
                 digest != item.Digest || entries != item.Entries)
                 throw new InvalidDataException("registry_changed");
+#if GF_PROGRESSIVE
+            BeforeCommit?.Invoke(item);
+#endif
             token.ThrowIfCancellationRequested();
             // RegDeleteTree no handle transacionado remove o conteudo. A chave
             // raiz exige RegDeleteKeyTransacted, nunca Registry.DeleteSubKeyTree.
@@ -955,6 +967,9 @@ internal static class ResidualRegistryGuard
         finally { RollbackTransaction(transaction); } // inocuo apos commit; fecha tambem em cancelamento
     }
 
+#if GF_PROGRESSIVE
+    internal static Action<ResidualKeyEvidence>? BeforeCommit;
+#endif
 
     [DllImport("advapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
     private static extern int RegOpenKeyExW(SafeRegistryHandle key, string subkey, int options,

@@ -17,7 +17,7 @@ sealed partial class Product
     static (bool Success,string Message) TrimMemoryCandidate(MemoryTrimTarget selected)
     {
         bool changed=SelectiveMemoryTrim.TryTrimAuthorized(selected,out var message);
-        return (changed,changed?"O Windows aceitou reduzir temporariamente o conjunto de trabalho do aplicativo. A quantidade de RAM recuperada não foi medida.":message);
+        return (changed,message);
     }
     void BindMemoryActions()
     {

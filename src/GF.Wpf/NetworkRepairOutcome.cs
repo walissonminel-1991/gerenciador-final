@@ -19,9 +19,10 @@ internal static class NetworkRepairOutcome
             return NetworkRepairWorkerState.NotConfirmed;
         string code = raw["DONE|".Length..];
         if (code == "0") return NetworkRepairWorkerState.CommandReturnedZero;
-        return code.Length is >= 1 and <= 10 && code.All(char.IsAsciiDigit) &&
-            int.TryParse(code, System.Globalization.NumberStyles.None,
-                System.Globalization.CultureInfo.InvariantCulture, out int exit) && exit > 0
+        return code.Length is >= 1 and <= 11 &&
+            int.TryParse(code,System.Globalization.NumberStyles.AllowLeadingSign,
+                System.Globalization.CultureInfo.InvariantCulture,out int exit)&&exit!=0&&
+            code==exit.ToString(System.Globalization.CultureInfo.InvariantCulture)
             ? NetworkRepairWorkerState.CommandReturnedError :
             NetworkRepairWorkerState.NotConfirmed;
     }

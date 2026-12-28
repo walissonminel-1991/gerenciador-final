@@ -84,6 +84,30 @@ internal static class MsiMajorUpgradeEvidence
         }
         finally{MsiCloseHandle(database);}
     }
+#if GF_PROGRESSIVE
+    internal static void AddSyntheticContract(string file,bool conditioned=false)
+    {
+        if(MsiOpenDatabaseW(file,new IntPtr(1),out uint database)!=0)throw new Exception("MSI fixture update failed");
+        try
+        {
+            void Execute(string sql)
+            {
+                if(MsiDatabaseOpenViewW(database,sql,out uint view)!=0)throw new Exception("MSI fixture view failed");
+                try{if(MsiViewExecute(view,0)!=0)throw new Exception("MSI fixture SQL failed");}finally{MsiCloseHandle(view);}
+            }
+            Execute("CREATE TABLE `Upgrade` (`UpgradeCode` CHAR(38) NOT NULL, `VersionMin` CHAR(20), `VersionMax` CHAR(20), `Language` CHAR(255), `Attributes` SHORT NOT NULL, `Remove` CHAR(255), `ActionProperty` CHAR(72) NOT NULL PRIMARY KEY `UpgradeCode`)");
+            Execute("INSERT INTO `Upgrade` (`UpgradeCode`,`VersionMin`,`VersionMax`,`Attributes`,`ActionProperty`) VALUES ('{00000000-0000-0000-0000-000000000058}','1.0.0','3.0.0',256,'GF_OLD_PRODUCTS')");
+            Execute("INSERT INTO `Property` (`Property`,`Value`) VALUES ('SecureCustomProperties','GF_OLD_PRODUCTS')");
+            Execute("CREATE TABLE `InstallExecuteSequence` (`Action` CHAR(72) NOT NULL, `Condition` CHAR(255), `Sequence` SHORT PRIMARY KEY `Action`)");
+            Execute("INSERT INTO `InstallExecuteSequence` (`Action`,`Sequence`) VALUES ('FindRelatedProducts',100)");
+            Execute("INSERT INTO `InstallExecuteSequence` (`Action`,`Condition`,`Sequence`) VALUES ('RemoveExistingProducts','"+(conditioned?"UNKNOWN_PROPERTY":"NOT Installed")+"',200)");
+            if(MsiDatabaseCommit(database)!=0)throw new Exception("MSI fixture commit failed");
+        }
+        finally{MsiCloseHandle(database);}
+    }
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("msi.dll")]private static extern uint MsiDatabaseCommit(uint database);
+#endif
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("msi.dll",CharSet=CharSet.Unicode)]private static extern uint MsiOpenDatabaseW(string path,IntPtr persist,out uint database);
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

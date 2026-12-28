@@ -3,6 +3,7 @@ namespace GerenciadorAplicativos;
 internal enum HomeSource { Unverified, Inventory, NativeCounters, Gpu }
 internal readonly record struct HomeField(string Text,string Detail)
 {
+    internal StudioHardwareFamilyCatalog.Identity? ArtworkIdentity {get;init;}
     internal static readonly IReadOnlyDictionary<string,HomeSource> All = Build();
     static Dictionary<string,HomeSource> Build()
     {
@@ -27,27 +28,42 @@ internal readonly record struct HomeField(string Text,string Detail)
         var fields=new Dictionary<string,HomeField>();
         void Set(string id,string? value)=>fields[id.StartsWith("Model")?id:"Metric"+id]=Value(value);
         var cpu=snapshot.CpuSockets;
-        bool cpuComplete=snapshot.CpuSocketsState==HardwareDiscoveryState.Complete&&cpu.Count>0;
+        bool cpuComplete=(snapshot.CpuSocketsState==HardwareDiscoveryState.Complete||snapshot.CpuTopologyComplete)&&cpu.Count>0;
         var nominal=cpuComplete&&cpu.Count==1?V269CpuSpecCatalog.Resolve(cpu[0]):null;
-        Set("Model0",Uniform(cpu.Select(c=>c.ReportedName)));
-        Set("0_0",nominal is not null?nominal.Microarchitecture+" (AMD)":Uniform(cpu.Select(c=>c.ReportedArchitecture)));
+        Set("Model0",cpuComplete?Uniform(cpu.Select(c=>c.ReportedName)):null);
+        Set("0_0",nominal is not null?nominal.Microarchitecture+" (AMD)":
+            cpuComplete?Uniform(cpu.Select(c=>c.ReportedArchitecture)):null);
         Set("0_1",cpuComplete&&cpu.All(c=>c.PhysicalCores is >0&&c.LogicalProcessors>=c.PhysicalCores)
             ?$"{cpu.Sum(c=>(long)c.PhysicalCores!.Value)} / {cpu.Sum(c=>(long)c.LogicalProcessors!.Value)}":null);
         Set("0_2",nominal is not null?$"{nominal.BaseMhz/1000d:0.00} GHz (AMD)":
             cpuComplete&&cpu.Count==1&&snapshot.IntelNominalBaseMhz is int mhz&&mhz>0&&mhz<=20000?$"{mhz/1000d:0.00} GHz (CPUID)":null);
         Set("0_3",nominal is not null?$"Até {nominal.BoostMhz/1000d:0.00} GHz (AMD)":null);
-        var cache=Uniform(cpu.Select(c=>c.ReportedL3KiB is uint kib&&kib>0?$"{kib/1024d:0.##} MiB":null));
+        // CPUID leaf 16H maximum is not proof of turbo boost. Preserve it as
+        // diagnostic evidence in the tooltip without relabelling as Turbo.
+        if(nominal is null&&cpuComplete&&cpu.Count==1&&snapshot.IntelNominalBaseMhz is >=100 and <=20000&&
+           snapshot.IntelReportedMaximumMhz is int maximum&&maximum>=snapshot.IntelNominalBaseMhz&&maximum<=20000)
+            fields["Metric0_3"]=new HomeField(Absent.Text,$"CPUID informa máximo de {maximum/1000d:0.00} GHz; não confirma a frequência Turbo.");
+        var cache=cpuComplete?Uniform(cpu.Select(c=>c.ReportedL3KiB is uint kib&&kib>0?$"{kib/1024d:0.##} MiB":null)):null;
         Set("0_4",cache is not null?cache+(cpu.Count>1?" por CPU":""):
             nominal?.L3MiB is int l3?$"{l3} MiB (AMD)":null);
         Set("4_6",cpuComplete&&cpu.All(c=>c.FirmwareVirtualizationEnabled.HasValue)
             ?Firmware(cpu.Select(c=>c.FirmwareVirtualizationEnabled!.Value.ToString())):null);
+        var capacity=MemoryCapacity(null,snapshot);if(capacity.Text!=Absent.Text)fields["Metric2_0"]=capacity;
         var ram=snapshot.RamModules;
-        bool ramComplete=snapshot.RamModulesState==HardwareDiscoveryState.Complete&&ram.Count>0;
+        bool ramComplete=(snapshot.RamModulesState==HardwareDiscoveryState.Complete||snapshot.RamTopologyComplete)&&ram.Count>0;
         Set("2_1",ramComplete?Uniform(ram.Select(r=>r.SmbiosMemoryType switch {
-            18=>"DDR",19=>"DDR2",20=>"DDR2 FB-DIMM",24=>"DDR3",26=>"DDR4",30=>"LPDDR4",34=>"DDR5",35=>"LPDDR5",_=>null})):null);
+            // SMBIOS DSP0134 3.9, table 77. Reserved/unknown never become a guessed DDR generation.
+            3=>"DRAM",4=>"EDRAM",7=>"RAM",15=>"SDRAM",16=>"SGRAM",17=>"RDRAM",
+            18=>"DDR",19=>"DDR2",20=>"DDR2 FB-DIMM",24=>"DDR3",25=>"FBD2",26=>"DDR4",
+            27=>"LPDDR",28=>"LPDDR2",29=>"LPDDR3",30=>"LPDDR4",32=>"HBM",33=>"HBM2",
+            34=>"DDR5",35=>"LPDDR5",36=>"HBM3",37=>"MRDIMM",_=>null})):null);
         Set("2_2",ramComplete?Uniform(ram.Select(r=>r.ConfiguredMhz is
             {Availability:MonitorAvailability.Available,Value:double frequency}&&double.IsFinite(frequency)&&frequency>0
             ?$"{frequency:0.#} MHz":null)):null);
+        if(ramComplete&&snapshot.ReportedConfiguredMemoryMtps is >=100 and <=20000)
+            fields["Metric2_2"]=new HomeField($"{snapshot.ReportedConfiguredMemoryMtps} MT/s","SMBIOS Type 17: taxa configurada, todos os módulos de memória do sistema concordam; não é a frequência física medida.");
+        else if(fields["Metric2_2"] is {Text:var rate}&&rate!=Absent.Text)
+            fields["Metric2_2"]=new HomeField(rate,"Windows WMI: velocidade configurada reportada. Não é possível confirmar a taxa de transferência pelo SMBIOS.");
         // Explicit bank labels identify populated channels, never infer from DIMM count.
         string? channelLabel=ramComplete&&snapshot.ReportedPopulatedMemoryChannels is int channels&&channels>0&&channels<=ram.Count?channels+" (SMBIOS)":null;
         if(channelLabel is null&&ramComplete&&ram.All(r=>System.Text.RegularExpressions.Regex.IsMatch(r.BankLabel??"",@"^P[0-9]+ CHANNEL [A-Z0-9]+$",System.Text.RegularExpressions.RegexOptions.IgnoreCase))&&
@@ -55,16 +71,23 @@ internal readonly record struct HomeField(string Text,string Detail)
             channelLabel=ram.Select(r=>r.BankLabel).Distinct(StringComparer.OrdinalIgnoreCase).Count()+" (SMBIOS)";
         Set("2_3",channelLabel);
         var boards=snapshot.Motherboards;
-        var board=snapshot.MotherboardsState==HardwareDiscoveryState.Complete&&boards.Count==1
+        var board=(snapshot.MotherboardsState==HardwareDiscoveryState.Complete||snapshot.MotherboardTopologyComplete)&&boards.Count==1
             ?V269BoardSpecCatalog.Resolve(boards[0]):null;
-        Set("3_0",Uniform(boards.Select(b=>b.Manufacturer)));
-        Set("3_1",Uniform(boards.Select(b=>b.Product)));
+        bool boardComplete=(snapshot.MotherboardsState==HardwareDiscoveryState.Complete||snapshot.MotherboardTopologyComplete)&&boards.Count>0;
+        Set("3_0",boardComplete?Uniform(boards.Select(b=>b.Manufacturer)):null);
+        Set("3_1",boardComplete?Uniform(boards.Select(b=>b.Product)):null);
         Set("3_2",board is not null?board.Chipset+(board.Source.Contains("msi.com",StringComparison.OrdinalIgnoreCase)?" (MSI)":" (ASUS)"):null);
         Set("3_3",snapshot.ReportedBiosVersion);
-        string? designation=Uniform(cpu.Select(c=>c.ReportedSocketDesignation));
+        string? designation=cpuComplete?Uniform(cpu.Select(c=>c.ReportedSocketDesignation)):null;
         Set("3_4",board is not null?board.Socket+(board.Source.Contains("msi.com",StringComparison.OrdinalIgnoreCase)?" (MSI)":" (ASUS)"):nominal?.Socket is { } socket?socket+" (CPU, AMD)":
             designation is not null?"Designação: "+designation:null);
         return fields;
+    }
+    internal static HomeField MemoryCapacity(ulong? usable,WindowsPlatformHardwareSnapshot? snapshot)
+    {
+        bool complete=snapshot is not null&&(snapshot.RamModulesState==HardwareDiscoveryState.Complete||snapshot.RamTopologyComplete);
+        ulong?[] modules=snapshot?.RamModules.Select(r=>r.CapacityBytes.Availability==MonitorAvailability.Available?r.CapacityBytes.Value:null).ToArray()??[];
+        return HomeRamCapacity.Project(usable,complete,modules) is { } result?new HomeField(result.Text,result.Detail):Absent;
     }
     internal static HomeField Pending=>new("Lendo…","Primeira leitura ainda não concluída.");
     internal static HomeField Absent=>new("N/D","Sem leitura confiável para este equipamento, ou fonte ainda não integrada.");

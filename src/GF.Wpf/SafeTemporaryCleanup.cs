@@ -45,8 +45,13 @@ internal static class SafeTemporaryCleanup
         Scan(root, preview: true, log: null, cancellationToken, progress, checkScope).Estimate;
 
     internal static bool IsEligibleFile(FileAttributes attributes, uint links, long written, long cutoff) =>
-        (attributes & (FileAttributes.ReadOnly | FileAttributes.System | FileAttributes.ReparsePoint)) == 0 &&
+        (attributes & (FileAttributes.ReadOnly | FileAttributes.System | FileAttributes.ReparsePoint | FileAttributes.Directory)) == 0 &&
         links == 1 && written > 0 && written <= cutoff;
+
+    internal static bool IsEligibleDirectory(FileAttributes attributes,long created,long written,long cutoff)
+        =>(attributes&FileAttributes.Directory)!=0&&
+           (attributes&(FileAttributes.ReadOnly|FileAttributes.System|FileAttributes.ReparsePoint))==0&&
+           created>0&&created<=cutoff&&written>0&&written<=cutoff;
 
     private static (TemporaryCleanupResult Cleanup, TemporaryCleanupEstimate Estimate) Scan(
         string root, bool preview, Action<string>? log, CancellationToken cancellationToken,
@@ -103,7 +108,14 @@ internal static class SafeTemporaryCleanup
                 Failure(path, "Tamanho total não representável.");
                 return;
             }
-            if (directory && (info.Attributes & (ProtectedFlags | ReparseFlag)) != 0) { skipped++; return; }
+            if(directory)
+            {
+                long written=((long)info.Written.dwHighDateTime<<32)|(uint)info.Written.dwLowDateTime;
+                long created=((long)info.Created.dwHighDateTime<<32)|(uint)info.Created.dwLowDateTime;
+                // Even an empty directory can belong to a running installer.
+                // If our own removal changed its timestamp, leave it alone.
+                if(!IsEligibleDirectory((FileAttributes)info.Attributes,created,written,cutoff)){skipped++;return;}
+            }
             if (!CheckScope()) return;
             if (preview)
             {

@@ -13,42 +13,66 @@ internal sealed record CleanupTarget(string Task, string Title, bool Elevated = 
 
     internal static CleanupTarget? FromTask(string task) => All.FirstOrDefault(target => target.Task == task);
 
-    private string DirectoryPath()
-    {
-        if (this == UserTemp) return Path.GetTempPath();
-        if (this == DirectX) return Child(Environment.SpecialFolder.LocalApplicationData, "D3DSCache");
-        return Child(Environment.SpecialFolder.Windows, this == WindowsTemp ? "Temp" : @"SoftwareDistribution\Download");
+    internal bool CanScanDirectory => this==UserTemp||this==WindowsTemp||this==UpdateCache||this==DirectX;
 
-        static string Child(Environment.SpecialFolder folder, string relative)
+    // The reviewed scope is a fixed category, not an arbitrary path supplied
+    // by a mutable environment variable. Do not silently reinterpret it.
+    internal static string? ResolveApprovedDirectory(string expected,string? approved)
+    {
+        try
         {
-            string root = Environment.GetFolderPath(folder);
-            if (!Path.IsPathFullyQualified(root))
-                throw new InvalidDataException("O caminho da categoria não está disponível neste perfil.");
-            return Path.Combine(root, relative);
+            if(!Path.IsPathFullyQualified(expected)||approved is not null&&!Path.IsPathFullyQualified(approved))return null;
+            string path=Path.TrimEndingDirectorySeparator(Path.GetFullPath(expected));
+            if(string.Equals(path,Path.TrimEndingDirectorySeparator(Path.GetPathRoot(path)!),StringComparison.OrdinalIgnoreCase))return null;
+            if(approved is null)return path;
+            string reviewed=Path.TrimEndingDirectorySeparator(Path.GetFullPath(approved));
+            return string.Equals(path,reviewed,StringComparison.OrdinalIgnoreCase)?reviewed:null;
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException){return null;}
+    }
+    private string DirectoryPath(string? approvedScope)
+    {
+        if(!CanScanDirectory)throw new InvalidDataException("Categoria sem escopo de diretório autorizado.");
+        string expected=this==UserTemp?Child(Environment.SpecialFolder.LocalApplicationData,"Temp"):
+            this==DirectX?Child(Environment.SpecialFolder.LocalApplicationData,"D3DSCache"):
+            Child(Environment.SpecialFolder.Windows,this==WindowsTemp?"Temp":@"SoftwareDistribution\Download");
+        if(this==UserTemp&&ResolveApprovedDirectory(expected,Path.GetTempPath()) is null)
+            throw new InvalidDataException("TEMP atual diverge da categoria fixa do usuário.");
+        return ResolveApprovedDirectory(expected,approvedScope)??throw new InvalidDataException("Escopo mudou após revisão.");
+
+        static string Child(Environment.SpecialFolder folder,string relative)
+        {
+            string root=Environment.GetFolderPath(folder);
+            if(!Path.IsPathFullyQualified(root))throw new InvalidDataException("O caminho da categoria não está disponível neste perfil.");
+            return Path.Combine(root,relative);
         }
     }
 
-    internal TemporaryCleanupEstimate Estimate(CancellationToken token, Action<CleanupProgress>? progress)
+    internal TemporaryCleanupEstimate Estimate(CancellationToken token, Action<CleanupProgress>? progress,string? approvedScope=null)
     {
         try
         {
             if (token.IsCancellationRequested) return new(0, 0, true) { State = CleanupState.Cancelled };
+            if(!OperatingSystem.IsWindows()||!CanScanDirectory)return new(0,0,true){State=CleanupState.Unavailable};
+            string scope=DirectoryPath(approvedScope);
             using var services = this == UpdateCache ? new UpdateCacheServiceStatus() : null;
-            return SafeTemporaryCleanup.Estimate(DirectoryPath(), token, progress, services is null ? null : services.CheckState);
+            return SafeTemporaryCleanup.Estimate(scope,token,progress,services is null?null:services.CheckState);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException)
         { return new(0, 0, true) { State = CleanupState.Unavailable }; }
     }
 
-    internal TemporaryCleanupResult Clean(CancellationToken token, Action<CleanupProgress>? progress, Action<string>? log)
+    internal TemporaryCleanupResult Clean(CancellationToken token, Action<CleanupProgress>? progress, Action<string>? log,string? approvedScope=null)
     {
         try
         {
             if (token.IsCancellationRequested) return TemporaryCleanupResult.WithoutChanges(CleanupState.Cancelled);
-            using var services = this == UpdateCache ? new UpdateCacheServiceStatus() : null;
-            return SafeTemporaryCleanup.Clean(DirectoryPath(), log, token, progress, services is null ? null : services.CheckState);
+            if(!OperatingSystem.IsWindows()||!CanScanDirectory)return TemporaryCleanupResult.WithoutChanges(CleanupState.Unavailable);
+            string scope=DirectoryPath(approvedScope);
+            using var services=this==UpdateCache?new UpdateCacheServiceStatus():null;
+            return SafeTemporaryCleanup.Clean(scope,log,token,progress,services is null?null:services.CheckState);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException)
         {
             log?.Invoke(ex.Message);
             return TemporaryCleanupResult.WithoutChanges(CleanupState.Unavailable);

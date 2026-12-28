@@ -29,7 +29,10 @@ internal static class DriverPackageLinks
     {
         if(!IsValidInf(inf))return false;
         if(binding.Equals(inf,StringComparison.OrdinalIgnoreCase))return true;
-        return OemIndex(binding,".---",out uint ambiguous)&&OemIndex(inf,".inf",out uint published)&&ambiguous==published;
+        // Numeric aliases are possible bindings for the removal guard, not
+        // proof of equal packages. Never delete on a spelling difference.
+        return (OemIndex(binding,".---",out uint ambiguous)||OemIndex(binding,".inf",out ambiguous))&&
+            OemIndex(inf,".inf",out uint published)&&ambiguous==published;
     }
     internal static DriverPackageLinkResult Analyze(DriverInventoryResult inventory)
     {
@@ -43,6 +46,11 @@ internal static class DriverPackageLinks
                 g.Select(d => d.Version).Where(v => !string.IsNullOrWhiteSpace(v)).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
                 g.Any(d => d.Signed == true) && g.Any(d => d.Signed == false)))
             .OrderBy(x => x.InfName, StringComparer.OrdinalIgnoreCase).ToArray();
-        return new(packages, signedEntries.Length - eligible.Length, inventory.Partial);
+        bool conflictingDevice=signedEntries.Where(d=>!string.IsNullOrWhiteSpace(d.DeviceId))
+            .GroupBy(d=>d.DeviceId.Trim(),StringComparer.OrdinalIgnoreCase)
+            .Any(g=>g.Select(d=>d.InfName.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Skip(1).Any());
+        bool incomplete=inventory.Partial||signedEntries.Any(d=>string.IsNullOrWhiteSpace(d.DeviceId))||
+            conflictingDevice||packages.Any(p=>p.Versions>1||p.ConflictingSignatures);
+        return new(packages, signedEntries.Length - eligible.Length, incomplete);
     }
 }

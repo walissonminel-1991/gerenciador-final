@@ -37,7 +37,12 @@ internal static class DriverStoreAudit
     internal static DriverInventoryResult CaptureForDisplay(CancellationToken token,
         Action<AuditPhase,bool,long>? observe = null)
     {
-        var inventory = CaptureWithPackages(token, observe);
+        // Only the consultative display may overlap independent sources.
+        // Keep update/removal/recovery callers on the original serial route,
+        // and do not compete for cores on modest machines.
+        var inventory = Environment.ProcessorCount >= 6 && OperatingSystem.IsWindows()
+            ? CaptureDisplayWithPackages(token, observe)
+            : CaptureWithPackages(token, observe);
         return RunPhase(AuditPhase.Metadata, token, observe,
             () => DriverDeviceMetadata.Enrich(inventory, token));
     }
@@ -52,6 +57,67 @@ internal static class DriverStoreAudit
         var store = Phase(AuditPhase.Store, () => Capture(inventory, token));
         var published = Phase(AuditPhase.Published, () => DriverPublishedPackages.Capture(inventory, token, observe: observe));
         var history = Phase(AuditPhase.History, () => DriverWindowsHistory.Capture(token));
+        return CorrelateAndBind(inventory, store, published, history, token, observe);
+
+        T Phase<T>(AuditPhase phase, Func<T> work) => RunPhase(phase, token, observe, work);
+    }
+
+    private static DriverInventoryResult CaptureDisplayWithPackages(CancellationToken token,
+        Action<AuditPhase,bool,long>? observe)
+    {
+        // The diagnostic callback used by native timing probes was serial
+        // before this optimization. Protect it, never serialize actual reads.
+        object? gate = observe is null ? null : new object();
+        Action<AuditPhase,bool,long>? serialized = observe is null ? null :
+            (phase, end, ms) => { lock (gate!) observe(phase, end, ms); };
+        var (devices, packages) = RunDisplayPair(token,
+            () =>
+            {
+                var inventory = RunPhase(AuditPhase.Inventory, token, serialized,
+                    () => DriverInventory.CaptureDisplaySnapshot(token, serialized));
+                var store = RunPhase(AuditPhase.Store, token, serialized,
+                    () => Capture(inventory, token));
+                return (Inventory: inventory, Store: store);
+            },
+            () =>
+            {
+                var raw = RunPhase(AuditPhase.Published, token, serialized,
+                    () => DriverPublishedPackages.CaptureIndependent(token, observe: serialized));
+                var history = RunPhase(AuditPhase.History, token, serialized,
+                    () => DriverWindowsHistory.Capture(token));
+                return (Raw: raw, History: history);
+            });
+        // This association is computed from the same real device snapshot as
+        // the original sequential route. No default absence is published.
+        var published = DriverPublishedPackages.Associate(packages.Raw, devices.Inventory, token);
+        return CorrelateAndBind(devices.Inventory, devices.Store, published, packages.History, token, serialized);
+    }
+
+    // Join on every exit, including exceptions/cancellation: no detached
+    // scanner may survive the display request. Native API calls remain
+    // bounded by their original cooperative limits. Preserve exception type.
+    internal static (TFirst First,TSecond Second) RunDisplayPair<TFirst,TSecond>(
+        CancellationToken token, Func<TFirst> first, Func<TSecond> second)
+    {
+        token.ThrowIfCancellationRequested();
+        var worker = Task.Run(() => { token.ThrowIfCancellationRequested(); return second(); });
+        TFirst firstResult;
+        try { firstResult = first(); }
+        catch
+        {
+            try { worker.GetAwaiter().GetResult(); }
+            catch { /* The caller's first failure remains authoritative. */ }
+            throw;
+        }
+        TSecond secondResult = worker.GetAwaiter().GetResult();
+        token.ThrowIfCancellationRequested();
+        return (firstResult, secondResult);
+    }
+
+    private static DriverInventoryResult CorrelateAndBind(DriverInventoryResult inventory,
+        DriverStoreAuditResult store, DriverPublishedAuditResult published, DriverWindowsHistoryResult history,
+        CancellationToken token, Action<AuditPhase,bool,long>? observe)
+    {
         var audited = Phase(AuditPhase.Correlation, () =>
         {
             var byInf = store.Packages.ToDictionary(x => x.InfName, StringComparer.OrdinalIgnoreCase);

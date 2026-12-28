@@ -134,7 +134,7 @@ internal static class HardwareMonitoringDiagnosticReport
                 "; VRAM: " + WithValue(gpu.Select(x => x.VramUsedBytes)) +
                 "; ventoinha em %: " + WithValue(gpu.Select(x => x.FanPercent)) +
                 " (não é RPM)",
-            "Armazenamento WMI: " + State(portfolio.Storage.State) +
+            "Armazenamento (" + portfolio.Storage.Source + "): " + State(portfolio.Storage.State) +
                 "; discos: " + storage.Count +
                 "; temperatura: " + WithValue(storage.Select(x => x.TemperatureC)) +
                 "; desgaste: " + WithValue(storage.Select(x => x.WearPercent)) +

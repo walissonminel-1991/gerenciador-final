@@ -5,6 +5,9 @@ namespace GerenciadorAplicativos;
 internal static class MsiPackageEvidence
 {
     internal sealed record Metadata(string Name,string Publisher,string Version,string ProductCode,string UpgradeCode,string Architecture,bool Services,string Scope="unknown",string Language="");
+#if GF_PROGRESSIVE
+    internal static Func<string,string,Metadata>? SyntheticInstalled=null;
+#endif
     internal static Metadata Read(string file)
     {
         using var pinned=InstallerFileGuard.OpenMsiRead(file);
@@ -53,6 +56,9 @@ internal static class MsiPackageEvidence
     // other users, Win32_Product or installation side effects.
     internal static Metadata Installed(string code,string scope)
     {
+#if GF_PROGRESSIVE
+        if(SyntheticInstalled is not null)return SyntheticInstalled(code,scope);
+#endif
         if(!Guid.TryParse(code,out var id) || id==Guid.Empty || scope is not ("machine" or "user"))
             throw new InvalidDataException("Contexto MSI nao comprovado.");
         string product=id.ToString("B").ToUpperInvariant();
@@ -100,6 +106,35 @@ internal static class MsiPackageEvidence
             !VerifiedUpdaters.TryVersion(after.Version,out var version) || !VerifiedUpdaters.TryVersion(installer.Version,out var target) ||version!=target || target<=previousVersion)
             throw new InvalidDataException("MSI diverge do produto, familia, arquitetura ou servicos autorizados.");
     }
+#if GF_PROGRESSIVE
+    internal static void CreateSynthetic(string file)
+    {
+        if(MsiOpenDatabaseW(file,new IntPtr(3),out uint database)!=0)throw new Exception("Fixture MSI create failed");
+        try
+        {
+            void Execute(string sql)
+            {
+                if(MsiDatabaseOpenViewW(database,sql,out uint view)!=0)throw new Exception("Fixture MSI view failed");
+                try{if(MsiViewExecute(view,0)!=0)throw new Exception("Fixture MSI execute failed");}finally{MsiCloseHandle(view);}
+            }
+            Execute("CREATE TABLE `Property` (`Property` CHAR(72) NOT NULL, `Value` CHAR(0) LOCALIZABLE PRIMARY KEY `Property`)");
+            foreach(var pair in new[]{("ProductName","GF Synthetic MSI"),("Manufacturer","GF Tests"),("ProductVersion","2.0.0"),
+                ("ProductCode","{00000000-0000-0000-0000-000000000059}"),("UpgradeCode","{00000000-0000-0000-0000-000000000058}"),("ALLUSERS","1")})
+                Execute("INSERT INTO `Property` (`Property`,`Value`) VALUES ('"+pair.Item1+"','"+pair.Item2+"')");
+            if(MsiGetSummaryInformationW(database,null,20,out uint summary)!=0)throw new Exception("Fixture MSI summary failed");
+            try{if(MsiSummaryInfoSetPropertyW(summary,7,30,0,IntPtr.Zero,"x64;1033")!=0 || MsiSummaryInfoPersist(summary)!=0)throw new Exception("Fixture MSI template failed");}
+            finally{MsiCloseHandle(summary);}
+            if(MsiDatabaseCommit(database)!=0)throw new Exception("Fixture MSI commit failed");
+        }
+        finally{MsiCloseHandle(database);}
+    }
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("msi.dll",CharSet=CharSet.Unicode)]private static extern uint MsiSummaryInfoSetPropertyW(uint summary,uint property,uint type,int value,IntPtr time,string text);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("msi.dll")]private static extern uint MsiSummaryInfoPersist(uint summary);
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    [DllImport("msi.dll")]private static extern uint MsiDatabaseCommit(uint database);
+#endif
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [DllImport("msi.dll",CharSet=CharSet.Unicode)]private static extern uint MsiOpenDatabaseW(string path,IntPtr persist,out uint database);
     [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]

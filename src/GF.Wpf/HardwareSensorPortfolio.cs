@@ -54,29 +54,57 @@ internal static class HardwareSensorPortfolioReader
         token.ThrowIfCancellationRequested();
         var baseSample = monitor.CaptureForDiagnostic();
         token.ThrowIfCancellationRequested();
-        var gpu = NvidiaNvmlSensorProvider.Capture();
-        token.ThrowIfCancellationRequested();
-        var wddm = WindowsWddmGpuProvider.Capture(token);
-        token.ThrowIfCancellationRequested();
-        var dxgi = DxgiGpuIdentityProvider.Capture(probeCpuVisibleVram);
-        token.ThrowIfCancellationRequested();
-        // D3DKMT query reporta sensor pela chave {LUID, phys}; não
-        // pressupor identidade via índice DXGI ou nome do adaptador.
-        var d3dkmt = D3dKmtGpuSensorProvider.Capture(dxgi, token);
-        token.ThrowIfCancellationRequested();
-        var storage = WindowsStorageSensorProvider.Capture(token);
-        token.ThrowIfCancellationRequested();
-        var acpi = AcpiThermalZoneProvider.Capture(token);
-        token.ThrowIfCancellationRequested();
-        // Dados SMBIOS e contadores por CPU lógica. O diagnóstico não
-        // associa esses dados a temperatura de pacote, VRM ou DIMM.
-        var platform = WindowsPlatformHardwareProvider.Capture(token);
-        token.ThrowIfCancellationRequested();
-        string? tpm = V269TpmReader.Capture();
-        token.ThrowIfCancellationRequested();
-        return new(DateTimeOffset.UtcNow, baseSample, inventory, gpu, storage, acpi, wddm, dxgi, platform, d3dkmt)
-        { TpmDescription = tpm };
+        HostDiagnosticRead ReadHost()
+        {
+            token.ThrowIfCancellationRequested();
+            var storage=WindowsStorageSensorProvider.Capture(token);
+            token.ThrowIfCancellationRequested();
+            var acpi=AcpiThermalZoneProvider.Capture(token);
+            token.ThrowIfCancellationRequested();
+            var platform=WindowsPlatformHardwareProvider.Capture(token);
+            token.ThrowIfCancellationRequested();
+            string? tpm=V269TpmReader.Capture();
+            token.ThrowIfCancellationRequested();
+            return new(storage,acpi,platform,tpm);
+        }
+        // Only explicit manual diagnostic sessions, never periodic sampling or
+        // tab navigation. A single extra STA overlaps independent host sources
+        // with the GPU group. On modest/pressured PCs use the serial route.
+        Task<HostDiagnosticRead>? host=ShouldOverlapDiagnostic(Environment.ProcessorCount,baseSample.Memory)
+            ?StaWorker.Run(ReadHost):null;
+        try
+        {
+            var gpu=NvidiaNvmlSensorProvider.Capture();
+            token.ThrowIfCancellationRequested();
+            var wddm=WindowsWddmGpuProvider.Capture(token);
+            token.ThrowIfCancellationRequested();
+            var dxgi=DxgiGpuIdentityProvider.Capture(probeCpuVisibleVram);
+            token.ThrowIfCancellationRequested();
+            // GPU identity remains sequential and correlated by LUID/phys.
+            var d3dkmt=D3dKmtGpuSensorProvider.Capture(dxgi,token);
+            token.ThrowIfCancellationRequested();
+            var h=host is null?ReadHost():host.GetAwaiter().GetResult();
+            token.ThrowIfCancellationRequested();
+            return new(DateTimeOffset.UtcNow,baseSample,inventory,gpu,h.Storage,h.Acpi,wddm,dxgi,h.Platform,d3dkmt)
+            {TpmDescription=h.Tpm};
+        }
+        finally
+        {
+            // The outer session lease is not released while either provider
+            // still runs, even when the UI cancels its wait or the other side fails.
+            // The primary path propagates a host fault; this observation preserves
+            // any earlier exception and never leaves an unobserved running read.
+            if(host is not null)
+                try{_ = host.GetAwaiter().GetResult();}catch(Exception){ }
+        }
+
     }
+    private sealed record HostDiagnosticRead(StorageSensorsSnapshot Storage,AcpiThermalZoneSnapshot Acpi,
+        WindowsPlatformHardwareSnapshot Platform,string? Tpm);
+    internal static bool ShouldOverlapDiagnostic(int processors,MemoryRamSample? memory)=>
+        processors>=4&&memory is {TotalBytes:>=12UL*1024*1024*1024,AvailableBytes:>=2UL*1024*1024*1024}&&
+        memory.AvailableBytes<=memory.TotalBytes&&memory.UsedPercent<=80;
+
 }
 
 

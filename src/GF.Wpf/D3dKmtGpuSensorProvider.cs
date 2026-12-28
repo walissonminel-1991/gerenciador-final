@@ -30,6 +30,9 @@ internal sealed record D3dKmtGpuSnapshot(
     internal int WithoutCapabilitiesQuery { get; init; }
     internal int ConfirmedPoweredOff { get; init; }
     internal int WithoutAnyValidMetric { get; init; }
+    // Physical topology confidence is independent of unavailable optional
+    // driver sensors. Only Capture with successful native count queries sets it.
+    internal bool PhysicalTopologyConfirmed { get; init; }
 }
 
 internal static class D3dKmtGpuSensorProvider
@@ -220,7 +223,7 @@ internal static class D3dKmtGpuSensorProvider
         // DXGI repetiu o mesmo LUID: preservar inconclusivo, nunca escolher.
         var duplicates = physical.GroupBy(a => (a.LuidHigh, a.LuidLow))
             .Where(g => g.Count() != 1).Select(g => g.Key).ToHashSet();
-        bool partial = duplicates.Count > 0;
+        bool partial = duplicates.Count > 0, topologyPartial = partial;
         var result = new List<D3dKmtAdapterRaw>();
         foreach (var gpu in physical)
         {
@@ -237,11 +240,11 @@ internal static class D3dKmtGpuSensorProvider
             try
             {
                 if (OpenAdapterFromLuid(ref opened) != 0 || opened.Handle == 0)
-                { partial = true; continue; }
+                { partial = topologyPartial = true; continue; }
                 uint count = 0;
                 if (!Query(opened.Handle, PhysicalAdapterCountType, ref count) ||
                     count is 0 or > MaxPhysicalAdapters)
-                { partial = true; continue; }
+                { partial = topologyPartial = true; continue; }
                 for (uint i = 0; i < count; i++)
                 {
                     token.ThrowIfCancellationRequested();
@@ -262,7 +265,7 @@ internal static class D3dKmtGpuSensorProvider
             catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or
                 COMException or SEHException or BadImageFormatException or
                 ArgumentException or OverflowException)
-            { partial = true; }
+            { partial = topologyPartial = true; }
             finally
             {
                 if (opened.Handle != 0)
@@ -273,7 +276,9 @@ internal static class D3dKmtGpuSensorProvider
                 }
             }
         }
-        return Join(result, partial);
+        return Join(result, partial) with {
+            PhysicalTopologyConfirmed = !topologyPartial && physical.Length>0 && result.Count>=physical.Length
+        };
     }
 
     // Comprovação de tamanho e offsets da ABI pública, sem carregar GDI.

@@ -49,16 +49,15 @@ internal static class ReviewedMsiRemovalFirst
         m.Type is "msi" or "wix"&&!m.Interactive&&m.Arguments=="/qn /norestart"&&m.Download==family.Target.Download&&
         m.Sha256.Equals(family.Target.Sha256,StringComparison.OrdinalIgnoreCase)&&m.ProductCode.Equals(family.Target.ProductCode,StringComparison.OrdinalIgnoreCase)&&
         m.UpgradeCode.Equals(family.Target.UpgradeCode,StringComparison.OrdinalIgnoreCase);
-    internal static async Task<bool> VerifyCatalog(Family f,CancellationToken token)
-    {
-        using var index=await PackageCatalogIndex.DownloadAsync(token);
-        var list=index.FindForReviewByPackageId(f.Target.Publisher,f.CatalogId,token);
-        var latest=AutomaticUpdateDiscovery.NewestCandidate(list,"0.0");
-        if(latest is null||latest.Version!=f.Target.Version)return false;
-        var bytes=await PackageCatalogIndex.ReadManifestAsync(latest,token);
-        var m=AutomaticPackageManifest.SelectRemovalFirst(bytes,latest,f.CatalogId,out _);
-        return m!=null&&CatalogMatches(f,m);
-    }
+    internal static Task<bool> VerifyCatalog(Family f,CancellationToken token)=>
+        AutomaticUpdateDiscovery.WithFreshCatalogAsync(async (index,ct)=>{
+            var list=index.FindForReviewByPackageId(f.Target.Publisher,f.CatalogId,ct);
+            var latest=AutomaticUpdateDiscovery.NewestCandidate(list,"0.0");
+            if(latest is null||latest.Version!=f.Target.Version)return false;
+            var bytes=await PackageCatalogIndex.ReadManifestAsync(latest,ct);
+            var m=AutomaticPackageManifest.SelectRemovalFirst(bytes,latest,f.CatalogId,out _);
+            return m!=null&&CatalogMatches(f,m);
+        },token);
     // Byte equality to independently authenticated, fixed vendor release is a
     // separate evidence type. Never substitute a root certificate or accept
     // bad-digest, revoked, expired, generic untrusted or unknown packages.

@@ -14,12 +14,19 @@ internal sealed record RepairDiagnosticResult(string Summary,string Report,bool 
 internal sealed class PortableRepairDiagnostics
 {
     readonly Dictionary<int,Task<RepairDiagnosticResult>> pending=new();
+#if GF_REPAIR_FIXTURE
+    internal static Func<int,Task<RepairDiagnosticResult>>? Fixture;
+#endif
     internal async Task<RepairDiagnosticResult> ReadAsync(int command,CancellationToken token)
     {
         if(command is not (2 or 4 or 5 or 6 or 7 or 8))throw new ArgumentOutOfRangeException(nameof(command));
         if(!pending.TryGetValue(command,out var task)||task.IsCompleted)
         {
+#if GF_REPAIR_FIXTURE
+            task=Fixture is { } fixture?fixture(command):Task.Run(()=>ReadCore(command));
+#else
             task=Task.Run(()=>ReadCore(command));
+#endif
             pending[command]=task;
             // Observe fault if the caller cancels the wait before WMI returns.
             _=task.ContinueWith(t=>{_ = t.Exception;},CancellationToken.None,
@@ -50,7 +57,7 @@ internal sealed class PortableRepairDiagnostics
             case 4:var audio=AudioOutputDiagnostic.Read();return new(audio.Summary,audio.Describe(),audio.State!=AudioOutputState.Inconclusive);
             case 5:var printer=ReadDefaultPrinter();return new(printer.Summary,printer.Describe(),printer.State!=PrinterQueueState.Inconclusive);
             case 6:var usb=ReadUsbDiagnosis();return new(usb.Summary,usb.Describe(),!usb.Partial);
-            case 7:var chipset=ChipsetPnpDiagnostic.Evaluate(DriverInventory.Capture(CancellationToken.None));return new(chipset.Summary,chipset.Describe(),!chipset.Partial);
+            case 7:var chipset=ChipsetPnpDiagnostic.Evaluate(DriverInventory.CaptureForChipset(CancellationToken.None));return new(chipset.Summary,chipset.Describe(),!chipset.Partial);
             case 8:var blue=BlueScreenEventLog.Read();return new(blue.Summary,blue.Describe(),!blue.Partial);
             default:throw new ArgumentOutOfRangeException(nameof(command));
         }
@@ -62,50 +69,9 @@ internal sealed class PortableRepairDiagnostics
     internal static DeviceAudit ReadPnpDevices(Action<string, bool?, int?>? observe = null)
     => MaintenanceAudit.ReadPnpDevices(observe);
 
+    // Both repair adapters use the same bounded, read-only WMI motor.
     internal static List<Dictionary<string, string>>? ReadLocalWmi(string query, params string[] columns)
-    {
-        if (!OperatingSystem.IsWindows()) return null;
-        var result = new List<Dictionary<string, string>>();
-        Type? type = Type.GetTypeFromProgID("WbemScripting.SWbemLocator");
-        if (type is null) return null;
-        object? locator = null, services = null, rows = null;
-        try
-        {
-            locator = Activator.CreateInstance(type);
-            dynamic connection = locator!;
-            services = connection.ConnectServer(".", @"root\cimv2");
-            dynamic scope = services;
-            rows = scope.ExecQuery(query);
-            if (rows is null) return null;
-            foreach (object item in (System.Collections.IEnumerable)rows)
-            {
-                try
-                {
-                    dynamic entry = item;
-                    var dict = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-                    foreach (string col in columns)
-                    {
-                        try
-                        {
-                            object? val = entry.Properties_.Item(col).Value;
-                            dict[col] = val is null ? "" : Convert.ToString(val, CultureInfo.CurrentCulture) ?? "";
-                        }
-                        catch { dict[col] = ""; }
-                    }
-                    result.Add(dict);
-                    if (result.Count >= 16) break;
-                }
-                finally { if (Marshal.IsComObject(item)) Marshal.FinalReleaseComObject(item); }
-            }
-        }
-        finally
-        {
-            if (rows is not null && Marshal.IsComObject(rows)) Marshal.FinalReleaseComObject(rows);
-            if (services is not null && Marshal.IsComObject(services)) Marshal.FinalReleaseComObject(services);
-            if (locator is not null && Marshal.IsComObject(locator)) Marshal.FinalReleaseComObject(locator);
-        }
-        return result;
-    }
+        => DetailedHardware.ReadLocalWmi(query,columns);
 
     private static UsbPnpDiagnosis ReadUsbDiagnosis()
     {

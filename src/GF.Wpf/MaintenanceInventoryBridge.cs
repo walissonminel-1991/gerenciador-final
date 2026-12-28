@@ -77,7 +77,8 @@ internal static class MaintenanceInventoryBridge
         var result = registry.Items.ToList();
         var msix = LocalMsixInventory.ReadCurrentUser();
         var present = registry.Items.Select(x =>
-            new InstalledApp(x.Name, x.Version, x.Publisher)).ToArray();
+            new InstalledApp(x.Name,x.Version,x.Publisher,InstallType:string.IsNullOrWhiteSpace(x.MsiProductCode)?"registry":"msi",
+                InventoryId:x.InventoryId,InstallLocation:x.InstallLocation)).ToArray();
         var additions = LocalMsixInventory.MergeWithRegistry(msix.Items, present);
         foreach (var app in additions)
         {

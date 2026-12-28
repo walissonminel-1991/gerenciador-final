@@ -237,7 +237,9 @@ sealed partial class Product
         {
             var topology=string.Join(";",dxgi.Adapters.Where(a=>!a.IsSoftware)
                 .Select(a=>$"{a.LuidHigh:X8}/{a.LuidLow:X8}/{a.VendorId:X8}/{a.DeviceId:X8}/{a.SubSystemId:X8}").OrderBy(x=>x,StringComparer.Ordinal));
-            homeRetention.ObserveGpu(topology,selected is {} k?$"{k.LuidHigh:X8}/{k.LuidLow:X8}/{k.Physical}":null);
+            homeRetention.ObserveGpu(topology,selected is {} k?$"{k.LuidHigh:X8}/{k.LuidLow:X8}/{k.Physical}":null,
+                HomeGpuMetadata.IsConfirmedSelectionAmbiguous(snapshot,selected,now),
+                HomeGpuMetadata.IsPhysicalCapacityAmbiguous(snapshot,selected,now));
         }
         var noGpu=gpuReadFault?HomeField.Failed:gpuReadFinished?HomeField.Absent:HomeField.Pending;
         void Gpu(int slot,double? value,string unit)

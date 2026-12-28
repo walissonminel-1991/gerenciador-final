@@ -117,13 +117,13 @@ internal static class ReviewedSquirrelProfiles
     internal static bool ManifestMatches(AutomaticInstaller m)=>m.PackageId==Id&&m.Name==Name&&Matching.NormalizePublisher(m.Publisher)==Matching.NormalizePublisher(Publisher)&&
         m.Version==Target.Version&&m.Type=="exe"&&m.Architecture=="x64"&&m.Scope=="user"&&m.Download==Target.Url&&m.Sha256.Equals(Target.Sha,StringComparison.OrdinalIgnoreCase)&&
         m.ProductCode==Code&&m.Arguments=="--silent"&&!m.Interactive&&!m.SupervisedFallback&&!m.ScopeFromPayload;
-    internal static async Task<AutomaticInstaller?> ReadManifest(CancellationToken ct)
-    {
-        using var index=await PackageCatalogIndex.DownloadAsync(ct);var candidate=AutomaticUpdateDiscovery.NewestCandidate(index.FindForReviewByPackageId(Publisher,Id,ct),"0.0");
-        if(candidate is null||candidate.Version!=Target.Version)return null;
-        var result=AutomaticPackageManifest.SelectReviewedSquirrel(await PackageCatalogIndex.ReadManifestAsync(candidate,ct),candidate);
-        return result!=null&&ManifestMatches(result)?result:null;
-    }
+    internal static Task<AutomaticInstaller?> ReadManifest(CancellationToken ct,Action<UpdateProgress>? progress=null)=>
+        AutomaticUpdateDiscovery.WithFreshCatalogAsync<AutomaticInstaller?>(async (index,token)=>{
+            var candidate=AutomaticUpdateDiscovery.NewestCandidate(index.FindForReviewByPackageId(Publisher,Id,token),"0.0");
+            if(candidate is null||candidate.Version!=Target.Version)return null;
+            var result=AutomaticPackageManifest.SelectReviewedSquirrel(await PackageCatalogIndex.ReadManifestAsync(candidate,token),candidate);
+            return result!=null&&ManifestMatches(result)?result:null;
+        },ct,progress);
     sealed record Permit(VerifiedUpdateRecipe Recipe,bool Fresh,DateTimeOffset Expiry);
     static readonly ConcurrentDictionary<string,Permit> Permits=new();
     static readonly ConcurrentDictionary<string,byte> Used=new();

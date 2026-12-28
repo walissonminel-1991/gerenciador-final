@@ -6,6 +6,16 @@ namespace GerenciadorAplicativos;
 
 internal enum MonitorRegistrationState { Disabled, Enabled, Conflict, Unavailable }
 internal sealed record MonitorRegistrationResult(MonitorRegistrationState State,string Message);
+internal sealed record StartupEntryObservation(MonitorRegistrationState State,string? PreviousGfCommand=null)
+{
+    internal bool? Checked=>State switch
+    {
+        MonitorRegistrationState.Enabled=>true,
+        MonitorRegistrationState.Disabled=>false,
+        MonitorRegistrationState.Conflict when PreviousGfCommand is not null=>false,
+        _=>null
+    };
+}
 
 internal static class PortableMonitorStartup
 {
@@ -20,6 +30,63 @@ internal static class PortableMonitorStartup
         value is null?MonitorRegistrationState.Disabled:
         value is string command&&kind==RegistryValueKind.String&&string.Equals(command,expected,StringComparison.OrdinalIgnoreCase)?
         MonitorRegistrationState.Enabled:MonitorRegistrationState.Conflict;
+
+    // A relocated portable GF is not an arbitrary conflicting Run value.
+    // Recognize only a direct quoted local GerenciadorFinal.exe command, with
+    // exactly the canonical argument for this particular value. Never execute it.
+    internal static bool IsPreviousGfCommand(string command,string argument)
+    {
+        if(argument is not (StartupTrayRegistration.TrayArgument or StartupTrayRegistration.MonitorArgument)||
+            command.Length>260||command.Length<8||command[0]!='"'||!command.EndsWith("\" "+argument,StringComparison.Ordinal))return false;
+        int closing=command.Length-argument.Length-2;
+        string path=command.Substring(1,closing-1);
+        if(path.Length<4||!char.IsAsciiLetter(path[0])||path[1]!=':'||path[2]!='\\'||
+            path.AsSpan(2).IndexOfAny(':','/')>=0||path.Any(c=>c<32||c is '"' or '<' or '>' or '|' or '?' or '*'))return false;
+        // Parse the canonical Windows drive path even in portable policy tests.
+        // Do not normalize relative components or accept device/UNC commands.
+        var parts=path[3..].Split('\\');
+        return parts.All(p=>p.Length>0&&p!="."&&p!="..")&&
+            string.Equals(parts[^1],"GerenciadorFinal.exe",StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal static StartupEntryObservation ObserveEntry(RegistryKey? key,string valueName,string argument,string expected)
+    {
+        if(key is null||!key.GetValueNames().Contains(valueName,StringComparer.OrdinalIgnoreCase))
+            return new(MonitorRegistrationState.Disabled);
+        object? raw=key.GetValue(valueName,null,RegistryValueOptions.DoNotExpandEnvironmentNames);
+        if(raw is null)return new(MonitorRegistrationState.Conflict);
+        var kind=key.GetValueKind(valueName);
+        var state=Classify(raw,kind,expected);
+        return new(state,state==MonitorRegistrationState.Conflict&&kind==RegistryValueKind.String&&raw is string command&&IsPreviousGfCommand(command,argument)?command:null);
+    }
+
+    internal static MonitorRegistrationResult ReplacePrevious(StartupEntryObservation reviewed,string valueName,string argument,string path,
+        Func<StartupEntryObservation> observe)
+    {
+        if(!((valueName==StartupTrayRegistration.ValueName&&argument==StartupTrayRegistration.TrayArgument)||
+            (valueName==StartupTrayRegistration.MonitorValueName&&argument==StartupTrayRegistration.MonitorArgument))||
+            reviewed is not {State:MonitorRegistrationState.Conflict,PreviousGfCommand:string previous}||
+            !IsPreviousGfCommand(previous,argument)||observe()!=reviewed||
+            !string.Equals(path,Environment.ProcessPath,StringComparison.OrdinalIgnoreCase)||
+            !V269AdminSessionLauncher.IsEligible(path))
+            return new(observe().State,"Entrada anterior não confirmada; nenhuma alteração solicitada.");
+        try
+        {
+            string wanted=argument==StartupTrayRegistration.MonitorArgument?StartupTrayRegistration.MonitorCommand(path):StartupTrayRegistration.Command(path);
+            var identity=V269AdminSessionLauncher.Prepare(path);
+            if(!V269AdminSessionLauncher.Verify(identity))throw new InvalidOperationException("Executável alterado.");
+            using var key=Registry.CurrentUser.OpenSubKey(StartupTrayRegistration.RunPath,true);
+            // Revalidate the exact old command and type immediately before the
+            // explicit user's opt-in. No deleting entries or changing other names.
+            if(key is null||ObserveEntry(key,valueName,argument,wanted)!=reviewed)
+                return new(observe().State,"Entrada anterior mudou; nenhuma alteração solicitada.");
+            key.SetValue(valueName,wanted,RegistryValueKind.String);
+            var after=observe();
+            return new(after.State,after.State==MonitorRegistrationState.Enabled?"Inicialização transferida para esta versão do GF.":"Alteração não confirmada; confira o estado.");
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or InvalidOperationException or ArgumentException)
+        {return new(observe().State,"Não foi possível transferir a entrada de inicialização.");}
+    }
 
     // Pure policy: changes only a previously reviewed, exact command, with readback.
     internal static MonitorRegistrationResult ApplyChecked(MonitorRegistrationState reviewed,bool enable,
@@ -52,6 +119,23 @@ internal static class PortableMonitorStartup
         return value is null?MonitorRegistrationState.Conflict:
             Classify(value,key.GetValueKind(StartupTrayRegistration.MonitorValueName),expected);
     }
+    internal static StartupEntryObservation Observe()
+    {
+        try
+        {
+            string expected=Expected();
+            using var key=Registry.CurrentUser.OpenSubKey(StartupTrayRegistration.RunPath,false);
+            return ObserveEntry(key,StartupTrayRegistration.MonitorValueName,StartupTrayRegistration.MonitorArgument,expected);
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or InvalidOperationException or ArgumentException)
+        {return new(MonitorRegistrationState.Unavailable);}
+    }
+    internal static MonitorRegistrationResult ReplacePrevious(StartupEntryObservation reviewed,string path)
+    {
+        if(!GfTesterProfile.MonitorAllowed)return new(MonitorRegistrationState.Unavailable,GfTesterProfile.RestrictedMessage);
+        return ReplacePrevious(reviewed,StartupTrayRegistration.MonitorValueName,StartupTrayRegistration.MonitorArgument,path,Observe);
+    }
+
     internal static MonitorRegistrationState Read()
     {
         try
