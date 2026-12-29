@@ -166,7 +166,8 @@ internal static class LocalMsixInventory
                 DeclaredDescription=packageFamilyName is null?ReadDescription(package):"" });
             if (package.IsFramework || package.IsResourcePackage) return new(null);
             // Apenas apps efetivamente listados pelo Windows para o usuário.
-            var app = package.GetAppListEntries().FirstOrDefault();
+            var entries = package.GetAppListEntries();
+            var app = entries.FirstOrDefault();
             if (app is null) return new(null);
             var described = Describe(id.Name, id.PublisherId,
                 app.DisplayInfo.DisplayName, package.PublisherDisplayName,
@@ -178,7 +179,7 @@ internal static class LocalMsixInventory
                 PublisherId = id.PublisherId, SystemSigned = ReadSystemSignature(package),
                 DeclaredDate=ReadDeclaredDate(package),ObservedLocation=ReadObservedLocation(package),
                 ObservedArchitecture=ReadObservedArchitecture(package),
-                DeclaredDescription=packageFamilyName is null?ReadDescription(package):""
+                DeclaredDescription=packageFamilyName is null?ReadDescription(entries):""
             },
                 Launchable: true);
         });
@@ -203,12 +204,21 @@ internal static class LocalMsixInventory
     }
     private static string ReadDescription(Windows.ApplicationModel.Package package)
     {
+        try { return ReadDescription(package.GetAppListEntries()); }
+        catch (Exception) { return ""; }
+    }
+    private static string ReadDescription(IEnumerable<Windows.ApplicationModel.Core.AppListEntry> source)
+    {
+        // Use the already observed native app-list snapshot on generic
+        // packages. A second Package.GetAppListEntries call is a redundant
+        // WinRT query and may disagree with the first during package updates.
+        // Keep the original ambiguity rule and exception fallback.
         try
         {
-            var entries=package.GetAppListEntries().Take(2).ToArray();
-            return entries.Length==1?ReadDescription(entries[0]):"";
+            var entries = source.Take(2).ToArray();
+            return entries.Length == 1 ? ReadDescription(entries[0]) : "";
         }
-        catch(Exception){return "";}
+        catch (Exception) { return ""; }
     }
     // Microsoft Package.InstalledDate documenta instalação OU última
     // atualização. Nunca interpretar como data original comprovada.
@@ -217,8 +227,7 @@ internal static class LocalMsixInventory
         try{return NormalizeDeclaredDate(package.InstalledDate);}
         catch(Exception){return null;}
     }
-    internal static DateOnly? NormalizeDeclaredDate(DateTimeOffset observed)=>observed.Year>=1980?
-        DateOnly.FromDateTime(observed.LocalDateTime):null;
+    internal static DateOnly? NormalizeDeclaredDate(DateTimeOffset observed)=>V269AppOrdering.NormalizePackageDate(observed);
     private static string ReadObservedLocation(Windows.ApplicationModel.Package package)
     {try{return package.InstalledLocation?.Path??"";}catch(Exception){return "";}}
     private static string ReadObservedArchitecture(Windows.ApplicationModel.Package package)
@@ -293,23 +302,41 @@ internal static class LocalMsixInventory
     internal static IReadOnlyList<LocalMsixApp> MergeWithRegistry(
         IReadOnlyList<LocalMsixApp> packages, IReadOnlyList<InstalledApp> registry)
     {
-        // A entrada de Registro tem precedência APENAS quando descreve o
-        // mesmo aplicativo e fabricante, não um homônimo de outro editor.
+        // Name/publisher/version alone do not identify an installation.
+        // Keep the authoritative Store package when an ARP alias exists.
+        // Suppress only an already materialized, positively identified MSIX row.
         return packages.Where(p => !registry.Any(r =>
-        {
-            bool matchingManufacturer =
-                r.Publisher.Equals(p.Publisher, StringComparison.OrdinalIgnoreCase) ||
-                (p.RecipeEligible && r.Publisher.StartsWith("Microsoft", StringComparison.OrdinalIgnoreCase));
-            if (!matchingManufacturer) return false;
-            if (r.Name.Equals(p.Name, StringComparison.OrdinalIgnoreCase)) return true;
-            return p.PackageName switch
-            {
-                "Microsoft.WindowsTerminal" =>
-                    r.Name.Equals("Terminal do Windows", StringComparison.OrdinalIgnoreCase),
-                "Microsoft.OutlookForWindows" =>
-                    r.Name.Equals("Outlook para Windows", StringComparison.OrdinalIgnoreCase),
-                _ => false
-            };
-        })).ToArray();
+            r.InventoryId.StartsWith("MSIX|",StringComparison.OrdinalIgnoreCase)&&IsProvenRegistryAlias(p,r))).ToArray();
     }
+    internal static bool IsProvenRegistryAlias(LocalMsixApp package,InstalledApp registry)
+    {
+        if(package.Stale||string.IsNullOrWhiteSpace(package.PackageFamilyName)||
+           string.IsNullOrWhiteSpace(package.PackageFullName)||string.IsNullOrWhiteSpace(package.Publisher)||
+           string.IsNullOrWhiteSpace(registry.Publisher)||string.IsNullOrWhiteSpace(package.Version)||
+           !registry.Publisher.Trim().Equals(package.Publisher.Trim(),StringComparison.OrdinalIgnoreCase)||
+           !registry.Version.Trim().Equals(package.Version.Trim(),StringComparison.OrdinalIgnoreCase)||
+           registry.InstallType.Equals("msi",StringComparison.OrdinalIgnoreCase))return false;
+        // A duplicate already labelled MSIX must carry the same family and
+        // exact package location. For ARP, accept only the exact package-full
+        // name in the current-user registry key, not a guessed family alias.
+        var id=registry.InventoryId.Split('|');
+        bool exact=id.Length==2&&id[0].Equals("MSIX",StringComparison.OrdinalIgnoreCase)&&
+            id[1].Equals(package.PackageFamilyName,StringComparison.OrdinalIgnoreCase);
+        bool arp=id.Length==3&&id[0].Equals("CurrentUser",StringComparison.OrdinalIgnoreCase)&&
+            id[1] is "Registry32" or "Registry64"&&id[2].Equals(package.PackageFullName,StringComparison.OrdinalIgnoreCase);
+        if(!exact&&!arp)return false;
+        // Lexical comparison only: no directory traversal, environment
+        // expansion, UNC path, or false equivalence via a relative path.
+        static string? Location(string path)
+        {
+            string value=path.Trim().Trim('"').Replace('/','\\').TrimEnd('\\');
+            if(value.Length<4||!char.IsAsciiLetter(value[0])||value[1]!=':'||value[2]!='\\'||
+               value[3..].Split('\\').Any(part=>part.Length==0||part is "." or ".."||
+                   part.Any(c=>char.IsControl(c)||c is ':' or '*' or '?' or '"' or '<' or '>' or '|')))return null;
+            return value;
+        }
+        string? left=Location(package.ObservedLocation),right=Location(registry.InstallLocation);
+        return left is not null&&right is not null&&left.Equals(right,StringComparison.OrdinalIgnoreCase);
+    }
+
 }

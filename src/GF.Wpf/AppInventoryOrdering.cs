@@ -16,12 +16,13 @@ internal static class AppInventoryOrdering
         "Tamanho (maior → menor)","Tamanho (menor → maior)","Atualizações primeiro","Somente com atualização disponível",
         "Desinstalação bloqueada","Desinstalação desbloqueada"
     ];
+    internal static bool HasReviewableUpdate(GfNativeData.Row row)=>row.AppUpdateProven&&!row.IsStale&&row.CanAppUpdateReview;
     internal static bool IsSize(AppInventorySort sort)=>sort is AppInventorySort.SizeLargest or AppInventorySort.SizeSmallest;
     internal static GfNativeData.Row[] Apply(IEnumerable<GfNativeData.Row> rows,AppInventorySort sort)
     {
         var cmp=StringComparer.CurrentCultureIgnoreCase;
         var source=sort switch{
-            AppInventorySort.OnlyUpdates=>rows.Where(x=>x.AppUpdateProven&&!x.IsStale),
+            AppInventorySort.OnlyUpdates=>rows.Where(HasReviewableUpdate),
             AppInventorySort.RemovalBlocked=>rows.Where(x=>!x.CanAppRemoveReview),
             AppInventorySort.RemovalEligible=>rows.Where(x=>x.CanAppRemoveReview),
             _=>rows
@@ -32,7 +33,7 @@ internal static class AppInventoryOrdering
             AppInventorySort.DateOldest=>source.OrderByDescending(x=>x.AppDeclaredDate.HasValue).ThenBy(x=>x.AppDeclaredDate).ThenBy(x=>x.Name,cmp),
             AppInventorySort.SizeLargest=>source.OrderByDescending(x=>x.AppSizeBytes.HasValue).ThenByDescending(x=>x.AppSizeBytes).ThenBy(x=>x.Name,cmp),
             AppInventorySort.SizeSmallest=>source.OrderByDescending(x=>x.AppSizeBytes.HasValue).ThenBy(x=>x.AppSizeBytes).ThenBy(x=>x.Name,cmp),
-            AppInventorySort.UpdatesFirst=>source.OrderByDescending(x=>x.AppUpdateProven&&!x.IsStale).ThenBy(x=>x.Name,cmp),
+            AppInventorySort.UpdatesFirst=>source.OrderByDescending(HasReviewableUpdate).ThenBy(x=>x.Name,cmp),
             _=>source.OrderBy(x=>x.Name,cmp)
         };
         return ordered.ThenBy(x=>x.Version,cmp).ThenBy(x=>x.Identity,StringComparer.OrdinalIgnoreCase).ToArray();

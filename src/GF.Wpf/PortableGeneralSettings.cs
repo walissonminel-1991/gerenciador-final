@@ -1,6 +1,9 @@
 using Microsoft.Win32;
 namespace GerenciadorAplicativos;
-internal sealed record GeneralSettingsObservation(bool? Elevated,MonitorRegistrationState Registration);
+internal sealed record GeneralSettingsObservation(bool? Elevated,MonitorRegistrationState Registration,string? PreviousGfCommand=null,bool StartupWritable=false)
+{
+    internal StartupEntryObservation Startup=>new(Registration,PreviousGfCommand);
+}
 internal static class PortableGeneralSettings
 {
     internal const string PrivacyText="Esta candidata WPF não registra nem envia diagnóstico colaborativo automaticamente. "+
@@ -41,11 +44,12 @@ internal static class PortableGeneralSettings
     }
     internal static MonitorRegistrationResult ApplyRegistration(MonitorRegistrationState reviewed,bool enable,string path)
     {
-        if(GfTesterProfile.Enabled)return new(ReadRegistration(),GfTesterProfile.RestrictedMessage);
+        if(!CanWriteStartup())return new(ReadRegistration(),"Conta interativa não confirmada; nenhuma alteração.");
         if(!string.Equals(path,Environment.ProcessPath,StringComparison.OrdinalIgnoreCase)||
             !V269AdminSessionLauncher.IsEligible(path))
             return new(ReadRegistration(),"Executável do GF não confirmado; nenhuma alteração solicitada.");
         var result=PortableMonitorStartup.ApplyChecked(reviewed,enable,ReadRegistration,desired=>{
+            if(!CanWriteStartup())throw new InvalidOperationException("Conta interativa não confirmada.");
             string expected=StartupTrayRegistration.Command(path);
             // Reuse the original stable executable-path guard before writing the opt-in.
             var identity=V269AdminSessionLauncher.Prepare(path);
@@ -62,12 +66,66 @@ internal static class PortableGeneralSettings
         });
         return result with{Message=result.Message.Replace("Monitor","GF",StringComparison.Ordinal)};
     }
-    internal static GeneralSettingsObservation Read()=>new(ReadElevation(),ReadRegistration());
+    internal static StartupEntryObservation ObserveRegistration()
+    {
+        try
+        {
+            var expected=StartupTrayRegistration.Command(Environment.ProcessPath??"");
+            using var key=Registry.CurrentUser.OpenSubKey(StartupTrayRegistration.RunPath,false);
+            return PortableMonitorStartup.ObserveEntry(key,StartupTrayRegistration.ValueName,StartupTrayRegistration.TrayArgument,expected);
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or InvalidOperationException or ArgumentException)
+        {return new(MonitorRegistrationState.Unavailable);}
+    }
+    internal static MonitorRegistrationResult ReplacePrevious(StartupEntryObservation reviewed,string path)
+    {
+        if(!CanWriteStartup())return new(ReadRegistration(),"Conta interativa não confirmada; nenhuma alteração.");
+        return PortableMonitorStartup.ReplacePrevious(reviewed,StartupTrayRegistration.ValueName,StartupTrayRegistration.TrayArgument,path,ObserveRegistration);
+    }
+    internal static GeneralSettingsObservation Read()
+    {
+        var elevation=ReadElevation();var startup=ObserveRegistration();
+        return new(elevation,startup.State,startup.PreviousGfCommand,CanWriteStartup());
+    }
     internal static bool SameElevation(bool reviewed,bool? observed)=>observed.HasValue&&observed.Value==reviewed;
+    // No automatic elevation: even in a same-account elevated GF we register only
+    // the normal --tray command in HKCU. A credential-based runas of another
+    // account must not write a preference that will affect that other login.
+    internal static bool StartupAccountEligible(bool? elevated,bool? sameInteractiveUser)=>
+        elevated==false||elevated==true&&sameInteractiveUser==true;
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern IntPtr GetShellWindow();
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern uint GetWindowThreadProcessId(IntPtr hwnd,out uint pid);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    static extern IntPtr OpenProcess(uint access,bool inherit,uint pid);
+    [System.Runtime.InteropServices.DllImport("advapi32.dll")]
+    static extern bool OpenProcessToken(IntPtr process,uint access,out IntPtr token);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+    static extern bool CloseHandle(IntPtr handle);
+    internal static bool CanWriteStartup()
+    {
+        var elevated=ReadElevation();
+        if(elevated!=true)return StartupAccountEligible(elevated,null);
+        IntPtr process=IntPtr.Zero,token=IntPtr.Zero;
+        try
+        {
+            var shell=GetShellWindow();
+            if(shell==IntPtr.Zero||GetWindowThreadProcessId(shell,out uint pid)==0||pid==0)return false;
+            process=OpenProcess(0x1000,false,pid);
+            if(process==IntPtr.Zero||!OpenProcessToken(process,0x0008,out token))return false;
+            using var owner=new System.Security.Principal.WindowsIdentity(token);
+            using var current=System.Security.Principal.WindowsIdentity.GetCurrent();
+            return StartupAccountEligible(elevated,owner.User is {} sid&&current.User is {} own&&sid.Equals(own));
+        }
+        catch(Exception ex) when(ex is UnauthorizedAccessException or System.Security.SecurityException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        {return false;}
+        finally{if(token!=IntPtr.Zero)CloseHandle(token);if(process!=IntPtr.Zero)CloseHandle(process);}
+    }
     internal static string AdminLabel(bool? elevated)=>elevated switch
     {
-        true=>"Sessão elevada atual; encerrar somente após confirmação.",
-        false=>"Sessão comum; reabrir elevada requer confirmação e UAC.",
+        true=>"Sessão elevada; desligar encerra o GF para reabertura normal.",
+        false=>"Sessão comum; ative para solicitar o UAC do Windows.",
         _=>"Privilégios não verificados. Alteração indisponível."
     };
     internal static bool? StartupChecked(MonitorRegistrationState state)=>state switch
@@ -78,8 +136,8 @@ internal static class PortableGeneralSettings
     };
     internal static string StartupLabel(MonitorRegistrationState state,bool trayAvailable=false)=>state switch
     {
-        MonitorRegistrationState.Enabled=>trayAvailable?"Entrada deste executável registrada; o Windows pode impedir o lançamento.":"Entrada deste executável registrada; início na bandeja indisponível, sem alteração.",
-        MonitorRegistrationState.Disabled=>trayAvailable?"Sem entrada de inicialização do GF nesta conta.":"Sem entrada de inicialização do GF nesta conta; início na bandeja indisponível.",
+        MonitorRegistrationState.Enabled=>trayAvailable?"Entrada deste executável registrada; o Windows pode impedir o lançamento.":"Entrada registrada; bandeja indisponível nesta sessão.",
+        MonitorRegistrationState.Disabled=>trayAvailable?"Sem entrada de inicialização do GF nesta conta.":"Sem entrada; ativação configura o próximo login da conta.",
         MonitorRegistrationState.Conflict=>"Entrada existente divergente; preservada. Alteração indisponível.",
         _=>"Registro de inicialização não confirmado; alteração indisponível."
     };

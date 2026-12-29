@@ -128,11 +128,23 @@ internal static class DxgiGpuIdentityProvider
     }
 
     // Windows d3d12.h: ID3D12Device (7=GetNodeCount, 13=CheckFeatureSupport),
-    // ARCHITECTURE1=16 e OPTIONS16=44. Não criar fila, heap, shader ou workload.
-    [DllImport("d3d12.dll", EntryPoint = "D3D12CreateDevice", ExactSpelling = true)]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern int CreateD3d12Device(IntPtr adapter, uint featureLevel,
+    // ARCHITECTURE1=16 e OPTIONS16=45 (Windows SDK 10.0.26100.0). Não criar fila, heap, shader ou workload.
+    [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+    private delegate int CreateD3d12Device(IntPtr adapter, uint featureLevel,
         ref Guid iid, out IntPtr device);
+
+    // A capacidade é consultada apenas na mudança inequívoca de topologia.
+    // Uma importação P/Invoke mantém a própria referência ao módulo D3D12.
+    // Adquirir somente nossa referência, liberar depois de soltar o dispositivo;
+    // nunca descarregar módulos de terceiros nem interferir no driver/renderer.
+    internal static T WithNativeLibrary<T>(Func<IntPtr> acquire, Func<IntPtr,T> use,
+        Action<IntPtr> release, T unavailable)
+    {
+        IntPtr library=acquire();
+        if(library==IntPtr.Zero)return unavailable;
+        try{return use(library);}
+        finally{release(library);}
+    }
 
     [UnmanagedFunctionPointer(CallingConvention.StdCall)]
     private delegate uint ReadNodeCount(IntPtr device);
@@ -153,12 +165,28 @@ internal static class DxgiGpuIdentityProvider
 
     private static bool? ProbeDiscreteUploadHeap(IntPtr adapter)
     {
-        if (adapter == IntPtr.Zero) return null;
+        if(adapter==IntPtr.Zero)return null;
+        try
+        {
+            return WithNativeLibrary<bool?>(
+                ()=>NativeLibrary.TryLoad("d3d12.dll", typeof(DxgiGpuIdentityProvider).Assembly,
+                    DllImportSearchPath.System32, out IntPtr library)?library:IntPtr.Zero,
+                library=>ProbeDiscreteUploadHeap(adapter,library),NativeLibrary.Free,null);
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException
+            or COMException or BadImageFormatException or SEHException or ArgumentException)
+        { return null; }
+    }
+
+    private static bool? ProbeDiscreteUploadHeap(IntPtr adapter,IntPtr library)
+    {
+        if(!NativeLibrary.TryGetExport(library,"D3D12CreateDevice",out IntPtr address))return null;
+        var create=Marshal.GetDelegateForFunctionPointer<CreateD3d12Device>(address);
         IntPtr device = IntPtr.Zero;
         try
         {
             Guid iid = new("189819f1-1db6-4b57-be54-1821339b85f7");
-            if (CreateD3d12Device(adapter, 0xb000, ref iid, out device) < 0 || device == IntPtr.Zero)
+            if (create(adapter, 0xb000, ref iid, out device) < 0 || device == IntPtr.Zero)
                 return null;
             uint nodes = Method<ReadNodeCount>(device, 7)(device);
             if (nodes != 1) return null;
@@ -167,13 +195,10 @@ internal static class DxgiGpuIdentityProvider
                 (uint)Marshal.SizeOf<Architecture1>());
             if (archStatus != 0 || architecture.Uma != 0) return null;
             var options = new Options16();
-            int optionsStatus = Method<CheckOptions16>(device, 13)(device, 44, ref options,
+            int optionsStatus = Method<CheckOptions16>(device, 13)(device, 45, ref options,
                 (uint)Marshal.SizeOf<Options16>());
             return InterpretDiscreteUploadHeap(nodes, archStatus, architecture.Uma, optionsStatus, options.GpuUploadHeap);
         }
-        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or
-            COMException or BadImageFormatException or SEHException or ArgumentException)
-        { return null; }
         finally { if (device != IntPtr.Zero) Marshal.Release(device); }
     }
 

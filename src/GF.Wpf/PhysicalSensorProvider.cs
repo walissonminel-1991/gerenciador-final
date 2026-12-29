@@ -8,7 +8,7 @@ namespace GerenciadorAplicativos;
 internal sealed class PhysicalSensorProvider : IDisposable
 {
     private readonly object gate=new();
-    private readonly Lazy<bool> admin=new(()=>OperatingSystem.IsWindows()&&new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator));
+    private readonly bool admin=OperatingSystem.IsWindows()&&new WindowsPrincipal(WindowsIdentity.GetCurrent()).IsInRole(WindowsBuiltInRole.Administrator);
     private Computer? computer;
     private LiveHardwareSensors cache=LiveHardwareSensors.Unavailable;
     private long nextCapture;
@@ -18,11 +18,11 @@ internal sealed class PhysicalSensorProvider : IDisposable
     [DllImport("advapi32.dll",CharSet=CharSet.Unicode,SetLastError=true)] private static extern IntPtr OpenService(IntPtr scm,string name,uint access);
     [DllImport("advapi32.dll",SetLastError=true)] private static extern bool QueryServiceStatus(IntPtr service,out ServiceStatus status);
     [DllImport("advapi32.dll")] private static extern bool CloseServiceHandle(IntPtr service);
-    private static bool PawnIoRunning(){var scm=OpenSCManager(null,null,1);if(scm==0)return false;try{var svc=OpenService(scm,"PawnIO",4);if(svc==0)return false;try{return QueryServiceStatus(svc,out var s)&&s.State==4;}finally{CloseServiceHandle(svc);}}finally{CloseServiceHandle(scm);}}
+    internal static bool PawnIoRunning(){var scm=OpenSCManager(null,null,1);if(scm==0)return false;try{var svc=OpenService(scm,"PawnIO",4);if(svc==0)return false;try{return QueryServiceStatus(svc,out var s)&&s.State==4;}finally{CloseServiceHandle(svc);}}finally{CloseServiceHandle(scm);}}
     private static LiveHardwareSensors Missing(string detail){var m=MonitorReading<double>.Unavailable(detail);return LiveHardwareSensors.Unavailable with {CpuTemperatureC=m,CpuPowerWatts=m,CpuFanRpm=m,BoardTemperatureC=m,ChipsetTemperatureC=m,VrmTemperatureC=m};}
     internal LiveHardwareSensors Cached()
     {
-        if(!admin.Value)return Missing("Sensores físicos: sessão sem elevação; nenhuma instalação automática.");
+        if(!admin)return Missing("Sensores físicos: sessão sem elevação; nenhuma instalação automática.");
         if(Volatile.Read(ref disposed)!=0)return Missing("Coleta de sensores encerrada.");
         long now=Environment.TickCount64;
         if(now>=Interlocked.Read(ref nextCapture)&&Interlocked.CompareExchange(ref running,1,0)==0)
@@ -35,7 +35,7 @@ internal sealed class PhysicalSensorProvider : IDisposable
         return data;
     }
     // Caller already owns the capture lease; diagnostics must read fresh instead of cached.
-    internal LiveHardwareSensors CaptureForDiagnostic(){if(!admin.Value)return Missing("Sensores físicos: sessão sem elevação; nenhuma instalação automática.");try{return CaptureSync(true);}catch(Exception ex) when(ex is not OutOfMemoryException){return Publish(Missing("Fonte física indisponível: "+ex.GetType().Name));}}
+    internal LiveHardwareSensors CaptureForDiagnostic(){if(!admin)return Missing("Sensores físicos: sessão sem elevação; nenhuma instalação automática.");try{return CaptureSync(true);}catch(Exception ex) when(ex is not OutOfMemoryException){return Publish(Missing("Fonte física indisponível: "+ex.GetType().Name));}}
     private LiveHardwareSensors CaptureSync(bool force)
     {
         lock(gate)
@@ -61,5 +61,4 @@ internal sealed class PhysicalSensorProvider : IDisposable
     private void CloseComputer(){var old=computer;computer=null;if(old is not null)try{old.Close();}catch(Exception ex) when(ex is not OutOfMemoryException){}}
     public void Dispose(){if(Interlocked.Exchange(ref disposed,1)!=0)return;_=Task.Run(()=>{try{GfMonitorSessionLease.Capture(()=>{lock(gate)CloseComputer();return true;},CancellationToken.None);}catch(Exception ex) when(ex is not OutOfMemoryException){}});}
 }
-
 

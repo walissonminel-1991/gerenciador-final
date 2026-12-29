@@ -103,6 +103,11 @@ internal static class NativeHardwareDiscovery
     private static extern IntPtr GetDeviceSet(
         IntPtr classGuid, string? enumerator, IntPtr parent, uint flags);
 
+    [DllImport("setupapi.dll", EntryPoint = "SetupDiGetClassDevsW",
+        CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr GetDeviceSetByClass(
+        ref Guid classGuid, string? enumerator, IntPtr parent, uint flags);
+
     [DllImport("setupapi.dll", EntryPoint = "SetupDiEnumDeviceInfo", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool EnumerateDevice(
@@ -214,7 +219,12 @@ internal static class NativeHardwareDiscovery
 
     // Não usar no timer de 2 segundos: descoberta de dispositivos é separada
     // das amostras de CPU/RAM e deve ser acionada apenas quando necessário.
-    internal static HardwareDiscoverySnapshot Capture(int maxDevices = 4096)
+    internal static HardwareDiscoverySnapshot Capture(int maxDevices = 4096) => CaptureCore(maxDevices,false);
+
+    // The live GPU presentation only associates Display-class devnodes.
+    // Full inventory remains uncached and unfiltered for explicit diagnostics.
+    internal static HardwareDiscoverySnapshot CaptureGraphics() => CaptureCore(4096,true);
+    private static HardwareDiscoverySnapshot CaptureCore(int maxDevices,bool graphicsOnly)
     {
         if (!OperatingSystem.IsWindows())
             return new(DateTimeOffset.UtcNow, HardwareDiscoveryState.Unavailable,
@@ -226,7 +236,12 @@ internal static class NativeHardwareDiscovery
         IntPtr set = IntPtr.Zero;
         try
         {
-            set = GetDeviceSet(IntPtr.Zero, null, IntPtr.Zero, DigcfPresent | DigcfAllClasses);
+            if(graphicsOnly)
+            {
+                var displayClass=new Guid("4d36e968-e325-11ce-bfc1-08002be10318");
+                set=GetDeviceSetByClass(ref displayClass,null,IntPtr.Zero,DigcfPresent);
+            }
+            else set = GetDeviceSet(IntPtr.Zero, null, IntPtr.Zero, DigcfPresent | DigcfAllClasses);
             if (set == IntPtr.Zero || set == new IntPtr(-1))
                 return Failure("SetupDiGetClassDevs falhou");
 
@@ -270,7 +285,7 @@ internal static class NativeHardwareDiscovery
 
             return new(DateTimeOffset.UtcNow,
                 partial ? HardwareDiscoveryState.Partial : HardwareDiscoveryState.Complete,
-                result.AsReadOnly(), "Windows SetupAPI (dispositivos presentes)",
+                result.AsReadOnly(), graphicsOnly?"Windows SetupAPI (adaptadores de vídeo presentes)":"Windows SetupAPI (dispositivos presentes)",
                 partial ? "Inventário PnP parcial: limite ou falha de enumeração" : null);
         }
         catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or

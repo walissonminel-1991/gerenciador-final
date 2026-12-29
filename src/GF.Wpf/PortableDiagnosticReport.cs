@@ -120,14 +120,14 @@ internal static class PortableDiagnosticSession
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException){}
         return DiagnosticTrace.StartInFolders(PortableDiagnosticQuality.TesterTraceFolders(local,temp));
     }
-    internal static bool Start()
+    internal static bool Start(bool deferRecovery=false)
     {
         if(!(GfTesterProfile.Enabled?StartTesterTrace():DiagnosticTrace.Start()))return false;
         var report=LocalDiagnosticReport.Session;
         try
         {
             report.StartJournal(DiagnosticTrace.LogFilePath);
-            report.StartRecovery(DiagnosticTrace.LogFilePath);
+            if(!deferRecovery)report.StartRecovery(DiagnosticTrace.LogFilePath);
             var writer=new PortableDiagnosticQueue(report.RecordPortableNavigation);
             Volatile.Write(ref queue,writer);
             DiagnosticTrace.LocalEventSink=evt=>writer.Record(()=>report.RecordEvent(evt));

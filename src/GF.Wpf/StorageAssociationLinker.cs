@@ -24,8 +24,13 @@ internal static class StorageAssociationLinker
             return null;
         string value = path.Trim();
         string classPrefix = expectedClass + ".";
+        static bool HasKey(string relative,string prefix)
+        {
+            int separator=relative.IndexOf('=',prefix.Length);
+            return relative.Length>prefix.Length&&separator>prefix.Length&&separator<relative.Length-1;
+        }
         if (value.StartsWith(classPrefix, StringComparison.OrdinalIgnoreCase))
-            return value;
+            return HasKey(value,classPrefix)?value:null;
         string marker = ":" + classPrefix;
         int separator = value.IndexOf(marker, StringComparison.OrdinalIgnoreCase);
         if (separator <= 0 || !value.StartsWith(@"\\", StringComparison.Ordinal))
@@ -42,20 +47,24 @@ internal static class StorageAssociationLinker
               host.Equals("localhost", StringComparison.OrdinalIgnoreCase) ||
               host.Equals(Environment.MachineName, StringComparison.OrdinalIgnoreCase)))
             return null;
-        return value[(separator + 1)..];
+        string relative=value[(separator+1)..];
+        return HasKey(relative,classPrefix)?relative:null;
     }
 
     internal static StorageSensorsSnapshot Join(
         IEnumerable<StorageReferencedPhysical> physical,
         IEnumerable<StorageReferencedReliability> reliability,
         IEnumerable<StorageAssociationReference> associations,
-        bool sourcePartial = false)
+        bool sourcePartial = false,bool identityIncomplete=false)
     {
         var disks = physical.Take(MaxRows + 1).ToArray();
         var counters = reliability.Take(MaxRows + 1).ToArray();
         var links = associations.Take(MaxRows + 1).ToArray();
-        bool partial = sourcePartial || disks.Length > MaxRows ||
-            counters.Length > MaxRows || links.Length > MaxRows;
+        identityIncomplete|=disks.Length>MaxRows||counters.Length>MaxRows||links.Length>MaxRows;
+        bool partial=sourcePartial||identityIncomplete;
+        // An interrupted identity/association enumerator could have hidden a
+        // competing link. Preserve the disk inventory, not unproven sensors.
+        if(identityIncomplete)return WindowsStorageSensorProvider.Join(disks.Take(MaxRows).Select(x=>x.Disk),[],true);
 
         // Rejeitar referências inválidas sem impedir o reconhecimento do disco.
         var physicalPaths = disks.Take(MaxRows).Select(x =>
@@ -74,6 +83,11 @@ internal static class StorageAssociationLinker
             .ToDictionary(x => x.Key, x => x.ToArray(), StringComparer.OrdinalIgnoreCase);
 
         var validEdges = new List<(string Physical, string Counter)>();
+        var blockedPhysical=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var blockedCounter=new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var unlinkedIds=physicalPaths.Where(x=>x.Ref is null).Select(x=>x.Row.Disk.DeviceId)
+            .Concat(counterPaths.Where(x=>x.Ref is null).Select(x=>x.Row.Counter.DeviceId))
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
         foreach (var row in links.Take(MaxRows))
         {
             var p = CanonicalReference(row.PhysicalDisk, PhysicalClass);
@@ -81,10 +95,14 @@ internal static class StorageAssociationLinker
             if (p is null || c is null ||
                 !physicalByRef.ContainsKey(p) || !counterByRef.ContainsKey(c))
             {
-                partial = true;
+                // A malformed edge naming a known endpoint invalidates that
+                // endpoint even if another complete edge also exists.
+                if(p is not null&&physicalByRef.ContainsKey(p))blockedPhysical.Add(p);
+                if(c is not null&&counterByRef.ContainsKey(c))blockedCounter.Add(c);
+                partial=true;
                 continue;
             }
-            validEdges.Add((p, c));
+            validEdges.Add((p,c));
         }
         var usedPhysical = validEdges.GroupBy(x => x.Physical, StringComparer.OrdinalIgnoreCase)
             .Where(g => g.Count() > 1).Select(g => g.Key)
@@ -98,7 +116,8 @@ internal static class StorageAssociationLinker
         var matched = new List<StorageReliabilityRaw>();
         foreach (var edge in validEdges)
         {
-            if (usedPhysical.Contains(edge.Physical) || usedCounter.Contains(edge.Counter))
+            if (usedPhysical.Contains(edge.Physical)||usedCounter.Contains(edge.Counter)||
+                blockedPhysical.Contains(edge.Physical)||blockedCounter.Contains(edge.Counter))
                 continue;
             var physicalCandidates = physicalByRef[edge.Physical];
             var counterCandidates = counterByRef[edge.Counter];
@@ -109,8 +128,8 @@ internal static class StorageAssociationLinker
             }
             string diskId = physicalCandidates[0].Row.Disk.DeviceId;
             string sensorId = counterCandidates[0].Row.Counter.DeviceId;
-            if (string.IsNullOrWhiteSpace(diskId) ||
-                !string.Equals(diskId, sensorId, StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrWhiteSpace(diskId)||unlinkedIds.Contains(diskId)||
+                !string.Equals(diskId,sensorId,StringComparison.OrdinalIgnoreCase))
             {
                 partial = true;
                 continue;

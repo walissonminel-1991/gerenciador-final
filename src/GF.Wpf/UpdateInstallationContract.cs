@@ -20,10 +20,16 @@ internal static class UpdateInstallationContract
     }
 
     internal sealed record Layout(string Family, bool X64, string Root, string Binary, string Uninstaller);
+#if GF_PROGRESSIVE
+    internal static string? SyntheticRoot;
+#endif
     internal static Layout? For(string id)
     {
         bool x86 = id.Contains("-x86-", StringComparison.Ordinal);
         string pf = Environment.GetFolderPath(x86 ? Environment.SpecialFolder.ProgramFilesX86 : Environment.SpecialFolder.ProgramFiles);
+#if GF_PROGRESSIVE
+        pf = SyntheticRoot ?? pf;
+#endif
         return id switch
         {
             "obs-x64-33.0.3" => Make("obs", true, Path.Combine(pf, "obs-studio"), @"bin\64bit\obs64.exe", "uninstall.exe"),
@@ -120,6 +126,9 @@ internal static class UpdateInstallationContract
 
     internal static string VcBinary(bool x64)
     {
+#if GF_PROGRESSIVE
+        if (SyntheticRoot is not null) return Path.Combine(SyntheticRoot, x64 ? "System64" : "System32", "msvcr120.dll");
+#endif
         return Path.Combine(Environment.GetFolderPath(x64 ? Environment.SpecialFolder.System : Environment.SpecialFolder.SystemX86), "msvcr120.dll");
     }
     internal static bool VcSafe(VerifiedUpdateRecipe recipe, ProgramEntry original, IEnumerable<ProgramEntry> inventory, bool confirming = false)

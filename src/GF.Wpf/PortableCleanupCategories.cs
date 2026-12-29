@@ -6,7 +6,8 @@ namespace GerenciadorAplicativos;
 // Adapter supplies exactly the existing five categories; no arbitrary path or service change.
 internal sealed record CleanupPreviewInfo(CleanupTarget Target,CleanupState State,long Items,long Bytes,bool Partial,string Scope,RecycleBinSnapshot? Bin=null)
 {
-    internal bool Eligible => (State is CleanupState.Complete or CleanupState.Partial) && Items>0 && Bytes>=0 &&
+    internal bool Eligible => CleanupTarget.All.Contains(Target)&&!string.IsNullOrWhiteSpace(Scope)&&
+        (State is CleanupState.Complete or CleanupState.Partial) && Items>0 && Bytes>=0 &&
         (Target!=CleanupTarget.RecycleBin || Bin is {Known:true} bin && bin.Items==Items && bin.Bytes==Bytes);
     internal string Caption=>State switch
     {
@@ -32,14 +33,16 @@ internal static class PortableCleanupCategories
         if(!Path.IsPathFullyQualified(root))throw new InvalidDataException("Raiz indisponível.");
         return Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
     }
-    internal static bool ScopeStillSafe(CleanupTarget target,string confirmed)
+    internal static bool ScopeStillSafe(CleanupTarget target,string confirmed,bool requireExisting=true)
     {
         try
         {
-            if(!string.Equals(FixedScope(target),confirmed,StringComparison.OrdinalIgnoreCase))return false;
+            if(!CleanupTarget.All.Contains(target)||string.IsNullOrWhiteSpace(confirmed)||
+               !string.Equals(FixedScope(target),confirmed,StringComparison.OrdinalIgnoreCase))return false;
             if(target==CleanupTarget.RecycleBin)return true;
             if(target==CleanupTarget.UserTemp&&!string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath())),confirmed,StringComparison.OrdinalIgnoreCase))return false;
-            return Directory.Exists(confirmed)&&!File.GetAttributes(confirmed).HasFlag(FileAttributes.ReparsePoint);
+            if(!Directory.Exists(confirmed))return !requireExisting;
+            return !File.GetAttributes(confirmed).HasFlag(FileAttributes.ReparsePoint);
         }
         catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or ArgumentException or InvalidDataException){return false;}
     }
@@ -53,23 +56,24 @@ internal static class PortableCleanupCategories
             var bin=RecycleBinCleanup.Query();
             return new(target,bin.Known?CleanupState.Complete:CleanupState.Unavailable,bin.Known?bin.Items:0,bin.Known?bin.Bytes:0,!bin.Known,scope,bin);
         }
-        if(!ScopeStillSafe(target,scope))return new(target,CleanupState.Unavailable,0,0,true,scope);
-        var estimate=target.Estimate(token,null);
+        // The handle-based estimator distinguishes missing from inaccessible.
+        if(!ScopeStillSafe(target,scope,requireExisting:false))return new(target,CleanupState.Unavailable,0,0,true,scope);
+        var estimate=target.Estimate(token,null,scope);
         return new(target,estimate.State,estimate.EligibleFiles,estimate.EligibleBytes,estimate.Partial,scope);
     }
     internal static bool SameBin(RecycleBinSnapshot previous,RecycleBinSnapshot fresh)
-        => previous.Known&&fresh.Known&&fresh.Items==previous.Items&&fresh.Bytes==previous.Bytes;
+        => RecycleBinCleanup.SameSnapshot(previous,fresh);
     internal static string Execute(CleanupPreviewInfo preview,CancellationToken token,Action<CleanupProgress> progress)
     {
         if(token.IsCancellationRequested||!preview.Eligible||!ScopeStillSafe(preview.Target,preview.Scope))return "Escopo ou autorização indisponível. Nenhuma limpeza iniciada.";
         if(preview.Target==CleanupTarget.RecycleBin)
         {
-            var fresh=RecycleBinCleanup.Query();
-            if(preview.Bin is not { Known:true } previous||!SameBin(previous,fresh))return "A Lixeira mudou após a prévia. Analise e confirme novamente; nada foi excluído.";
-            var result=RecycleBinCleanup.Empty();
+            if(preview.Bin is not {Known:true} previous)return "Prévia da Lixeira indisponível. Nada foi excluído.";
+            var result=RecycleBinCleanup.EmptyReviewed(previous,token);
+            if(result.PreviewChanged)return "A Lixeira mudou após a prévia. Analise e confirme novamente; nada foi excluído.";
             return result.State==CleanupState.Complete?"Lixeira consultada após a operação: vazia.":$"Lixeira: {result.State}; resultado não confirmado (0x{result.Error:X8}).";
         }
-        var cleaned=preview.Target.Clean(token,progress,null);
+        var cleaned=preview.Target.Clean(token,progress,null,preview.Scope);
         return $"{cleaned.State} · {cleaned.Summary} · {cleaned.BytesRemoved/1048576d:F1} MiB confirmados.";
     }
     internal static string OpenDiskCleanup()

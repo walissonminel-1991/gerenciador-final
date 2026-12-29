@@ -1,3 +1,4 @@
+using Wmi = System.Management;
 using System.Collections;
 using System.Globalization;
 using System.Runtime.InteropServices;
@@ -38,23 +39,19 @@ internal static class AcpiThermalZoneProvider
     {
         if (!OperatingSystem.IsWindows())
             return Unavailable("Zonas térmicas ACPI disponíveis somente no Windows");
-        object? locator = null, service = null, rows = null;
         var zones = new List<AcpiThermalZone>();
         try
         {
             token.ThrowIfCancellationRequested();
-            Type? type = Type.GetTypeFromProgID("WbemScripting.SWbemLocator");
-            if (type is null) return Unavailable("COM WMI indisponível");
-            locator = Activator.CreateInstance(type);
-            service = ((dynamic)locator!).ConnectServer(".", @"root\WMI");
-            rows = ((dynamic)service!).ExecQuery(
-                "SELECT InstanceName, CurrentTemperature FROM MSAcpi_ThermalZoneTemperature",
-                "WQL", 16);
+            var service=new Wmi.ManagementScope(@"\\.\root\WMI");service.Connect();
+            if(!service.IsConnected)return Unavailable("WMI ACPI indisponível");
+            using var query=new Wmi.ManagementObjectSearcher(service,new Wmi.ObjectQuery("SELECT InstanceName, CurrentTemperature FROM MSAcpi_ThermalZoneTemperature"),new Wmi.EnumerationOptions{ReturnImmediately=true,Rewindable=false,BlockSize=32,Timeout=TimeSpan.FromSeconds(12)});
+            using var rows=query.Get();
             bool partial = false;
             var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (object row in (IEnumerable)rows)
+            foreach (Wmi.ManagementObject row in rows)
             {
-                try
+                using(row)
                 {
                     token.ThrowIfCancellationRequested();
                     if (zones.Count >= MaxZones) { partial = true; break; }
@@ -69,61 +66,27 @@ internal static class AcpiThermalZoneProvider
                         !names.Add(name)) { partial = true; continue; }
                     zones.Add(new(name, ConvertTenthsKelvin(Get("CurrentTemperature"))));
                 }
-                finally { Release(row); }
             }
             return new(DateTimeOffset.UtcNow,
                 partial ? HardwareDiscoveryState.Partial : HardwareDiscoveryState.Complete,
                 zones.AsReadOnly(), partial ? "Algumas zonas ACPI não puderam ser identificadas" : null);
         }
         catch (OperationCanceledException) { return Unavailable("Consulta ACPI cancelada"); }
-        catch (Exception ex) when (ex is COMException or UnauthorizedAccessException or
+        catch (Exception ex) when (ex is Wmi.ManagementException or COMException or InvalidComObjectException or UnauthorizedAccessException or
             InvalidCastException or InvalidOperationException or ArgumentException or
             System.Security.SecurityException)
         { return Unavailable("Firmware não publicou zonas ACPI consultáveis"); }
-        finally { Release(rows); Release(service); Release(locator); }
     }
 
     // Uma propriedade WMI opcional pode retornar objeto COM nulo em máquinas
     // com zonas ACPI incompletas. Um campo ilegível é inconclusivo, não uma
     // exceção que derruba os demais provedores.
-    internal static object? ReadWmiValueOrNull(object? row, string key, out bool unreadable)
+    internal static object? ReadWmiValueOrNull(object? row,string key,out bool unreadable)
     {
-        unreadable = false;
-        object? properties = null, property = null;
-        try
-        {
-            if (row is null || string.IsNullOrWhiteSpace(key))
-            {
-                unreadable = true;
-                return null;
-            }
-            properties = ((dynamic)row).Properties_;
-            if (properties is null)
-            {
-                unreadable = true;
-                return null;
-            }
-            property = ((dynamic)properties).Item(key);
-            if (property is null)
-            {
-                unreadable = true;
-                return null;
-            }
-            return ((dynamic)property).Value;
-        }
-        catch (Exception ex) when (ex is COMException or
-            Microsoft.CSharp.RuntimeBinder.RuntimeBinderException or NullReferenceException)
-        {
-            unreadable = true;
-            return null;
-        }
-        finally { Release(property); Release(properties); }
-    }
-
-    private static void Release(object? value)
-    {
-        if (value is not null && Marshal.IsComObject(value))
-            Marshal.FinalReleaseComObject(value);
+        unreadable=false;
+        if(row is not Wmi.ManagementObject item||string.IsNullOrWhiteSpace(key)){unreadable=true;return null;}
+        try{return item.GetPropertyValue(key);}
+        catch(Exception ex) when(ex is Wmi.ManagementException or COMException or InvalidComObjectException or InvalidCastException){unreadable=true;return null;}
     }
 
     private static AcpiThermalZoneSnapshot Unavailable(string limitation) =>

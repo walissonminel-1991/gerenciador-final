@@ -63,7 +63,7 @@ internal sealed class PackageCatalogIndex : IDisposable
         }
         catch{if(database!=IntPtr.Zero){sqlite3_close(database);database=IntPtr.Zero;}throw;}
     }
-    internal static async Task<PackageCatalogIndex> DownloadAsync(CancellationToken token)
+    internal static async Task<PackageCatalogIndex> DownloadAsync(CancellationToken token,Action<UpdateProgress>? progress=null)
     {
         string folder = Path.Combine(Path.GetTempPath(), "GF-Catalog-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(folder);
@@ -75,7 +75,17 @@ internal sealed class PackageCatalogIndex : IDisposable
             string source = Path.Combine(folder, "source.msix");
             using (var response = await Http.GetAsync(SourceUrl, HttpCompletionOption.ResponseHeadersRead, token))
             await using (var output = new FileStream(source, FileMode.CreateNew, FileAccess.Write, FileShare.None, 131072, true))
-                { ownership.Track("source.msix",output); await UpdateDownloadTransfer.CopyAsync(response, output, 100000, 64L * 1024 * 1024, token); }
+            {
+                ownership.Track("source.msix",output);
+                // The caller owns the overall limit. Cancel a stalled body
+                // independently; progress extends only the inactivity window,
+                // never the overall deadline or authenticated size bound.
+                using var idle=CancellationTokenSource.CreateLinkedTokenSource(token);
+                idle.CancelAfter(TimeSpan.FromSeconds(45));
+                await UpdateDownloadTransfer.CopyAsync(response,output,100000,64L*1024*1024,idle.Token,p=>{
+                    idle.CancelAfter(TimeSpan.FromSeconds(45));progress?.Invoke(p);
+                });
+            }
             using var held = InstallerFileGuard.OpenRead(source, allowDirectoryWrites: true);
             if (!TrustedFileSignature.TryGetSigner(source, out var signer, out _) || signer != "Microsoft Corporation")
                 throw new InvalidDataException("Assinatura do catalogo Microsoft nao confirmada.");
@@ -278,6 +288,14 @@ internal sealed class PackageCatalogIndex : IDisposable
         }
         finally { sqlite3_finalize(statement); }
     }
+#if GF_PROGRESSIVE
+    internal static PackageCatalogIndex OpenSynthetic(string folder)
+    {
+        var held = InstallerFileGuard.OpenRead(Path.Combine(folder, "index.db"), allowDirectoryWrites: true);
+        try { return new(folder, held, Convert.ToHexString(SHA256.HashData(held))); }
+        catch { held.Dispose(); throw; }
+    }
+#endif
     public void Dispose()
     {
         if (database != IntPtr.Zero) { sqlite3_close(database); database = IntPtr.Zero; }

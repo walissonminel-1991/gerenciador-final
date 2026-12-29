@@ -67,6 +67,8 @@ internal static partial class ChipsetPnpDiagnostic
         return new(controllers, partial);
     }
 
+    internal static bool IsScopedIdentifier(string id) => RoleForClassCode(ClassIdentifier().Match(id).Groups["class"].Value) is not null;
+
     private static string? RoleForClassCode(string code) => code.ToUpperInvariant() switch
     {
         "0C05" => "SMBus",

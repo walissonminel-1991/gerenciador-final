@@ -56,15 +56,14 @@ internal static class ReviewedInnoProfiles
         m.Name==f.Name&&Matching.NormalizePublisher(m.Publisher)==Matching.NormalizePublisher(f.Publisher)&&m.Version==f.Target.Version&&
         m.Download==f.Target.Url&&m.Sha256.Equals(f.Target.Sha,StringComparison.OrdinalIgnoreCase)&&m.Type=="inno"&&m.Scope=="machine"&&
         m.Architecture=="x64"&&!m.Interactive&&!m.SupervisedFallback&&(m.ProductCode.Length==0||m.ProductCode.Equals(f.Code,StringComparison.OrdinalIgnoreCase));
-    internal static async Task<AutomaticInstaller?> ReadManifest(Family f,CancellationToken ct)
-    {
-        using var index=await PackageCatalogIndex.DownloadAsync(ct);
-        var rows=index.FindForReviewByPackageId(f.Publisher,f.PackageId,ct);
-        var next=AutomaticUpdateDiscovery.NewestCandidate(rows,"0.0");
-        if(next is null||next.Version!=f.Target.Version)return null;
-        var m=AutomaticPackageManifest.Select(await PackageCatalogIndex.ReadManifestAsync(next,ct),next,"x64","machine","inno");
-        return m is not null&&ManifestMatches(f,m)?m:null;
-    }
+    internal static Task<AutomaticInstaller?> ReadManifest(Family f,CancellationToken ct,Action<UpdateProgress>? progress=null)=>
+        AutomaticUpdateDiscovery.WithFreshCatalogAsync<AutomaticInstaller?>(async (index,token)=>{
+            var rows=index.FindForReviewByPackageId(f.Publisher,f.PackageId,token);
+            var next=AutomaticUpdateDiscovery.NewestCandidate(rows,"0.0");
+            if(next is null||next.Version!=f.Target.Version)return null;
+            var m=AutomaticPackageManifest.Select(await PackageCatalogIndex.ReadManifestAsync(next,token),next,"x64","machine","inno");
+            return m is not null&&ManifestMatches(f,m)?m:null;
+        },ct,progress);
     internal sealed record Installed(Release Release,InnoSelectionState Selection,string SettingsDigest);
     static string? Settings(Family f)
     {

@@ -14,6 +14,7 @@ internal sealed record NvidiaGpuSensorSample(
     MonitorReading<double> FanPercent,
     MonitorReading<ulong> VramUsedBytes)
 {
+    internal MonitorReading<double> GraphicsClockMhz { get; init; } = MonitorReading<double>.Unavailable("NVML clock gráfico");
     internal string? CurrentPcieLink { get; init; }
     internal string? ReportedArchitecture { get; init; }
     internal ulong? Bar1TotalBytes { get; init; }
@@ -237,6 +238,7 @@ internal static class NvidiaNvmlSensorProvider
             var uuid = Export<GetUuid>(library, "nvmlDeviceGetUUID");
             var usage = Export<GetUtilization>(library, "nvmlDeviceGetUtilizationRates");
             var temperature = Export<GetTemperature>(library, "nvmlDeviceGetTemperature");
+            var graphicsClock = Export<GetTemperature>(library, "nvmlDeviceGetClockInfo");
             var power = Export<GetPower>(library, "nvmlDeviceGetPowerUsage");
             var fan = Export<GetFan>(library, "nvmlDeviceGetFanSpeed");
             var memory = Export<GetMemory>(library, "nvmlDeviceGetMemoryInfo");
@@ -291,6 +293,7 @@ internal static class NvidiaNvmlSensorProvider
                         ? MonitorReading<ulong>.Available(m.Used, Source + " VRAM (WDDM)")
                         : MonitorReading<ulong>.Unavailable(Source + " VRAM (WDDM)"))
                 {
+                    GraphicsClockMhz=graphicsClock is not null&&graphicsClock(device,0,out uint mhz)==Success&&mhz<=10000?MonitorReading<double>.Available(mhz,"NVML clock gráfico atual (MHz)"):MonitorReading<double>.Unavailable("NVML clock gráfico"),
                     CurrentPcieLink = FormatPcie(gen, lanes),
                     PciIdentity = pciInfo is not null && pciInfo(device, out var pci) == Success &&
                         pci.Bus <= 255 && pci.Device <= 31

@@ -143,7 +143,19 @@ internal static class V269AdminSessionLauncher
         catch(Exception ex) when(ex is IOException or InvalidDataException or UnauthorizedAccessException or
             ArgumentException or System.Security.SecurityException){return false;}
     }
-    internal static bool RequestOnce(V269AdminLaunchTicket ticket)
+    internal static bool RequestOnce(V269AdminLaunchTicket ticket)=>RequestProtected(ticket,null);
+    internal static bool RequestWhileOpen(V269AdminLaunchTicket ticket)
+    {
+        if(PortableGeneralSettings.ReadElevation()!=false)return false;
+        try
+        {
+            using var handoff=GfAdminHandoffEvents.Create();
+            return RequestProtected(ticket,handoff);
+        }
+        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException or System.Security.SecurityException or InvalidOperationException)
+        {return false;}
+    }
+    private static bool RequestProtected(V269AdminLaunchTicket ticket,GfAdminHandoffEvents? handoff)
     {
         try
         {
@@ -179,7 +191,9 @@ internal static class V269AdminSessionLauncher
                 // Files and runtime directories remain pinned through the single
                 // explicitly authorized ShellExecute; no signature claim is inferred.
                 var start=Build(ticket.Path);foreach(var arg in SelectPresentationArguments(ticket.PresentationArguments))start.ArgumentList.Add(arg);
-                using var process=Process.Start(start);return process is not null;
+                if(handoff is not null)start.ArgumentList.Add(handoff.Argument);
+                using var process=Process.Start(start);
+                return process is not null&&(handoff is null||handoff.WaitForReadyAndCommit(process));
             }
             finally{foreach(var f in held)f.Dispose();foreach(var folder in folders)folder.Dispose();}
         }

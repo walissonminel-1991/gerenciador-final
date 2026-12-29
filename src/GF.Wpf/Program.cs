@@ -2108,23 +2108,61 @@ sealed partial class Product : Window
             loggedCpuReady|=cpuReady;
         }
     }
-    readonly (Image Node,ImageSource Source,Geometry? Clip,Stretch Stretch)?[] verifiedHomeArtwork=new (Image,ImageSource,Geometry?,Stretch)?[2];
-    void ProjectVerifiedHomeArtwork(int index,string reportedName)
+    // The catalogue is shared data; WPF consumes the selected asset in its
+    // already authored slot. No page construction, geometry or theme is changed.
+    readonly Dictionary<int,(Image Node,ImageSource Original,Geometry? Clip,Stretch Stretch)> homeArtworkSlots=new();
+    readonly Dictionary<int,(string Text,StudioHardwareFamilyCatalog.Identity? Identity)> homeArtworkSelection=new();
+    readonly Dictionary<string,ImageSource> sharedHomeArtwork=new(StringComparer.Ordinal);
+    ImageSource? LoadSharedHardwareArt(string key)
     {
-        if(verifiedHomeArtwork[index] is not {} authored)
+        if(sharedHomeArtwork.TryGetValue(key,out var cached))return cached;
+        try
         {
-            var art=Get<Image>(0,"Hardware"+index);
-            authored=(art,art.Source,art.Clip,art.Stretch);
-            verifiedHomeArtwork[index]=authored;
+            // All three approved theme variants of these 42 assets are byte identical.
+            var uri=new Uri($"pack://application:,,,/GerenciadorFinal;component/GFOfficial-0-{key}-normal-256.png");
+            using var stream=Application.GetResourceStream(uri)?.Stream;
+            if(stream is null)return null;
+            var bitmap=BitmapFrame.Create(stream,BitmapCreateOptions.PreservePixelFormat,BitmapCacheOption.OnLoad);
+            bitmap.Freeze();return sharedHomeArtwork[key]=bitmap;
         }
-        bool known=HomeIdentityArtwork.HasVerifiedArt(index,reportedName);
-        var source=known?authored.Source:HomeIdentityArtwork.Neutral(index);
-        if(ReferenceEquals(authored.Node.Source,source))return;
-        authored.Node.Source=source;
-        authored.Node.Clip=known?authored.Clip:null;
-        authored.Node.Stretch=known?authored.Stretch:Stretch.Uniform;
-        // The art is decorative; the actual model remains the accessible text.
-        authored.Node.ToolTip=known?reportedName:"Ilustração genérica de hardware";
+        catch(Exception ex) when(ex is IOException or ArgumentException or NotSupportedException)
+        {return null;}
+    }
+    void ProjectSharedHomeArtwork(int index,HomeField value)
+    {
+        string text=value.Text.EndsWith(" *",StringComparison.Ordinal)?value.Text[..^2]:value.Text;
+        if(homeArtworkSelection.TryGetValue(index,out var selected)&&selected==(text,value.ArtworkIdentity))return;
+        if(!homeArtworkSlots.TryGetValue(index,out var authored))
+        {
+            var node=Get<Image>(0,"Hardware"+index);
+            authored=(node,node.Source,node.Clip,node.Stretch);
+            homeArtworkSlots[index]=authored;
+        }
+        ImageSource? source=null;string tooltip;
+        if(index<2)
+        {
+            var identity=value.ArtworkIdentity??StudioHardwareFamilyCatalog.Resolve(index,text);
+            string? key=GfHardwareArtCatalog.FamilyKey(index,identity);
+            if(key is not null)source=LoadSharedHardwareArt(key);
+            tooltip=source is null?"Ilustração genérica de hardware":"Arte da família "+identity.Vendor+" "+identity.Family;
+            if(source is null)source=HomeIdentityArtwork.Neutral(index);
+        }
+        else if(index<4)
+        {
+            var type=StudioHardwareFamilyCatalog.Memory(text);
+            source=StudioMemoryArtwork.For(type,index==3);
+            tooltip=source is null?"Ilustração de hardware":"Ilustração representativa "+type;
+        }
+        else
+        {
+            source=LoadSharedHardwareArt(GfHardwareArtCatalog.WindowsKey(text));
+            tooltip=string.IsNullOrWhiteSpace(text)?"Windows":text;
+        }
+        authored.Node.Source=source??authored.Original;
+        authored.Node.Clip=source is null?authored.Clip:null;
+        authored.Node.Stretch=source is null?authored.Stretch:Stretch.Uniform;
+        authored.Node.ToolTip=tooltip;
+        homeArtworkSelection[index]=(text,value.ArtworkIdentity);
     }
     readonly HomeFieldRetention homeRetention=new();
     void SetHome(string id,HomeField value)
@@ -2139,8 +2177,10 @@ sealed partial class Product : Window
         if(!Equals(label.ToolTip,value.Detail))label.ToolTip=value.Detail;
         if(AutomationProperties.GetHelpText(label)!=value.Detail)
             AutomationProperties.SetHelpText(label,value.Detail);
-        if(id=="Model0")ProjectVerifiedHomeArtwork(0,value.Text);
-        else if(id=="Model1")ProjectVerifiedHomeArtwork(1,value.Text.EndsWith(" *",StringComparison.Ordinal)?value.Text[..^2]:value.Text);
+        if(id=="Model0")ProjectSharedHomeArtwork(0,value);
+        else if(id=="Model1")ProjectSharedHomeArtwork(1,value);
+        else if(id=="Metric2_1"){ProjectSharedHomeArtwork(2,value);ProjectSharedHomeArtwork(3,value);}
+        else if(id=="Metric4_0")ProjectSharedHomeArtwork(4,value);
     }
     readonly Queue<double> memorySamples=new();
     readonly System.Windows.Shapes.Polyline memoryTrace=new(){StrokeThickness=2};
@@ -2195,7 +2235,7 @@ sealed partial class Product : Window
             HomeField.Value($"{up.Days}d {up.Hours:00}h {up.Minutes:00}min"):absent);
         if(sample?.Memory is {TotalBytes:>0} ram&&ram.AvailableBytes<=ram.TotalBytes)
         {
-            SetHome("Metric2_0",HomeField.Value(Gib(ram.TotalBytes)));
+            SetHome("Metric2_0",HomeField.MemoryCapacity(ram.TotalBytes,Volatile.Read(ref diagnosticPlatform)));
             SetHome("Metric2_5",HomeField.Value(Gib(ram.UsedBytes)));
             SetHome("Metric2_6",HomeField.Value(Gib(ram.AvailableBytes)));
             Set(5,"RamUsage",$"{Gib(ram.UsedBytes)} / {Gib(ram.TotalBytes)} ({ram.UsedPercent:0}%)");
@@ -4250,7 +4290,8 @@ sealed partial class Product : Window
             access.Text="Consultando…";
             try
             {
-                var cards=await Task.Run(()=>PortableStartupSelection.CreateCards(StartupManager.Read()));
+                var observed=await Task.Run(StartupManager.ReadDetailed);
+                var cards=PortableStartupSelection.CreateCards(observed.Items,observed.RegistryComplete,observed.FolderComplete);
                 var rows=cards.Select(card=>new GfNativeData.Row(
                     card.Entry.Name,(card.Scope=="Usuário atual"?"Usuário":"Computador")+(card.Entry.Enabled?" • Ativa":" • Inativa"),card.Origin)
                     {StartupCard=card,CanReview=card.CanReview,Identity=card.Ticket,Category=card.Scope,Installation=card.Entry.Enabled?"Habilitado":"Desabilitado",StartupPath=card.Entry.Locator,
@@ -4274,7 +4315,7 @@ sealed partial class Product : Window
                     if(startupVisualActive)ApplyStartupCardLayout();
                 }
                 finally{if(compact)layouts[6].Arrange(true,height);}
-                State(6,$"{rows.Count} itens de inicialização");
+                State(6,$"{rows.Count} itens de inicialização"+(observed.Partial?" • leitura parcial; apenas origens incompletas protegidas":""));
             }
             catch
             {
@@ -4541,10 +4582,14 @@ sealed partial class Product : Window
         if(args.Contains("--gf-prova-software")) RenderOptions.ProcessRenderMode=System.Windows.Interop.RenderMode.SoftwareOnly;
         bool monitorOnly=args.Length==1&&(args[0]==StartupTrayRegistration.MonitorArgument||args[0]=="--monitor-request");
         if(monitorOnly&&!GfTesterProfile.MonitorAllowed)return;
+        bool handoffRequested=GfAdminHandoffEvents.Requested(args);
+        using var handoff=handoffRequested?GfAdminHandoffEvents.Open(args):null;
+        if(handoffRequested&&(monitorOnly||handoff is null))return;
         V269AdminLaunchTicket? restart=null;
-        using(var shell=monitorOnly?null:GfMonitorSessionLease.TryTake(GfMonitorSessionLease.Shell))
+        GfMonitorSessionLease? transferredShell=null;
+        using(var shell=monitorOnly||handoffRequested?null:GfMonitorSessionLease.TryTake(GfMonitorSessionLease.Shell))
         {
-        if(!monitorOnly&&shell is null)return;
+        if(!monitorOnly&&!handoffRequested&&shell is null)return;
         Application CreateApp()
         {
             var application=new Application();
@@ -4553,7 +4598,7 @@ sealed partial class Product : Window
             return application;
         }
         if(monitorOnly){PortableMonitorStandalone.Run(CreateApp(),args[0]==StartupTrayRegistration.MonitorArgument);return;}
-        if(!PortableDiagnosticSession.Start())
+        if(!PortableDiagnosticSession.Start(deferRecovery:handoffRequested))
         {
             MessageBox.Show("Não foi possível criar o diagnóstico local. Nenhuma operação foi iniciada.",
                 "Diagnóstico indisponível",MessageBoxButton.OK,MessageBoxImage.Error);
@@ -4564,11 +4609,34 @@ sealed partial class Product : Window
         {
             var app=CreateApp();
             app.DispatcherUnhandledException+=(_,e)=>PortableDiagnosticSession.Failure("APP.FALHA_INTERFACE",e.Exception);
-            var window=new Product(PortableTrayPolicy.StartInTray(args));
-            app.Run(window);normal=true;restart=window.ConsumeAdminRestart();
+            var window=new Product(!handoffRequested&&PortableTrayPolicy.StartInTray(args));
+            if(handoff is not null)
+            {
+                window.IsEnabled=false;
+                bool rendered=false,accepted=false;
+                var deadline=Stopwatch.StartNew();
+                var poll=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(50)};
+                window.ContentRendered+=(_,_)=>{
+                    if(!rendered){rendered=handoff.SignalRendered();if(!rendered)window.Close();}
+                };
+                poll.Tick+=(_,_)=>{
+                    if(handoff.Canceled||deadline.Elapsed>TimeSpan.FromSeconds(45))
+                    {poll.Stop();window.Close();return;}
+                    if(!rendered||!handoff.Committed)return;
+                    transferredShell=GfMonitorSessionLease.TryTake(GfMonitorSessionLease.Shell);
+                    if(transferredShell is null)return;
+                    poll.Stop();
+                    LocalDiagnosticReport.Session.StartRecovery(DiagnosticTrace.LogFilePath);
+                    accepted=true;window.IsEnabled=true;window.Activate();
+                };
+                window.Closed+=(_,_)=>poll.Stop();
+                poll.Start();
+                app.Run(window);normal=accepted;
+            }
+            else{app.Run(window);normal=true;restart=window.ConsumeAdminRestart();}
         }
         catch(Exception ex){PortableDiagnosticSession.Failure("APP.FALHA_NAO_TRATADA",ex);throw;}
-        finally{PortableDiagnosticSession.Stop(normal);}
+        finally{try{PortableDiagnosticSession.Stop(normal);}finally{transferredShell?.Dispose();}}
         }
         if(restart is not null&&!V269AdminSessionLauncher.RequestOnce(restart))Environment.ExitCode=1;
     }

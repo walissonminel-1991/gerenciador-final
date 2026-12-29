@@ -1,3 +1,4 @@
+using Wmi = System.Management;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
@@ -107,33 +108,23 @@ internal static class MaintenanceAudit
     internal static DeviceAudit ReadPnpDevices(Action<string, bool?, int?>? observe = null)
     {
         if (!OperatingSystem.IsWindows()) return new(0, 0, 0, false, true, []);
-        object? locator = null, services = null, result = null;
         int count = 0, disconnected = 0, errors = 0;
         bool partial = false;
         Dictionary<string, int> categories = new(StringComparer.OrdinalIgnoreCase);
         var activeIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            var locatorType = Type.GetTypeFromProgID("WbemScripting.SWbemLocator");
-            if (locatorType is null) return new(0, 0, 0, false, true, []);
-            locator = Activator.CreateInstance(locatorType);
-            dynamic client = locator!;
-            services = client.ConnectServer(".", @"root\cimv2");
-            dynamic query = services;
-            result = query.ExecQuery(
-                "SELECT Name, PNPClass, PNPDeviceID, Present, ConfigManagerErrorCode " +
-                "FROM Win32_PnPEntity");
-            // COM/WMI only reads a snapshot. This is deliberately not PnPUtil /delete-driver.
-            foreach (object item in (System.Collections.IEnumerable)result)
+            var service=new Wmi.ManagementScope(@"\\.\root\cimv2");service.Connect();if(!service.IsConnected)return new(0,0,0,false,true,[]);
+            using var query=new Wmi.ManagementObjectSearcher(service,new Wmi.ObjectQuery("SELECT Name, PNPClass, PNPDeviceID, Present, ConfigManagerErrorCode FROM Win32_PnPEntity"),new Wmi.EnumerationOptions{ReturnImmediately=true,Rewindable=false,BlockSize=32,Timeout=TimeSpan.FromSeconds(18)});
+            using var result=query.Get();foreach(Wmi.ManagementObject item in result)
             {
-                try
+                using(item)
                 {
-                    if (++count > MaxDevices) { partial = true; break; }
-                    dynamic device = item;
+                    if(++count>MaxDevices){partial=true;break;}
                     object? Get(string prop)
                     {
-                        try { return device.Properties_.Item(prop).Value; }
-                        catch { partial = true; return null; }
+                        try{return item.GetPropertyValue(prop);}
+                        catch(Exception ex) when(ex is Wmi.ManagementException or COMException or InvalidComObjectException or InvalidCastException){partial=true;return null;}
                     }
                     string name = Convert.ToString(Get("Name"), CultureInfo.CurrentCulture) ?? "";
                     string category = Convert.ToString(Get("PNPClass"), CultureInfo.CurrentCulture) ?? "";
@@ -159,10 +150,6 @@ internal static class MaintenanceAudit
                     if (present == true && error is int code && code != 0 && code != 22)
                         errors++; // disabled is a choice, not proof of malfunction
                 }
-                finally
-                {
-                    if (Marshal.IsComObject(item)) Marshal.FinalReleaseComObject(item);
-                }
             }
             return new(disconnected, errors, Math.Min(count, MaxDevices), true, partial,
                 categories.OrderByDescending(kv => kv.Value)
@@ -173,12 +160,6 @@ internal static class MaintenanceAudit
         {
             // Access to WMI may be disabled by policy; not a failure to fix.
             return new(disconnected, errors, Math.Min(count, MaxDevices), false, true, []);
-        }
-        finally
-        {
-            if (result is not null && Marshal.IsComObject(result)) Marshal.FinalReleaseComObject(result);
-            if (services is not null && Marshal.IsComObject(services)) Marshal.FinalReleaseComObject(services);
-            if (locator is not null && Marshal.IsComObject(locator)) Marshal.FinalReleaseComObject(locator);
         }
     }
 

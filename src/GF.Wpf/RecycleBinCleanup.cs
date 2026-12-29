@@ -7,7 +7,10 @@ internal readonly record struct RecycleBinSnapshot(int Error, long Items, long B
     internal bool Known => Error == 0 && Items >= 0 && Bytes >= 0 && (Items > 0 || Bytes == 0);
 }
 
-internal readonly record struct RecycleBinResult(CleanupState State, RecycleBinSnapshot Current, int Error);
+internal readonly record struct RecycleBinResult(CleanupState State, RecycleBinSnapshot Current, int Error)
+{
+    internal bool PreviewChanged {get;init;}
+}
 
 internal static class RecycleBinCleanup
 {
@@ -27,12 +30,24 @@ internal static class RecycleBinCleanup
 
     internal static RecycleBinResult Empty() => Empty(Query, () => SHEmptyRecycleBinW(IntPtr.Zero, null, 0x7));
 
-    internal static RecycleBinResult Empty(Func<RecycleBinSnapshot> query, Func<int> empty)
+    internal static bool SameSnapshot(RecycleBinSnapshot a,RecycleBinSnapshot b)
+        =>a.Known&&b.Known&&a.Items==b.Items&&a.Bytes==b.Bytes;
+    internal static RecycleBinResult EmptyReviewed(RecycleBinSnapshot approved,CancellationToken token)
+        =>Empty(Query,()=>SHEmptyRecycleBinW(IntPtr.Zero,null,0x7),approved,token);
+    internal static RecycleBinResult Empty(Func<RecycleBinSnapshot> query,Func<int> empty,
+        RecycleBinSnapshot? approved=null,CancellationToken token=default)
     {
-        var before = query();
-        if (!before.Known) return new(CleanupState.Unavailable, before, before.Error);
-        if (before.Items == 0) return new(CleanupState.Complete, before, 0);
-        int error = empty();
+        if(token.IsCancellationRequested)return new(CleanupState.Cancelled,new(-1,0,0),-1);
+        var before=query();
+        if(!before.Known)return new(CleanupState.Unavailable,before,before.Error);
+        // Revalidate the approved totals at the final preflight, not at an
+        // earlier adapter query. Totals are not proof of individual identity;
+        // the authorized operation remains the current user's whole bin.
+        if(approved is {} previous&&!SameSnapshot(previous,before))
+            return new(CleanupState.Inconclusive,before,0){PreviewChanged=true};
+        if(token.IsCancellationRequested)return new(CleanupState.Cancelled,before,0);
+        if(before.Items==0)return new(CleanupState.Complete,before,0);
+        int error=empty();
         var after = query();
         if (!after.Known) return new(CleanupState.Inconclusive, after, error != 0 ? error : after.Error);
         if (after.Items == 0 && error == 0) return new(CleanupState.Complete, after, 0);

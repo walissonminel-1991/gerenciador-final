@@ -1,4 +1,4 @@
-using System.Collections;
+using Wmi = System.Management;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
@@ -213,82 +213,66 @@ internal static class WindowsWddmGpuProvider
                 partial ? "Alguns contadores WDDM foram parciais ou inconsistentes" : null);
     }
 
-    // WMI COM de leitura, usando o mesmo padrão COM já empregado pelo GF.
-    // Sob demanda em worker STA; NUNCA chamar esta captura no timer de 2 s.
+    // Consult the same WMI performance classes using the existing managed WMI
+    // enumerator. An explicit diagnostic can coexist with a different STA WMI
+    // read, so never force the reference count of potentially shared automation
+    // RCWs to zero. Keep the original namespace, properties, cap and deadline.
     internal static WddmGpuSnapshot Capture(CancellationToken token)
     {
         if (!OperatingSystem.IsWindows())
             return Unavailable("Contadores WDDM exclusivos do Windows");
-        object? locator = null, services = null;
         var engines = new List<WddmEngineCounterRow>();
         var memory = new List<WddmMemoryCounterRow>();
         bool partial = false;
         try
         {
             token.ThrowIfCancellationRequested();
-            var progId = Type.GetTypeFromProgID("WbemScripting.SWbemLocator");
-            if (progId is null) return Unavailable("COM WMI indisponível");
-            locator = Activator.CreateInstance(progId);
-            services = ((dynamic)locator!).ConnectServer(".", @"root\cimv2");
+            var services = new Wmi.ManagementScope(@"\\.\root\cimv2");
+            services.Connect();
+            if(!services.IsConnected)return Unavailable("WMI WDDM indisponível");
             var clock = Stopwatch.StartNew();
-
             void Query(string sql, Action<Func<string, object?>> use)
             {
-                object? result = null;
                 try
                 {
                     token.ThrowIfCancellationRequested();
-                    result = ((dynamic)services!).ExecQuery(sql, "WQL", 16);
-                    int scanned = 0;
-                    foreach (object row in (IEnumerable)result)
+                    var remaining=TimeSpan.FromSeconds(12)-clock.Elapsed;
+                    if(remaining<=TimeSpan.Zero){partial=true;return;}
+                    using var searcher=new Wmi.ManagementObjectSearcher(services,new Wmi.ObjectQuery(sql),
+                        new Wmi.EnumerationOptions{ReturnImmediately=true,Rewindable=false,BlockSize=32,Timeout=remaining});
+                    using var result=searcher.Get();
+                    int scanned=0;
+                    foreach(Wmi.ManagementObject row in result)
                     {
-                        try
+                        using(row)
                         {
-                            if (++scanned > MaxRows || clock.Elapsed > TimeSpan.FromSeconds(12))
-                            { partial = true; break; }
+                            if(++scanned>MaxRows||clock.Elapsed>TimeSpan.FromSeconds(12)){partial=true;break;}
                             token.ThrowIfCancellationRequested();
                             object? Get(string name)
                             {
-                                object? properties = null, property = null;
-                                try
-                                {
-                                    properties = ((dynamic)row).Properties_;
-                                    property = ((dynamic)properties).Item(name);
-                                    return ((dynamic)property).Value;
-                                }
-                                catch (COMException) { partial = true; return null; }
-                                finally { Release(property); Release(properties); }
+                                token.ThrowIfCancellationRequested();
+                                try{return row.GetPropertyValue(name);}
+                                catch(Exception ex) when(ex is Wmi.ManagementException or COMException or InvalidComObjectException or InvalidOperationException)
+                                {partial=true;return null;}
                             }
                             use(Get);
                         }
-                        finally { Release(row); }
+                        token.ThrowIfCancellationRequested();
+                        if(clock.Elapsed>=TimeSpan.FromSeconds(12)){partial=true;break;}
                     }
                 }
-                catch (COMException) { partial = true; }
-                finally { Release(result); }
+                catch(Exception ex) when(ex is Wmi.ManagementException or COMException or InvalidComObjectException){partial=true;}
             }
-
             Query("SELECT Name, UtilizationPercentage FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine",
-                get => engines.Add(new(Convert.ToString(get("Name"), CultureInfo.InvariantCulture) ?? "",
-                    get("UtilizationPercentage"))));
+                get => engines.Add(new(Convert.ToString(get("Name"), CultureInfo.InvariantCulture) ?? "",get("UtilizationPercentage"))));
             Query("SELECT Name, DedicatedUsage, SharedUsage FROM Win32_PerfFormattedData_GPUPerformanceCounters_GPUAdapterMemory",
-                get => memory.Add(new(Convert.ToString(get("Name"), CultureInfo.InvariantCulture) ?? "",
-                    get("DedicatedUsage"), get("SharedUsage"))));
-
-            return Join(engines, memory, partial);
+                get => memory.Add(new(Convert.ToString(get("Name"), CultureInfo.InvariantCulture) ?? "",get("DedicatedUsage"),get("SharedUsage"))));
+            return Join(engines,memory,partial);
         }
-        catch (OperationCanceledException) { return Unavailable("Consulta WDDM cancelada"); }
-        catch (Exception ex) when (ex is COMException or InvalidCastException or
-            UnauthorizedAccessException or InvalidOperationException or
-            ArgumentException or System.Security.SecurityException)
-        { return Unavailable("WMI WDDM indisponível ou acesso negado"); }
-        finally { Release(services); Release(locator); }
-    }
-
-    private static void Release(object? obj)
-    {
-        if (obj is not null && Marshal.IsComObject(obj))
-            Marshal.FinalReleaseComObject(obj);
+        catch(OperationCanceledException){return Unavailable("Consulta WDDM cancelada");}
+        catch(Exception ex) when(ex is Wmi.ManagementException or COMException or InvalidComObjectException or InvalidCastException or
+            UnauthorizedAccessException or InvalidOperationException or ArgumentException or System.Security.SecurityException)
+        {return Unavailable("WMI WDDM indisponível ou acesso negado");}
     }
 
     private static WddmGpuSnapshot Unavailable(string reason) =>

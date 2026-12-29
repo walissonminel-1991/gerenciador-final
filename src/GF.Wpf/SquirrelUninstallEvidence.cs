@@ -13,6 +13,10 @@ namespace GerenciadorAplicativos;
 // Squirrel.Mac, an arbitrary Update.exe, or an upstream update-feed command.
 internal static class SquirrelUninstallEvidence
 {
+#if GF_PROGRESSIVE
+    internal static string? SyntheticRoot = null;
+    internal static Func<string, string?>? SyntheticSigner = null;
+#endif
     internal static bool TrySelect(ProgramEntry app, ParsedUninstallCommand command, out ParsedUninstallCommand selected)
     {
         selected = command;
@@ -26,6 +30,9 @@ internal static class SquirrelUninstallEvidence
             if (!UninstallCommand.TryParse(app.UninstallString, out var registered) || registered != command) return false;
             string root = InstallerFileGuard.ValidateLocalPath(Path.GetDirectoryName(command.FileName)!);
             string allowed = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+#if GF_PROGRESSIVE
+            allowed = SyntheticRoot ?? allowed;
+#endif
             if (allowed.Length == 0 || !root.StartsWith(allowed.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase) ||
                 app.InstallLocation.Length > 0 && !root.Equals(app.InstallLocation.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)) return false;
             using var pinned = InstallerFileGuard.PinDirectory(root, allowLeafWrites: true);
@@ -94,6 +101,9 @@ internal static class SquirrelUninstallEvidence
     }
     private static string? Signer(string file)
     {
+#if GF_PROGRESSIVE
+        if (SyntheticSigner is not null) return SyntheticSigner(file);
+#endif
         return TrustedFileSignature.TryGetSigner(file, out string signer, out _) ? signer : null;
     }
 }

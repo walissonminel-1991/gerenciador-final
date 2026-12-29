@@ -175,6 +175,9 @@ internal static class InstallerEngineEvidence
             string[] bases = machine ? [Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
                 Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)] :
                 user ? [Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)] : [];
+#if GF_PROGRESSIVE
+            if (SyntheticUninstallBase is not null) bases = [SyntheticUninstallBase];
+#endif
             if (!bases.Any(b => b.Length > 0 && root.StartsWith(b.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)) ||
                 !command.FileName.StartsWith(root + "\\", StringComparison.OrdinalIgnoreCase) ||
                 root.Contains("\\Common Files", StringComparison.OrdinalIgnoreCase) || root.Contains("\\WindowsApps", StringComparison.OrdinalIgnoreCase)) return false;
@@ -207,6 +210,14 @@ internal static class InstallerEngineEvidence
     }
     private static bool Signer(string file, out string signer)
     {
+#if GF_PROGRESSIVE
+        if (SyntheticSigner is not null)
+        { var result = SyntheticSigner(file); signer = result.Signer; return result.Verified; }
+#endif
         return TrustedFileSignature.TryGetSigner(file, out signer, out _);
     }
+#if GF_PROGRESSIVE
+    internal static string? SyntheticUninstallBase = null;
+    internal static Func<string, (bool Verified, string Signer)>? SyntheticSigner = null;
+#endif
 }

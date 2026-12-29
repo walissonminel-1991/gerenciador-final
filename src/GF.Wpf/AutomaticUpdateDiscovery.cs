@@ -26,6 +26,29 @@ internal static class AutomaticUpdateDiscovery
     private static DateTimeOffset catalogAt;
     static AutomaticUpdateDiscovery(){AppDomain.CurrentDomain.ProcessExit+=(_,_)=>{if(SourceGate.Wait(0)){try{catalog?.Dispose();}finally{SourceGate.Release();}}};}
 
+    internal static readonly TimeSpan ExplicitCatalogBudget=TimeSpan.FromMinutes(12);
+    // One pinned, signature-verified index per process. An explicit review
+    // accepts only a recently obtained index; every manifest is fetched and
+    // hash-checked again for the offer and the final installation preflight.
+    // No persistent cache/parallel temp trees and no trust change.
+    internal static async Task<T> WithFreshCatalogAsync<T>(Func<PackageCatalogIndex,CancellationToken,Task<T>> read,
+        CancellationToken token,Action<UpdateProgress>? progress=null)
+    {
+        await SourceGate.WaitAsync(token);
+        try
+        {
+            if(catalog is null||DateTimeOffset.UtcNow-catalogAt>TimeSpan.FromMinutes(2))
+            {
+                catalog?.Dispose();catalog=null;
+                catalog=await PackageCatalogIndex.DownloadAsync(token,progress);
+                catalogAt=DateTimeOffset.UtcNow;
+            }
+            token.ThrowIfCancellationRequested();
+            return await read(catalog,token);
+        }
+        finally{SourceGate.Release();}
+    }
+
     internal static bool IsAutomatic(VerifiedUpdateRecipe recipe)=>recipe.Identifier.StartsWith("auto-",StringComparison.Ordinal);
     internal static bool IsApproved(VerifiedUpdateRecipe recipe)=>Permits.TryGetValue(recipe.Identifier,out var permit) &&
         ReferenceEquals(recipe,permit.Recipe) && permit.Expires>DateTimeOffset.UtcNow &&
@@ -134,6 +157,18 @@ internal static class AutomaticUpdateDiscovery
         if(!string.IsNullOrWhiteSpace(meta.FileVersion) && VerifiedUpdaters.TryVersion(meta.FileVersion,out var actual) &&
             VerifiedUpdaters.TryVersion(recipe.Version,out var target) &&actual!=target)throw new InvalidDataException("Versao do instalador diverge do alvo.");
     }
+#if GF_PROGRESSIVE
+    internal static void SealSynthetic(AutomaticDiscoveryResult result,ProgramEntry[] apps,DateTimeOffset? expires=null)
+        =>IssuedScans.Add(result,new(result.Plans.ToArray(),expires??DateTimeOffset.UtcNow.AddMinutes(2),apps,result.Assessments));
+    internal static void ExpireSynthetic(VerifiedUpdateRecipe recipe)
+    {if(Permits.TryGetValue(recipe.Identifier,out var permit))Permits[recipe.Identifier]=permit with{Expires=DateTimeOffset.UtcNow.AddSeconds(-1)};}
+    internal static AutomaticDiscoveryResult SimulateIssued(ProgramEntry app,AutomaticAppInstallation installation,AutomaticInstaller installer)
+    {
+        var plans=new[]{(app,installation,installer)};
+        var result=new AutomaticDiscoveryResult([],plans,new("simulation","ok",0));
+        IssuedScans.Add(result,new(plans,DateTimeOffset.UtcNow.AddMinutes(2)));return result;
+    }
+#endif
     private static string ExecutionKey(Permit permit)=>permit.Installation.Binary+"|"+permit.Installation.Version;
     internal static void Reserve(VerifiedUpdateRecipe recipe)
     {if(!Executed.TryAdd(ExecutionKey(Require(recipe)),0))throw new InvalidOperationException("Atualizacao desta instalacao ja enviada; confira a versao antes de repetir.");}

@@ -8,6 +8,10 @@ internal sealed record AutomaticAppInstallation(string Key, string Name, string 
     string Architecture, string Root, string Binary, string Uninstaller, string Kind, string ProductCode, string InventoryId="",
     string ProductName="", string IdentityUpgradeCode="",string RegisteredCodeIdentity="",string RegisteredSigner="",string RegisteredCommit="")
 {
+#if GF_PROGRESSIVE
+    internal static string? SyntheticBaseRoot;
+    internal static Func<string,string?>? SyntheticSigner=null;
+#endif
     internal static bool Eligible(ProgramEntry app) => !app.InventoryOnly && !ProtectedApplications.IsProtectedName(app.Name) &&
         !Regex.IsMatch(app.Name,@"(?i)\b(runtime|redistributable|sdk|driver|framework|server|service|hotfix|windows|update)\b") &&
         app.Publisher.Length>0 && app.InventoryId.Length>0;
@@ -43,6 +47,9 @@ internal sealed record AutomaticAppInstallation(string Key, string Name, string 
             root=InstallerFileGuard.ValidateLocalPath(root);
             string[] bases=scope=="machine"?[Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86)]:
                 [Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)];
+#if GF_PROGRESSIVE
+            if(SyntheticBaseRoot is not null)bases=[SyntheticBaseRoot];
+#endif
             if (!bases.Any(b=>b.Length>0 && root.StartsWith(b.TrimEnd('\\')+"\\",StringComparison.OrdinalIgnoreCase)) ||
                 root.Contains("\\Common Files",StringComparison.OrdinalIgnoreCase) || root.Contains("\\WindowsApps",StringComparison.OrdinalIgnoreCase)) return null;
             using var pinned=InstallerFileGuard.PinDirectory(root,allowLeafWrites:true);
@@ -175,6 +182,9 @@ internal sealed record AutomaticAppInstallation(string Key, string Name, string 
     }
     private static bool PublisherSignature(string binary,string publisher)
     {
+#if GF_PROGRESSIVE
+        if(SyntheticSigner is not null)return Matching.NormalizePublisher(SyntheticSigner(binary)??"")==Matching.NormalizePublisher(publisher);
+#endif
         using var held=InstallerFileGuard.OpenRead(binary,allowDirectoryWrites:true);
         return TrustedFileSignature.TryGetSigner(binary,out var signer,out _) &&
             Matching.NormalizePublisher(signer)==Matching.NormalizePublisher(publisher);

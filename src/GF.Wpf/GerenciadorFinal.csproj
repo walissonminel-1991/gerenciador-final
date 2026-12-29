@@ -16,6 +16,9 @@
     <EmbeddedResource Include="pci.ids.gz" LogicalName="GerenciadorFinal.DriverIds.pci"/>
     <EmbeddedResource Include="usb.ids.gz" LogicalName="GerenciadorFinal.DriverIds.usb"/>
     <EmbeddedResource Include="hda.ids" LogicalName="GerenciadorFinal.DriverIds.hda"/>
+    <EmbeddedResource Include="pci.gfhc" LogicalName="GerenciadorFinal.DriverIds.pci.compiled"/>
+    <EmbeddedResource Include="usb.gfhc" LogicalName="GerenciadorFinal.DriverIds.usb.compiled"/>
+    <EmbeddedResource Include="hda.gfhc" LogicalName="GerenciadorFinal.DriverIds.hda.compiled"/>
     <None Update="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest"/>
   </ItemGroup>
   <ItemGroup><PackageReference Include="YamlDotNet" Version="[18.1.2]" /><PackageReference Include="LibreHardwareMonitorLib" Version="[0.9.6]" /></ItemGroup>
