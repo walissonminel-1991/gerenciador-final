@@ -4,7 +4,7 @@
 
 **Gratuito · Código aberto · Windows 10/11 x64**
 
-**[Baixar a candidata de testadores R41](https://github.com/walissonminel-1991/gerenciador-final/releases/tag/gf-v2.6.9-r41-testadores)** · [Avaliar o GF](https://github.com/walissonminel-1991/gerenciador-final/issues/new?template=avaliacao-gf.yml)
+**[Baixar a candidata de testadores R42](https://github.com/walissonminel-1991/gerenciador-final/releases/tag/gf-v2.6.9-r42-testadores)** · [Avaliar o GF](https://github.com/walissonminel-1991/gerenciador-final/issues/new?template=avaliacao-gf.yml)
 
 [English version](README.en.md) · [Primeira contribuição / First contribution](CONTRIBUTING.md)
 
@@ -19,11 +19,11 @@
 
 Não é preciso saber programar, pedir acesso ao mantenedor ou instalar o .NET. Use Windows 10/11 x64.
 
-1. **[Baixe o GF R41 (ZIP, 77,5 MB)](https://github.com/walissonminel-1991/gerenciador-final/releases/download/gf-v2.6.9-r41-testadores/GF-V2.6.9-R41-TESTADORES-AUTONOMO-CANDIDATA-win-x64.zip)**. Extraia todo o conteúdo e abra **GerenciadorFinal.exe** (ícone azul GF). Não abra o programa diretamente de dentro do ZIP. Esta é uma candidata não assinada; não desative proteções do Windows ou do antivírus.
+1. **[Baixe o GF R42 (ZIP, 90 MB)](https://github.com/walissonminel-1991/gerenciador-final/releases/download/gf-v2.6.9-r42-testadores/GF-V2.6.9-R42-TESTADORES-AUTONOMO-CANDIDATA-win-x64.zip)**. Extraia todo o conteúdo e abra **GerenciadorFinal.exe** (ícone azul GF). Não abra o programa diretamente de dentro do ZIP. Esta é uma candidata não assinada; não desative proteções do Windows ou do antivírus.
 2. **Experimente o GF.** Navegue pelas abas e teste as consultas; não faça manutenções, instalações ou remoções apenas por causa do questionário. Em **Configurações → Gerar diagnóstico**, salve o TXT em Documentos. O código de 12 caracteres está no final do nome do arquivo.
 3. **[Responda ao questionário de avaliação](https://github.com/walissonminel-1991/gerenciador-final/issues/new?template=avaliacao-gf.yml)**. Entre em sua conta GitHub, informe o código, responda às perguntas e, se desejar, anexe o TXT já revisado. As respostas e os anexos são públicos; o envio do relatório é voluntário. Ao finalizar, clique em **Submit new issue** (Enviar nova issue).
 
-Se o GF não iniciar ou não gerar o diagnóstico, [relate o problema aqui](https://github.com/walissonminel-1991/gerenciador-final/issues/new/choose). Veja os [detalhes e SHA-256 da versão](https://github.com/walissonminel-1991/gerenciador-final/releases/tag/gf-v2.6.9-r41-testadores).
+Se o GF não iniciar ou não gerar o diagnóstico, [relate o problema aqui](https://github.com/walissonminel-1991/gerenciador-final/issues/new/choose). Veja os [detalhes e SHA-256 da versão](https://github.com/walissonminel-1991/gerenciador-final/releases/tag/gf-v2.6.9-r42-testadores).
 
 ## O que é o GF?
 
@@ -100,7 +100,7 @@ Acompanhe a [evolução documentada](CHANGELOG.md), os [critérios de entrega](h
 
 ## Para usuários finais
 
-A [candidata R41](https://github.com/walissonminel-1991/gerenciador-final/releases/tag/gf-v2.6.9-r41-testadores) já está disponível em [Releases](https://github.com/walissonminel-1991/gerenciador-final/releases), identificadas como pré-releases de avaliação, não versões estáveis. Verifique o SHA-256 divulgado. Extraia todo o ZIP e abra **GerenciadorFinal.exe**; mantenha os arquivos adjacentes. Não é necessário instalar o SDK .NET.
+A [candidata R42](https://github.com/walissonminel-1991/gerenciador-final/releases/tag/gf-v2.6.9-r42-testadores) já está disponível em [Releases](https://github.com/walissonminel-1991/gerenciador-final/releases), identificadas como pré-releases de avaliação, não versões estáveis. Verifique o SHA-256 divulgado. Extraia todo o ZIP e abra **GerenciadorFinal.exe**; mantenha os arquivos adjacentes. Não é necessário instalar o SDK .NET.
 
 **Situação da assinatura:** o projeto não está assinado pela SignPath Foundation. Versões sem assinatura podem apresentar avisos do Windows ou do antivírus; não desative proteções nem configure exclusões para executar o programa.
 

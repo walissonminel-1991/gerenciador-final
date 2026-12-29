@@ -4,7 +4,7 @@
 
 **Free · Open source · Windows 10/11 x64**
 
-**[Download the R41 tester candidate](https://github.com/walissonminel-1991/gerenciador-final/releases/tag/gf-v2.6.9-r41-testadores)** · [Share feedback](https://github.com/walissonminel-1991/gerenciador-final/issues/new?template=avaliacao-gf.yml)
+**[Download the R42 tester candidate](https://github.com/walissonminel-1991/gerenciador-final/releases/tag/gf-v2.6.9-r42-testadores)** · [Share feedback](https://github.com/walissonminel-1991/gerenciador-final/issues/new?template=avaliacao-gf.yml)
 
 [Português](README.md) · [Contribute](CONTRIBUTING.md#english) · [Public roadmap (PT)](https://github.com/walissonminel-1991/gerenciador-final/blob/winforms-main-20261224/docs/ROADMAP.md) · [Report an issue](https://github.com/walissonminel-1991/gerenciador-final/issues/new/choose)
 
@@ -17,11 +17,11 @@
 
 No programming knowledge, maintainer approval or .NET installation required. Windows 10/11 x64.
 
-1. **[Download GF R41 (ZIP, 77.5 MB)](https://github.com/walissonminel-1991/gerenciador-final/releases/download/gf-v2.6.9-r41-testadores/GF-V2.6.9-R41-TESTADORES-AUTONOMO-CANDIDATA-win-x64.zip)**. Extract the entire archive and open **GerenciadorFinal.exe** (blue GF icon). This is an unsigned candidate; do not disable security protections.
+1. **[Download GF R42 (ZIP, 90 MB)](https://github.com/walissonminel-1991/gerenciador-final/releases/download/gf-v2.6.9-r42-testadores/GF-V2.6.9-R42-TESTADORES-AUTONOMO-CANDIDATA-win-x64.zip)**. Extract the entire archive and open **GerenciadorFinal.exe** (blue GF icon). This is an unsigned candidate; do not disable security protections.
 2. Explore the pages and read-only features. In **Settings → Generate diagnostic**, create the TXT in Documents. The 12-character export code is at the end of the filename.
 3. **[Complete the feedback form](https://github.com/walissonminel-1991/gerenciador-final/issues/new?template=avaliacao-gf.yml)**. Sign in to GitHub, enter the export code, answer the questions, optionally attach the reviewed TXT, and submit the issue. Responses and attachments are public. Do not share personal information.
 
-If the app or diagnostic fails, [report the issue here](https://github.com/walissonminel-1991/gerenciador-final/issues/new/choose). See [release details and SHA-256](https://github.com/walissonminel-1991/gerenciador-final/releases/tag/gf-v2.6.9-r41-testadores).
+If the app or diagnostic fails, [report the issue here](https://github.com/walissonminel-1991/gerenciador-final/issues/new/choose). See [release details and SHA-256](https://github.com/walissonminel-1991/gerenciador-final/releases/tag/gf-v2.6.9-r42-testadores).
 
 ## What is Gerenciador Final?
 
@@ -47,7 +47,7 @@ Windows maintenance should be understandable and controlled. GF aims to disclose
 
 ## Test and build from source
 
-The [R41 tester candidate](https://github.com/walissonminel-1991/gerenciador-final/releases/tag/gf-v2.6.9-r41-testadores) is available in [Releases](https://github.com/walissonminel-1991/gerenciador-final/releases) as clearly identified pre-releases when ready. Verify the SHA-256, extract the full ZIP and open **GerenciadorFinal.exe**. The tester edition uses the blue theme only; advanced operations, the independent monitor and network speed tests/analysis are blocked. Generate diagnostics locally from Settings and voluntarily [share feedback](https://github.com/walissonminel-1991/gerenciador-final/issues/new?template=avaliacao-gf.yml). Public issue attachments are visible to others.
+The [R42 tester candidate](https://github.com/walissonminel-1991/gerenciador-final/releases/tag/gf-v2.6.9-r42-testadores) is available in [Releases](https://github.com/walissonminel-1991/gerenciador-final/releases) as clearly identified pre-releases when ready. Verify the SHA-256, extract the full ZIP and open **GerenciadorFinal.exe**. The tester edition uses the blue theme only; advanced operations, the independent monitor and network speed tests/analysis are blocked. Generate diagnostics locally from Settings and voluntarily [share feedback](https://github.com/walissonminel-1991/gerenciador-final/issues/new?template=avaliacao-gf.yml). Public issue attachments are visible to others.
 
 Windows x64 and the .NET 10 SDK are needed only to build:
 
