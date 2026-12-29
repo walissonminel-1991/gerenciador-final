@@ -7,11 +7,19 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: windows-latest
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '10.0.x'
-      - run: dotnet restore src/GF.Wpf/GerenciadorFinal.csproj -r win-x64 --locked-mode -p:GfProductProfile=tester -p:SelfContained=true
-      - run: dotnet build src/GF.Wpf/GerenciadorFinal.csproj --no-restore -r win-x64 -c Release -p:GfProductProfile=tester -p:SelfContained=true
+          dotnet-version: '10.0.405'
+      - name: Select the tested SDK
+        shell: bash
+        run: |
+          test ! -e global.json
+          printf '%s\n' '{"sdk":{"version":"10.0.405","rollForward":"disable","allowPrerelease":false}}' > global.json
+          test "$(dotnet --version)" = "10.0.405"
+      - name: Restore the locked tester dependencies
+        run: dotnet restore src/GF.Wpf/GerenciadorFinal.csproj -r win-x64 --locked-mode -p:EnableWindowsTargeting=true -p:PublishReadyToRun=true -p:SelfContained=true -p:RestoreEnablePackagePruning=false
+      - name: Compile the Windows x64 tester package (no release upload)
+        run: dotnet publish src/GF.Wpf/GerenciadorFinal.csproj --no-restore -c Release -r win-x64 --self-contained true -p:EnableWindowsTargeting=true -p:GfProductProfile=tester -p:PublishReadyToRun=true -p:DebugType=None -p:DebugSymbols=false -p:RestoreEnablePackagePruning=false -o "$RUNNER_TEMP/gf-tester"
