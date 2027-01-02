@@ -89,3 +89,10 @@ jobs:
             test "$verified" = true
           done
           printf '%s\n' "PASS: three exact public-build subjects independently verified by GitHub CLI." "Scope: provenance only. No executable uploaded, no release, no GF execution, no Authenticode or antivirus acceptance claim." >> "$GITHUB_STEP_SUMMARY"
+      - name: Retain only the attested text manifest for Studio verification
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: gf-public-build-manifest
+          path: ${{ runner.temp }}/gf-public-build-manifest.json
+          if-no-files-found: error
+          retention-days: 7
