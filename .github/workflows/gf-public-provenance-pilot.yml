@@ -96,3 +96,10 @@ jobs:
           path: ${{ runner.temp }}/gf-public-build-manifest.json
           if-no-files-found: error
           retention-days: 7
+      - name: Expose only the signed public manifest as text for independent verification
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s\n' 'GF_PUBLIC_MANIFEST_BASE64_BEGIN'
+          base64 -w 76 "$RUNNER_TEMP/gf-public-build-manifest.json"
+          printf '%s\n' 'GF_PUBLIC_MANIFEST_BASE64_END'
